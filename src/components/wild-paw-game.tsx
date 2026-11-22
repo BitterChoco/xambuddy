@@ -361,7 +361,7 @@ const BULLET_SPEED = 260;
 const GRENADE_SPEED = 250;
 const GRENADE_BLAST_RADIUS = 82;
 const GRENADE_DAMAGE = 200;
-const ENEMY_DEATH_FADE_DURATION = 0.4;
+const ENEMY_DEATH_FADE_DURATION = 2.5;
 const GRENADE_MIN_RANGE = 70;
 const GRENADE_MAX_RANGE = 280;
 const GRENADE_RANGE_DRAG_DISTANCE = 64;
@@ -395,6 +395,19 @@ const BULLET_IMPACT_DURATION = 0.2;
 const bombImage = getRemoteAssetSource("game/icons/bomb_1.png");
 const dashImage = getRemoteAssetSource("game/icons/dash_1.png");
 const ghostImage = getRemoteAssetSource("game/icons/ghost_1.png");
+const actionButton1Image = getRemoteAssetSource(
+  "game/icons/action_button_1.png",
+);
+const actionButton2Image = getRemoteAssetSource(
+  "game/icons/action_button_2.png",
+);
+const actionButton3Image = getRemoteAssetSource(
+  "game/icons/action_button_3.png",
+);
+const borderCardImage = getRemoteAssetSource("game/icons/border_card_1.png");
+const borderDropImage = getRemoteAssetSource("game/icons/border_drop_1.png");
+const borderWaveImage = getRemoteAssetSource("game/icons/border_wave_1.png");
+const joystickImage = getRemoteAssetSource("game/icons/joystick_1.png");
 const coinImage = getRemoteAssetSource("game/icons/coins_1.png");
 const trophyImage = getRemoteAssetSource("game/icons/trophy_1.png");
 const xpImage = getRemoteAssetSource("game/icons/xp_1.png");
@@ -1051,8 +1064,8 @@ function advanceItemDrops(
           life: heartConfig.healPopupDurationSeconds,
           target: "heal",
         });
-        continue;
       }
+      continue;
     }
 
     if (touchingPlayer && drop.kind === "grenade") {
@@ -1074,8 +1087,8 @@ function advanceItemDrops(
           life: 1.2,
           target: "grenadePickup",
         });
-        continue;
       }
+      continue;
     }
 
     if (touchingPlayer && drop.kind === "medkit") {
@@ -1097,8 +1110,8 @@ function advanceItemDrops(
           life: 1.2,
           target: "medkitPickup",
         });
-        continue;
       }
+      continue;
     }
 
     if (touchingPlayer && drop.kind === "boots") {
@@ -5832,7 +5845,7 @@ export function WildPawGame({
               const enemyFacing = getEnemyFacing(enemy, target);
               const isElite = enemy.isBoss && !isArenaBoss;
               const healthBarWidth = isArenaBoss ? 116 : 44;
-              const healthBarHeight = isArenaBoss ? 12 : 10;
+              const healthBarHeight = isArenaBoss ? 0 : 10;
               const healthBarLeft = clamp(
                 enemy.x - healthBarWidth / 2,
                 2,
@@ -5860,14 +5873,13 @@ export function WildPawGame({
                         },
                       ]}
                     >
+                      <View style={styles.shine} />
                       <Text style={styles.enemyLevelText}>{enemy.level}</Text>
                     </View>
                   )}
                   <View
                     style={[
                       styles.enemyHealthBarOuter,
-                      isArenaBoss && styles.arenaBossHealthBar,
-                      isElite && styles.eliteEnemyHealthBar,
                       {
                         left: healthBarLeft,
                         top: healthBarTop,
@@ -5888,12 +5900,8 @@ export function WildPawGame({
                         },
                       ]}
                     />
-                    <Text
-                      style={[
-                        styles.enemyHealthText,
-                        isArenaBoss && styles.arenaBossHealthText,
-                      ]}
-                    >
+                    <View style={styles.shine} />
+                    <Text style={[styles.enemyHealthText]}>
                       {isArenaBoss
                         ? `${bossConfig.name} · ${Math.ceil(enemy.health).toLocaleString()}`
                         : `${Math.ceil(enemy.health)} / ${enemy.maxHealth}`}
@@ -5909,7 +5917,6 @@ export function WildPawGame({
                         top: enemy.y - enemy.radius,
                         width: enemy.radius * 2,
                         height: enemy.radius * 2,
-                        opacity: enemy.isBoss ? 1 : 0.88,
                         transform: [{ rotate: `${entranceRotation}rad` }],
                       },
                     ]}
@@ -5917,6 +5924,7 @@ export function WildPawGame({
                     <AnimatedSprite
                       source={getEnemySpriteAssetSource(enemy.imageAsset)}
                       totalFrames={8}
+                      totalRows={3}
                       frameSize={64}
                       facing={enemyFacing}
                       animationSpeed={120}
@@ -5947,11 +5955,8 @@ export function WildPawGame({
             })}
 
             {game.enemyDeathEffects.map((effect) => (
-              <Image
+              <View
                 key={effect.id}
-                pointerEvents="none"
-                source={getRemoteAssetSource(effect.imageAsset)}
-                contentFit="contain"
                 style={[
                   styles.enemyDeathSprite,
                   {
@@ -5959,10 +5964,20 @@ export function WildPawGame({
                     top: effect.y - effect.radius,
                     width: effect.radius * 2,
                     height: effect.radius * 2,
-                    opacity: effect.life / ENEMY_DEATH_FADE_DURATION,
+                    opacity: 140 / ENEMY_DEATH_FADE_DURATION,
                   },
                 ]}
-              />
+              >
+                <AnimatedSprite
+                  source={getEnemySpriteAssetSource(effect.imageAsset)}
+                  totalFrames={8}
+                  totalRows={3}
+                  frameSize={64}
+                  facing={2}
+                  animationSpeed={120}
+                  displaySize={effect.radius * 2}
+                />
+              </View>
             ))}
 
             {game.itemDrops.map((drop) => {
@@ -6000,7 +6015,7 @@ export function WildPawGame({
                 drop.kind === "highDamage";
               const dropBorderStyle =
                 drop.kind === "heart"
-                  ? null
+                  ? styles.consumableDropBorder
                   : isBuffDrop
                     ? styles.buffDropBorder
                     : styles.consumableDropBorder;
@@ -6022,6 +6037,13 @@ export function WildPawGame({
                     },
                   ]}
                 >
+                  <View style={styles.imageBorder}>
+                    <Image
+                      source={borderDropImage}
+                      contentFit="fill"
+                      style={[styles.weaponBackground]}
+                    />
+                  </View>
                   {drop.kind === "grenade" ? (
                     <Image
                       source={bombImage}
@@ -6682,6 +6704,18 @@ export function WildPawGame({
                         styles.playerHudCardCompact,
                       ]}
                     >
+                      <Image
+                        source={borderCardImage}
+                        contentFit="fill"
+                        style={[
+                          {
+                            position: "absolute",
+                            width: "125%",
+                            height: "170%",
+                            left: -8,
+                          },
+                        ]}
+                      />
                       <View
                         style={[
                           styles.playerAvatarWrap,
@@ -6731,6 +6765,7 @@ export function WildPawGame({
                                 },
                               ]}
                             />
+                            <View style={styles.shine} />
                             <Text
                               pointerEvents="none"
                               style={styles.playerHealthValue}
@@ -6814,10 +6849,32 @@ export function WildPawGame({
             )}
           </View>
 
-          <View style={styles.hudRightStack}>
-            <View style={styles.scoreWaveStack}>
+          <View pointerEvents="box-none" style={styles.hudWaveStack}>
+            <View pointerEvents="box-none" style={styles.hudWaveBanner}>
+              <Image
+                source={borderWaveImage}
+                contentFit="fill"
+                style={styles.hudWaveImage}
+              />
+              <Text style={styles.hudWaveText}>WAVE {game.wave}</Text>
+            </View>
+          </View>
+          <View pointerEvents="box-none" style={styles.hudRightStack}>
+            <View pointerEvents="box-none" style={styles.hudRightCardCompact}>
+              <Image
+                source={borderCardImage}
+                contentFit="fill"
+                style={[
+                  {
+                    position: "absolute",
+                    width: 120,
+                    height: "165%",
+                    left: -8,
+                    marginTop: -2,
+                  },
+                ]}
+              />
               <Text style={styles.hudText}>Score: {game.score}</Text>
-              <Text style={styles.hudText}>Wave {game.wave}</Text>
               <Text style={styles.hudText}>
                 Enemies remaining: {getEnemiesRemainingInWave(game)}
               </Text>
@@ -6884,7 +6941,9 @@ export function WildPawGame({
               >
                 <GestureDetector gesture={joystickGesture}>
                   <View style={styles.joystickPad}>
-                    <View
+                    <Image
+                      source={joystickImage}
+                      contentFit="fill"
                       style={[
                         styles.joystickStick,
                         {
@@ -6909,6 +6968,13 @@ export function WildPawGame({
                       ]}
                     >
                       <View style={styles.fireButton}>
+                        <View style={styles.imageBorder}>
+                          <Image
+                            source={actionButton3Image}
+                            contentFit="fill"
+                            style={[styles.weaponBackground]}
+                          />
+                        </View>
                         {selectedWeapon === "gun" ? (
                           <Image
                             pointerEvents="none"
@@ -6956,12 +7022,18 @@ export function WildPawGame({
                         onPress={() => selectWeapon("gun")}
                         style={[
                           styles.secondaryButton,
-                          styles.weaponButton,
                           styles.actionCircleButton,
                           selectedWeapon === "gun" &&
                             styles.weaponButtonSelected,
                         ]}
                       >
+                        <View style={styles.imageBorder}>
+                          <Image
+                            source={actionButton1Image}
+                            contentFit="fill"
+                            style={styles.weaponBackground}
+                          />
+                        </View>
                         <Image
                           source={currentBulletImage}
                           contentFit="contain"
@@ -6988,7 +7060,6 @@ export function WildPawGame({
                         onPress={() => selectWeapon("grenade")}
                         style={[
                           styles.secondaryButton,
-                          styles.weaponButton,
                           styles.actionCircleButton,
                           selectedWeapon === "grenade" &&
                             styles.weaponButtonSelected,
@@ -6996,6 +7067,13 @@ export function WildPawGame({
                             styles.weaponButtonDisabled,
                         ]}
                       >
+                        <View style={styles.imageBorder}>
+                          <Image
+                            source={actionButton1Image}
+                            contentFit="fill"
+                            style={styles.weaponBackground}
+                          />
+                        </View>
                         <Image
                           source={bombImage}
                           contentFit="contain"
@@ -7032,6 +7110,13 @@ export function WildPawGame({
                           localPlayer.heals <= 0 && styles.weaponButtonDisabled,
                         ]}
                       >
+                        <View style={styles.imageBorder}>
+                          <Image
+                            source={actionButton1Image}
+                            contentFit="fill"
+                            style={styles.weaponBackground}
+                          />
+                        </View>
                         <Image
                           source={medkitIcon}
                           contentFit="contain"
@@ -7070,8 +7155,6 @@ export function WildPawGame({
                           styles.secondaryButton,
                           styles.actionCircleButton,
                           styles.dashButton,
-                          localPlayer.dashCooldown > 0 &&
-                            styles.dashButtonDisabled,
                         ]}
                       >
                         <View
@@ -7094,6 +7177,16 @@ export function WildPawGame({
                             ]}
                           />
                         </View>
+                        <Image
+                          pointerEvents="none"
+                          source={dashImage}
+                          contentFit="contain"
+                          style={[
+                            styles.dashReadyIcon,
+                            localPlayer.dashCooldown > 0 &&
+                              styles.dashButtonDisabled,
+                          ]}
+                        />
                         {localPlayer.dashCooldown > 0 ? (
                           <Text
                             pointerEvents="none"
@@ -7102,13 +7195,15 @@ export function WildPawGame({
                             {`${localPlayer.dashCooldown.toFixed(1)}s`}
                           </Text>
                         ) : (
-                          <Image
-                            pointerEvents="none"
-                            source={dashImage}
-                            contentFit="contain"
-                            style={styles.dashReadyIcon}
-                          />
+                          <View></View>
                         )}
+                        <View style={styles.imageBorder}>
+                          <Image
+                            source={actionButton1Image}
+                            contentFit="fill"
+                            style={styles.weaponBackground}
+                          />
+                        </View>
                       </View>
                     </View>
                   </GestureDetector>
@@ -7625,10 +7720,8 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   playerHudCardCompact: {
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderRadius: 10,
-    backgroundColor: "rgba(7, 15, 13, 0.72)",
+    paddingHorizontal: 5,
+    paddingVertical: 5,
   },
   playerHudPlayerName: {
     maxWidth: 74,
@@ -7867,18 +7960,47 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 14,
   },
+  hudWaveBanner: {
+    width: 135,
+    height: 40, // adjust to your image height
+    justifyContent: "center",
+    alignItems: "center",
+    position: "relative",
+  },
+
+  hudWaveImage: {
+    position: "absolute",
+    width: "100%",
+    height: "130%",
+    marginTop: 3,
+  },
+
+  hudWaveText: {
+    color: "#e5f9eb",
+    fontSize: 20,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  hudWaveStack: {
+    alignItems: "flex-end",
+    gap: 6,
+    alignContent: "center",
+  },
+  hudRightCardCompact: {
+    minWidth: 120,
+    maxWidth: 120,
+    paddingHorizontal: 5,
+    paddingVertical: 5,
+  },
   hudRightStack: {
     alignItems: "flex-end",
     gap: 6,
-    marginRight: 48,
-  },
-  scoreWaveStack: {
-    gap: 4,
+    marginRight: "5%",
   },
   hudText: {
     color: "#e5f9eb",
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 10,
+    fontWeight: "900",
   },
   localMultiplayerBadge: {
     paddingHorizontal: 10,
@@ -7933,8 +8055,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   topActionIcon: {
-    width: 26,
-    height: 26,
+    width: 40,
+    height: 40,
   },
   bossBarWrap: {
     position: "absolute",
@@ -8146,19 +8268,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
     elevation: 12,
   },
-  arenaBossHealthBar: {
-    height: 12,
-    borderColor: "#a855f7",
-    zIndex: 10,
-  },
   arenaBossHealthFill: {
     backgroundColor: "#9333ea",
-  },
-  arenaBossHealthText: {
-    color: "#ef4444",
-  },
-  eliteEnemyHealthBar: {
-    borderColor: "#c2410c",
   },
   eliteEnemyHealthFill: {
     backgroundColor: "#f97316",
@@ -8177,8 +8288,11 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   enemyDeathSprite: {
-    position: "absolute",
     zIndex: 5,
+    position: "absolute",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    overflow: "visible",
   },
   enemyImpact: {
     position: "absolute",
@@ -8205,11 +8319,20 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
+  shine: {
+    position: "absolute",
+    top: 1,
+    left: 1,
+    right: 1,
+    height: 2,
+    backgroundColor: "rgba(255,255,255,0.45)",
+    borderRadius: 1,
+    opacity: 0.5,
+  },
   enemyLevelBadge: {
     position: "absolute",
     width: 12,
     height: 12,
-    marginTop: -1,
     borderRadius: 2,
     borderWidth: 1,
     borderColor: "black",
@@ -8217,6 +8340,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#2563eb",
     zIndex: 2,
+    marginTop: 0.5,
+    marginLeft: 1,
+    overflow: "hidden", // important
   },
   enemyLevelText: {
     color: "#fff",
@@ -8278,14 +8404,16 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   consumableDropImage: {
+    position: "absolute",
     width: "82%",
     height: "82%",
+    zIndex: 1,
   },
   consumableDropBorder: {
     borderColor: "#4ade80",
   },
   buffDropBorder: {
-    borderColor: "#60a5fa",
+    borderColor: "#4ade80",
   },
   healNumber: {
     left: 0,
@@ -8890,13 +9018,13 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   joystickStick: {
-    width: 34,
-    height: 34,
+    width: 89,
+    height: 89,
     borderRadius: 999,
     backgroundColor: "#bfdbfe",
     position: "absolute",
-    left: 28,
-    top: 28,
+    left: 0,
+    top: 0,
   },
   actionTopRow: {
     ...StyleSheet.absoluteFill,
@@ -8905,6 +9033,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
+    width: 84,
+    height: 84,
   },
   actionButtonFrame: {
     position: "absolute",
@@ -8912,9 +9042,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   pauseButtonTop: {
-    backgroundColor: "rgba(15, 23, 42, 0.58)",
-    borderWidth: 2,
-    borderColor: "#7dd3fc",
     borderRadius: 999,
     width: 40,
     height: 40,
@@ -8923,29 +9050,25 @@ const styles = StyleSheet.create({
   },
   fireButton: {
     position: "relative",
-    backgroundColor: "rgba(15, 23, 42, 0.55)",
     width: 84,
     height: 84,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: "#7dd3fc",
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#7dd3fc",
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
   },
   fireButtonBackgroundIcon: {
-    position: "absolute",
-    width: 56,
-    height: 56,
     opacity: 0.55,
+    position: "absolute",
+    width: "70%",
+    height: "70%",
+    alignSelf: "center",
+    zIndex: 1,
   },
   fireButtonLabel: {
-    position: "relative",
     zIndex: 1,
     textShadowColor: "rgba(0, 0, 0, 0.8)",
     textShadowRadius: 3,
+    position: "absolute",
+    alignSelf: "center",
   },
   buttonText: {
     color: "#fff",
@@ -8963,13 +9086,9 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     position: "relative",
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
-    borderColor: "#7dd3fc",
-    borderWidth: 2,
-    borderRadius: 12,
-    height: 54,
-    paddingHorizontal: 8,
-    minWidth: 72,
+    borderRadius: 999,
+    paddingHorizontal: 3,
+    paddingVertical: 3,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -8980,33 +9099,46 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     textAlign: "center",
   },
-  weaponButton: {
-    minWidth: 60,
-    paddingHorizontal: 5,
+  imageBorder: {
+    width: "100%",
+    height: "100%",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  actionCircleButton: {
-    width: 54,
-    height: 54,
-    minWidth: 54,
-    paddingHorizontal: 0,
-    borderRadius: 999,
+  weaponBackground: {
+    width: "100%",
+    height: "100%",
   },
   gunButtonIcon: {
-    width: 32,
-    height: 32,
+    position: "absolute",
+    width: "60%",
+    height: "60%",
+    alignSelf: "center",
+    zIndex: 1,
+  },
+  actionCircleButton: {
+    width: 60,
+    height: 60,
   },
   grenadeButtonIcon: {
-    width: 30,
-    height: 30,
+    position: "absolute",
+    width: "65%",
+    height: "65%",
+    alignSelf: "center",
+    zIndex: 1,
   },
   healButtonIcon: {
-    width: 30,
-    height: 30,
+    position: "absolute",
+    width: "65%",
+    height: "65%",
+    alignSelf: "center",
+    zIndex: 1,
   },
   itemCountBadge: {
     position: "absolute",
-    top: -7,
-    right: -7,
+    top: -2,
+    right: -2,
     minWidth: 24,
     height: 18,
     paddingHorizontal: 3,
@@ -9024,39 +9156,42 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   weaponButtonSelected: {
-    backgroundColor: "rgba(71, 85, 105, 0.62)",
-    borderColor: "#4ade80",
-    borderWidth: 3,
+    backgroundColor: "rgba(5, 5, 5, 0.62)",
   },
   weaponButtonDisabled: {
     opacity: 0.45,
   },
   dashButton: {
     position: "relative",
-    height: 54,
+    width: 56,
+    height: 56,
     justifyContent: "center",
     overflow: "hidden",
-    paddingVertical: 0,
   },
   dashButtonDisabled: {
-    opacity: 0.55,
+    opacity: 0.2,
   },
   dashCooldownText: {
-    position: "relative",
-    zIndex: 2,
     color: "#fff",
-    fontSize: 12,
+    fontSize: 18,
     fontWeight: "900",
     textAlign: "center",
-    textShadowColor: "rgba(0,0,0,0.85)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
+    textShadowColor: "#000",
+    textShadowOffset: {
+      width: 1,
+      height: 1,
+    },
+    textShadowRadius: 1,
+    position: "absolute",
+    alignSelf: "center",
+    zIndex: 1,
   },
   dashReadyIcon: {
-    position: "relative",
-    zIndex: 2,
-    width: 28,
-    height: 28,
+    position: "absolute",
+    width: "65%",
+    height: "65%",
+    alignSelf: "center",
+    zIndex: 1,
   },
   dashCooldownFillTrack: {
     ...StyleSheet.absoluteFill,

@@ -4,8 +4,9 @@ import { Image, ImageStyle, StyleProp, View } from "react-native";
 interface AnimatedSpriteProps {
   source: any;
   totalFrames: number;
+  totalRows: number;
   frameSize: number;
-  facing: 1 | -1;
+  facing: 1 | -1 | 2;
   animationSpeed?: number;
   style?: StyleProp<ImageStyle>;
   displaySize: number;
@@ -14,11 +15,12 @@ interface AnimatedSpriteProps {
 export default function AnimatedSprite({
   source,
   totalFrames,
+  totalRows,
   frameSize,
   facing,
   animationSpeed = 100,
   style,
-  displaySize,
+  displaySize
 }: AnimatedSpriteProps) {
   const [frame, setFrame] = useState(0);
 
@@ -31,7 +33,11 @@ export default function AnimatedSprite({
   }, [totalFrames, animationSpeed]);
 
   const scale: number = (displaySize ?? 100) / 100;
-  const row = facing > 0 ? 0 : 1;
+
+  // 1  - right --> row index 0
+  // -1 - left  --> row index 1
+  // 2  - dead  --> row index 2
+  const row = facing === 1 ? 0 : facing === -1 ? 1 : 2;
 
   return (
     <View
@@ -53,7 +59,7 @@ export default function AnimatedSprite({
           {
             position: "absolute",
             width: frameSize * totalFrames,
-            height: frameSize * 2,
+            height: frameSize * totalRows,
             left: -(frame * frameSize),
             top: -(row * frameSize),
           },
