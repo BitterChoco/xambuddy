@@ -48,7 +48,7 @@ const DEFAULT_DROP_CONFIG: DropConfig = {
     flickerIntervalSeconds: 0.18,
     pickupRadius: 18,
     iconSize: 22,
-    healAmount: 25,
+    healAmount: 15,
     healPopupDurationSeconds: 1,
   },
   grenade: {

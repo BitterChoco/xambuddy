@@ -20,24 +20,29 @@ export default function AnimatedSprite({
   facing,
   animationSpeed = 100,
   style,
-  displaySize
+  displaySize,
 }: AnimatedSpriteProps) {
   const [frame, setFrame] = useState(0);
 
   useEffect(() => {
+    if (facing === 2) {
+      return;
+    }
+
     const interval = setInterval(() => {
       setFrame((prev) => (prev + 1) % totalFrames);
     }, animationSpeed);
 
     return () => clearInterval(interval);
-  }, [totalFrames, animationSpeed]);
+  }, [facing, totalFrames, animationSpeed]);
 
   const scale: number = (displaySize ?? 100) / 100;
 
-  // 1  - right --> row index 0
-  // -1 - left  --> row index 1
-  // 2  - dead  --> row index 2
+  // Row 0 = Walk Right (animate frames index 0..7)
+  // Row 1 = Walk Left (animate frames index 0..7)
+  // Row 2 = Dead (always frame index 0)
   const row = facing === 1 ? 0 : facing === -1 ? 1 : 2;
+  const displayedFrame = facing === 2 ? 0 : frame;
 
   return (
     <View
@@ -60,7 +65,7 @@ export default function AnimatedSprite({
             position: "absolute",
             width: frameSize * totalFrames,
             height: frameSize * totalRows,
-            left: -(frame * frameSize),
+            left: -(displayedFrame * frameSize),
             top: -(row * frameSize),
           },
           style,

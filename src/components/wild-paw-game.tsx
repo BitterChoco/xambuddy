@@ -373,7 +373,7 @@ const REVIVE_DURATION = 5;
 const REVIVE_RANGE = 58;
 const REVIVE_HEALTH = 50;
 const GHOST_SIZE = 34;
-const ORB_ATTACK_RANGE = 250;
+const ORB_ATTACK_RANGE = 195;
 const ORB_ATTACK_COOLDOWN = 0.62;
 const ORB_ATTACK_DAMAGE = 10;
 const ORB_BEAM_DURATION = 0.16;
@@ -5615,13 +5615,6 @@ export function WildPawGame({
                     WAVE {game.wave} · STARTS IN {Math.ceil(game.waveCountdown)}
                   </Text>
 
-                  <Text
-                    pointerEvents="none"
-                    style={styles.wavePreparationLabel}
-                  >
-                    PREPARATION
-                  </Text>
-
                   {isBossCountdownWave &&
                     isLocalMultiplayer &&
                     multiplayerRole === "join" && (
@@ -5862,7 +5855,7 @@ export function WildPawGame({
 
               return (
                 <View key={enemy.id}>
-                  {!isArenaBoss && enemy.level !== undefined && (
+                  {/* {!isArenaBoss && enemy.level !== undefined && (
                     <View
                       pointerEvents="none"
                       style={[
@@ -5876,7 +5869,7 @@ export function WildPawGame({
                       <View style={styles.shine} />
                       <Text style={styles.enemyLevelText}>{enemy.level}</Text>
                     </View>
-                  )}
+                  )} */}
                   <View
                     style={[
                       styles.enemyHealthBarOuter,
@@ -5902,9 +5895,10 @@ export function WildPawGame({
                     />
                     <View style={styles.shine} />
                     <Text style={[styles.enemyHealthText]}>
-                      {isArenaBoss
+                      {/* {isArenaBoss
                         ? `${bossConfig.name} · ${Math.ceil(enemy.health).toLocaleString()}`
-                        : `${Math.ceil(enemy.health)} / ${enemy.maxHealth}`}
+                        : `${Math.ceil(enemy.health)} / ${enemy.maxHealth}`} */}
+                      {isArenaBoss ? `${bossConfig.name}` : ``}
                     </Text>
                   </View>
 
@@ -5964,7 +5958,7 @@ export function WildPawGame({
                     top: effect.y - effect.radius,
                     width: effect.radius * 2,
                     height: effect.radius * 2,
-                    opacity: 140 / ENEMY_DEATH_FADE_DURATION,
+                    opacity: effect.life / ENEMY_DEATH_FADE_DURATION,
                   },
                 ]}
               >
@@ -6196,11 +6190,11 @@ export function WildPawGame({
                   {
                     left:
                       game.player.radius * 1.3 +
-                      hostAimDirection.x * game.player.radius * 1.35 -
+                      hostAimDirection.x * game.player.radius * 2 -
                       5,
                     top:
                       game.player.radius * 1.3 +
-                      hostAimDirection.y * game.player.radius * 1.35 -
+                      hostAimDirection.y * game.player.radius * 2 -
                       6,
                     transform: [
                       {
@@ -8445,21 +8439,12 @@ const styles = StyleSheet.create({
   waveCountdownOverlay: {
     textAlign: "center",
     color: "#fff",
-    fontSize: 14,
+    fontSize: 18,
     fontWeight: "900",
     letterSpacing: 1.5,
     textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 5,
-  },
-  wavePreparationLabel: {
-    marginTop: 1,
-    color: "#bbf7d0",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 2,
-    textShadowColor: "rgba(0, 0, 0, 0.9)",
-    textShadowRadius: 4,
   },
   powerUpOverlay: {
     ...StyleSheet.absoluteFill,
