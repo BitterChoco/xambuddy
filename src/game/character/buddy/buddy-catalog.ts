@@ -96,3 +96,8 @@ export function getBuddyBonusSummary(buddy: BuddyRecord) {
     .map(([key, value]) => `+${value}% ${labels[key]}`)
     .join(" · ");
 }
+
+/**
+ * Remote buddy catalog, rarity presentation, and percentage-bonus lookup helpers.
+ * Consumed by store UI, menu loadouts, and gameplay bonus calculation.
+ */

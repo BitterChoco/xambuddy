@@ -1,5 +1,10 @@
 import TcpSocket from "react-native-tcp-socket";
 
+/**
+ * Native local-multiplayer TCP/WebSocket-compatible server and socket implementation.
+ * Maintains lobby rooms, connections, host/guest state, and game-state relay on the device.
+ */
+
 import type {
   MultiplayerMessageEvent,
   MultiplayerSocket,

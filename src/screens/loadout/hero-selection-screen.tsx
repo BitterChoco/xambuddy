@@ -11,19 +11,19 @@ import {
 } from "react-native";
 
 import {
-  getBuddy,
-  getBuddyBonusSummary,
-  getBuddyRarityColor,
-} from "@/constants/buddy-catalog";
-import {
   getHeroImage,
   getSkinImage,
   type HeroRecord,
   type SkinRecord,
 } from "@/constants/game-catalog";
 import type { ItemKind } from "@/constants/new-items";
-import { getOrbRarityColor, ORB_SKINS } from "@/constants/orb-catalog";
 import type { PlayerInventory } from "@/constants/player-inventory";
+import {
+  getBuddy,
+  getBuddyBonusSummary,
+  getBuddyRarityColor,
+} from "@/game/character/buddy/buddy-catalog";
+import { getOrbRarityColor, ORB_SKINS } from "@/game/character/orb/orb-catalog";
 import { getRemoteAssetSource } from "@/services/remote-assets";
 
 export type HeroSelectionTab = "hero" | "orb" | "buddy";
@@ -77,6 +77,9 @@ function Artwork({
   );
 }
 
+/**
+ * Hero and skin selection interface used by the main menu before starting or configuring gameplay.
+ */
 export function HeroSelectionScreen({
   coinBalance,
   diamondBalance,

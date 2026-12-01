@@ -7,6 +7,7 @@ const nativeAddressModule = requireOptionalNativeModule<{
   getIPv4Addresses: () => LocalHostAddress[];
 }>("LocalNetworkAddress");
 
+/** Android local-network address lookup used to discover usable LAN addresses for hosting. */
 export async function getLocalHostAddresses(): Promise<LocalHostAddress[]> {
   const addresses = new Map<string, LocalHostAddress>();
 

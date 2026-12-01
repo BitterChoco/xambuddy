@@ -24,6 +24,7 @@ function normalizeHighScore(value: unknown): PlayerHighScore {
   };
 }
 
+/** Persistent survival high-score and player-name storage used by the ranking screen and game rewards. */
 export async function getPlayerHighScore(): Promise<PlayerHighScore> {
   try {
     const stored = await AsyncStorage.getItem(PLAYER_HIGH_SCORE_KEY);

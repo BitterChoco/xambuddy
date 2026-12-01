@@ -5,6 +5,11 @@ import { awardCoins } from "@/constants/coin-wallet";
 import { awardDiamonds } from "@/constants/diamond-wallet";
 import { awardPlayerXp } from "@/constants/player-experience";
 
+/**
+ * Persistent mailbox integration for queued reward messages, read state, and reward claims.
+ * Serializes updates and awards coin, XP, or diamond balances through wallet modules.
+ */
+
 const MAILBOX_KEY = "wild-paw.mailbox";
 
 export type MailReward = { id: "coin" | "exp" | "diamond"; amount: number };

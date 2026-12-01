@@ -3,18 +3,23 @@ import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import {
-    GestureDetector,
-    GestureHandlerRootView,
-    usePanGesture,
+  GestureDetector,
+  GestureHandlerRootView,
+  usePanGesture,
 } from "react-native-gesture-handler";
 
 import {
-    createBattleControlPreset,
-    type BattleControlId,
-    type BattleControlSettings,
-    type ControlSide,
+  createBattleControlPreset,
+  type BattleControlId,
+  type BattleControlSettings,
+  type ControlSide,
 } from "@/constants/player-settings";
 import { getRemoteAssetSource } from "@/services/remote-assets";
+
+/**
+ * Battle-control layout editor UI for selecting and positioning mobile input controls.
+ * It persists control choices through player-settings and is embedded by settings gameplay UI.
+ */
 
 const CONTROL_LABELS: Record<BattleControlId, string> = {
   joystick: "Joystick",

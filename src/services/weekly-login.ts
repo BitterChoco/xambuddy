@@ -177,3 +177,5 @@ export function useHasClaimableLoginReward() {
 
   return hasClaimable;
 }
+
+/** Daily/weekly login roadmap state, streak persistence, and mailbox reward claim coordination. */

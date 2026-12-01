@@ -1,3 +1,5 @@
+/** Cross-platform multiplayer transport facade for health probes, hosting fallback, and socket creation. */
+
 import type { MultiplayerSocket } from "./local-multiplayer.types";
 
 export async function startLocalHostServer(): Promise<void> {

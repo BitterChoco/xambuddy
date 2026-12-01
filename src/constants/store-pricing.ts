@@ -1,3 +1,4 @@
+/** Remote store pricing, currency mapping, discount calculation, and item-price lookup helpers. */
 import { readRemoteAssetJson } from "@/services/remote-assets";
 
 type PriceRule = {

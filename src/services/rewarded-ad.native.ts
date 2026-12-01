@@ -31,6 +31,7 @@ function getUnitId(testUnitId: string) {
     : productionId;
 }
 
+/** Native rewarded-ad integration for loading and presenting platform ads. */
 // Loads and shows one rewarded ad; resolves "earned" only if it was watched.
 export async function showRewardedAd(): Promise<RewardedAdResult> {
   // Expo Go and outdated native builds do not include this module. Avoid

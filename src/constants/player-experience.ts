@@ -16,6 +16,7 @@ function normalizeTotalXp(value: unknown) {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
 }
 
+/** Persistent player XP, level progression, and XP balance subscriptions used by menus and rewards. */
 export async function getPlayerXp() {
   if (cachedTotalXp !== null) {
     return cachedTotalXp;

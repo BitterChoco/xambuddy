@@ -1,8 +1,13 @@
+/**
+ * Android application-update integration for manifest checks, resumable APK downloads,
+ * verification, and installer launch coordination.
+ */
+
 import {
-    DownloadTask,
-    File,
-    Paths,
-    type DownloadPauseState,
+  DownloadTask,
+  File,
+  Paths,
+  type DownloadPauseState,
 } from "expo-file-system";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Network from "expo-network";

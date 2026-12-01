@@ -1,43 +1,51 @@
 import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
-import { getBuddy, getBuddyBonus } from "@/constants/buddy-catalog";
+import AnimatedSprite from "@/components/ui/sprite";
 import { awardCoins } from "@/constants/coin-wallet";
 import {
-  coinRewards,
-  dropConfig,
-  type DropKind,
+    coinRewards,
+    dropConfig,
+    type DropKind,
 } from "@/constants/game-configuration";
-import { DEFAULT_ORB_SKIN_ID, getOrbSkin } from "@/constants/orb-catalog";
 import { awardPlayerXp } from "@/constants/player-experience";
 import { recordPlayerHighScore } from "@/constants/player-high-score";
 import {
-  DEFAULT_HERO_ID,
-  DEFAULT_PROFILE_BORDER,
-  DEFAULT_PROFILE_PICTURE,
-  PROFILE_PICTURES,
-  getProfileBorder,
-  getProfileBorderStyle,
-  getSkinImage,
-  isProfilePictureId,
-  type ProfilePictureId,
+    DEFAULT_HERO_ID,
+    DEFAULT_PROFILE_BORDER,
+    DEFAULT_PROFILE_PICTURE,
+    PROFILE_PICTURES,
+    getProfileBorder,
+    getProfileBorderStyle,
+    getSkinImage,
+    isProfilePictureId,
+    type ProfilePictureId,
 } from "@/constants/player-profile";
 import {
-  DEFAULT_BATTLE_CONTROLS,
-  getBattleControlSettings,
-  getSoundEffectsVolume,
-  getVibrationEnabled,
-  subscribeToSoundEffectsVolume,
-  type BattleControlSettings,
+    DEFAULT_BATTLE_CONTROLS,
+    getBattleControlSettings,
+    getSoundEffectsVolume,
+    getVibrationEnabled,
+    subscribeToSoundEffectsVolume,
+    type BattleControlSettings,
 } from "@/constants/player-settings";
+import { getBuddy, getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
 import {
-  createMultiplayerSocket,
-  startLocalHostServer,
-  stopLocalHostServer,
+    DEFAULT_ORB_SKIN_ID,
+    getOrbSkin,
+} from "@/game/character/orb/orb-catalog";
+import {
+    getNormalLevelForWave,
+    getNormalWave,
+} from "@/game/modes/survival/levels/normal";
+import {
+    createMultiplayerSocket,
+    startLocalHostServer,
+    stopLocalHostServer,
 } from "@/services/local-multiplayer-network";
 import type { MultiplayerSocket } from "@/services/local-multiplayer.types";
 import {
-  getEnemySpriteAssetSource,
-  getRemoteAssetSource,
+    getEnemySpriteAssetSource,
+    getRemoteAssetSource,
 } from "@/services/remote-assets";
 import { showRewardedAd } from "@/services/rewarded-ad";
 import { createAudioPlayer } from "expo-audio";
@@ -46,22 +54,21 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
-  Animated,
-  BackHandler,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
+    ActivityIndicator,
+    Animated,
+    BackHandler,
+    Platform,
+    StyleSheet,
+    Text,
+    View,
+    useWindowDimensions,
 } from "react-native";
 import {
-  GestureDetector,
-  usePanGesture,
-  useTapGesture,
+    GestureDetector,
+    usePanGesture,
+    useTapGesture,
 } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AnimatedSprite from "./ui/sprite";
 
 const MULTIPLAYER_SOCKET_OPEN = 1;
 
@@ -398,9 +405,6 @@ const ghostImage = getRemoteAssetSource("game/icons/ghost_1.png");
 const actionButton1Image = getRemoteAssetSource(
   "game/icons/action_button_1.png",
 );
-const actionButton2Image = getRemoteAssetSource(
-  "game/icons/action_button_2.png",
-);
 const actionButton3Image = getRemoteAssetSource(
   "game/icons/action_button_3.png",
 );
@@ -443,7 +447,7 @@ const bossLaughSound = getRemoteAssetSource(
 );
 
 function getWaveEnemyCount(wave: number) {
-  return 4 + wave;
+  return getNormalWave(wave)?.enemyCount ?? 4 + wave;
 }
 
 function getEnemiesRemainingInWave(game: GameState) {
@@ -555,7 +559,7 @@ const BOSS_CONFIGS: ArenaBossConfig[] = [
     name: "Thorn Titan",
     pattern: "artillery",
     color: "#fb7185",
-    fallbackIcon: "♛",
+    fallbackIcon: "Ã¢â„¢â€º",
     // Example future path: "game/boss/thorn_titan.png"
     imageAsset: null,
     health: 5000,
@@ -570,7 +574,7 @@ const BOSS_CONFIGS: ArenaBossConfig[] = [
     name: "Bloom Beast",
     pattern: "charger",
     color: "#c084fc",
-    fallbackIcon: "✿",
+    fallbackIcon: "Ã¢Å“Â¿",
     // Example future path: "game/boss/bloom_beast.png"
     imageAsset: null,
     health: 8000,
@@ -716,10 +720,13 @@ function getWarpFadeOpacity(remainingSeconds: number) {
 }
 
 function getArenaBackground(wave: number) {
-  const arenaIndex =
-    Math.floor(Math.max(0, wave - 1) / WAVES_PER_ARENA) %
-    arenaBackgrounds.length;
-  return arenaBackgrounds[arenaIndex];
+  const configuredMap = getNormalLevelForWave(wave).map;
+  return configuredMap
+    ? getRemoteAssetSource(configuredMap)
+    : arenaBackgrounds[
+        Math.floor(Math.max(0, wave - 1) / WAVES_PER_ARENA) %
+          arenaBackgrounds.length
+      ];
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -810,7 +817,7 @@ function getPowerUpStatBonus(
     defensePercent: "DEFENSE",
     criticalChancePercent: "CRIT",
   };
-  if (affectedStat[powerUp.id] !== statLabel) return "—";
+  if (affectedStat[powerUp.id] !== statLabel) return "Ã¢â‚¬â€";
   if (powerUp.id === "maxHealth") {
     return `+${Math.round((powerUp.amount / player.maxHealth) * 100)}%`;
   }
@@ -862,7 +869,7 @@ function getPlayerPopupStats(player: PlayerState) {
   const defenseBonus = getBuddyBonus(player.buddyId, "defense");
   const criticalBonus = getBuddyBonus(player.buddyId, "criticalChance");
   const combineBonuses = (...bonuses: string[]) =>
-    bonuses.filter(Boolean).join(" · ");
+    bonuses.filter(Boolean).join(" Ã‚Â· ");
 
   return [
     {
@@ -1851,7 +1858,7 @@ function applyPlayerAction(
   return state;
 }
 
-export function WildPawGame({
+export function SurvivalGame({
   selectedHero = DEFAULT_HERO_ID,
   selectedSkinColor = "#7dd3fc",
   selectedSkinId = "",
@@ -3379,7 +3386,7 @@ export function WildPawGame({
     }
 
     setIsDoublingRewards(true);
-    setDoubleRewardsMessage("Checking for an available ad…");
+    setDoubleRewardsMessage("Checking for an available adÃ¢â‚¬Â¦");
     setDoubleRewardsStatus("loading");
     const adResult = await showRewardedAd().catch(() => "unavailable" as const);
     if (adResult !== "earned") {
@@ -3953,7 +3960,7 @@ export function WildPawGame({
               powerUpChoices.length > 0
                 ? message
                 : warpTransitionTimer > 0
-                  ? `Warping to another location · ${Math.ceil(warpTransitionTimer)}`
+                  ? `Warping to another location Ã‚Â· ${Math.ceil(warpTransitionTimer)}`
                   : waveCountdown > 0
                     ? `Wave ${previous.wave} starts in ${Math.ceil(waveCountdown)}`
                     : `Wave ${previous.wave} started!`,
@@ -5298,12 +5305,12 @@ export function WildPawGame({
                       selectable
                       style={styles.lobbyAddressText}
                     >
-                      {address}:8765 · {interfaceName}
+                      {address}:8765 Ã‚Â· {interfaceName}
                     </Text>
                   ))
                 ) : (
                   <Text style={styles.lobbyAddressText}>
-                    No local IP found — check Wi-Fi or hotspot settings.
+                    No local IP found Ã¢â‚¬â€ check Wi-Fi or hotspot settings.
                   </Text>
                 )}
                 {hostAddressesToShare.length > 0 && (
@@ -5320,7 +5327,7 @@ export function WildPawGame({
 
             <View style={styles.lobbyPlayerList}>
               <Text style={styles.lobbySectionTitle}>
-                PLAYERS · {displayedPlayers.length}/2
+                PLAYERS Ã‚Â· {displayedPlayers.length}/2
               </Text>
               {displayedPlayers.length === 0 ? (
                 <Text style={styles.lobbyEmptyText}>
@@ -5612,7 +5619,8 @@ export function WildPawGame({
                     pointerEvents="none"
                     style={styles.waveCountdownOverlay}
                   >
-                    WAVE {game.wave} · STARTS IN {Math.ceil(game.waveCountdown)}
+                    WAVE {game.wave} Ã‚Â· STARTS IN{" "}
+                    {Math.ceil(game.waveCountdown)}
                   </Text>
 
                   {isBossCountdownWave &&
@@ -5896,7 +5904,7 @@ export function WildPawGame({
                     <View style={styles.shine} />
                     <Text style={[styles.enemyHealthText]}>
                       {/* {isArenaBoss
-                        ? `${bossConfig.name} · ${Math.ceil(enemy.health).toLocaleString()}`
+                        ? `${bossConfig.name} Ã‚Â· ${Math.ceil(enemy.health).toLocaleString()}`
                         : `${Math.ceil(enemy.health)} / ${enemy.maxHealth}`} */}
                       {isArenaBoss ? `${bossConfig.name}` : ``}
                     </Text>
@@ -6630,7 +6638,9 @@ export function WildPawGame({
                       />
                     )}
                     <Text style={styles.doubleRewardsButtonText}>
-                      {isDoublingRewards ? "Loading ad…" : "Double rewards"}
+                      {isDoublingRewards
+                        ? "Loading adÃ¢â‚¬Â¦"
+                        : "Double rewards"}
                     </Text>
                   </Pressable>
                 )}
@@ -6797,7 +6807,7 @@ export function WildPawGame({
                             ]}
                           >
                             {role === "host"
-                              ? "👑"
+                              ? "Ã°Å¸â€˜â€˜"
                               : multiplayerReadiness.join
                                 ? "READY"
                                 : "NOT READY"}
@@ -6814,7 +6824,7 @@ export function WildPawGame({
                       style={styles.playerStatsPopup}
                     >
                       <Text style={styles.playerStatsPopupTitle}>
-                        {player.name.toUpperCase()} · STATS
+                        {player.name.toUpperCase()} Ã‚Â· STATS
                       </Text>
                       {getPlayerPopupStats(player).map((stat) => (
                         <View
@@ -6888,7 +6898,7 @@ export function WildPawGame({
           !isMultiplayerLobby && (
             <View pointerEvents="none" style={styles.hostInfoFooter}>
               <Text style={styles.hostInfoFooterText}>
-                HOST ·{" "}
+                HOST Ã‚Â·{" "}
                 {hostAddressesToShare[0]?.address ??
                   hostIpAddress ??
                   "IP unavailable"}
@@ -7214,7 +7224,7 @@ export function WildPawGame({
             <View style={styles.reviveActionPanel}>
               {localPlayer.isDead ? (
                 <Text style={styles.reviveHelpText}>
-                  DOWNED — WAIT FOR YOUR TEAMMATE
+                  DOWNED Ã¢â‚¬â€ WAIT FOR YOUR TEAMMATE
                 </Text>
               ) : (
                 <Pressable
@@ -7227,8 +7237,8 @@ export function WildPawGame({
                 >
                   <Text style={styles.reviveButtonText}>
                     {isLocalPlayerReviving
-                      ? `STOP REVIVE · ${reviveCountdown}s`
-                      : `REVIVE ${nearbyDownedPlayer?.name ?? "PLAYER"} · 5s`}
+                      ? `STOP REVIVE Ã‚Â· ${reviveCountdown}s`
+                      : `REVIVE ${nearbyDownedPlayer?.name ?? "PLAYER"} Ã‚Â· 5s`}
                   </Text>
                 </Pressable>
               )}
@@ -7244,7 +7254,7 @@ export function WildPawGame({
                 ]}
               >
                 <Text style={styles.powerUpEyebrow}>
-                  CHEST REWARD · TEAM POWER-UP
+                  CHEST REWARD Ã‚Â· TEAM POWER-UP
                 </Text>
                 <Text style={styles.powerUpTitle}>Choose your upgrade</Text>
 
@@ -7297,7 +7307,7 @@ export function WildPawGame({
                               STAT
                             </Text>
                             <Text style={styles.powerUpCardStatHeading}>
-                              CURRENT → NEW
+                              CURRENT Ã¢â€ â€™ NEW
                             </Text>
                             <Text
                               style={[
@@ -7357,13 +7367,13 @@ export function WildPawGame({
                                       numberOfLines={1}
                                       style={styles.powerUpCardStatCurrent}
                                     >
-                                      {current.value} → {projected.value}
+                                      {current.value} Ã¢â€ â€™ {projected.value}
                                     </Text>
                                     <Text
                                       style={[
                                         styles.powerUpStatBonus,
                                         styles.powerUpCardStatBonus,
-                                        bonus === "—" &&
+                                        bonus === "Ã¢â‚¬â€" &&
                                           styles.powerUpStatBonusEmpty,
                                       ]}
                                     >

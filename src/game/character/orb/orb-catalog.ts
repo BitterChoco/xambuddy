@@ -11,6 +11,7 @@ export type OrbSkin = {
 
 export const DEFAULT_ORB_SKIN_ID = "orb_1";
 
+/** Static orb-skin catalog containing names, rarity tiers, and orb/laser image assets. */
 export const ORB_SKINS: OrbSkin[] = [
   {
     id: "orb_1",

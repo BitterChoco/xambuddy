@@ -1,5 +1,5 @@
-import { Redirect } from "expo-router";
+/**
+ * Entry Expo Router route that exposes the application's home experience.
+ */
 
-export default function HomeScreen() {
-  return <Redirect href="/menu" />;
-}
+export { default } from "@/screens/home/home-screen";

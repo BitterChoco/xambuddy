@@ -1,5 +1,6 @@
-import { WildPawMenu } from "@/components/wild-paw-menu";
+/**
+ * Expo Router route for loadout and main-menu navigation.
+ */
 
-export default function MenuScreen() {
-  return <WildPawMenu />;
-}
+export { Loadout as default } from "@/screens/loadout/loadout";
+

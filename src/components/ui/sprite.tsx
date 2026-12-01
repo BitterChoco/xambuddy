@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Image, ImageStyle, StyleProp, View } from "react-native";
 
+/** Sprite rendering component that combines remote/bundled image sources with animation state. */
 interface AnimatedSpriteProps {
   source: any;
   totalFrames: number;

@@ -1,12 +1,6 @@
-import {
-  HeroSelectionScreen,
-  type HeroSelectionTab,
-} from "@/components/hero-selection-screen";
-import { MainMenuScreen } from "@/components/main-menu-screen";
 import { NewBadge } from "@/components/ui/new-badge";
 import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
-import { getBuddy } from "@/constants/buddy-catalog";
 import {
   getCoinBalance,
   subscribeToCoinBalance,
@@ -28,7 +22,6 @@ import {
   type ProfilePictureId,
 } from "@/constants/game-catalog";
 import { useNewItems } from "@/constants/new-items";
-import { getOrbSkin } from "@/constants/orb-catalog";
 import {
   getPlayerLevelProgress,
   getPlayerXp,
@@ -41,6 +34,17 @@ import {
   subscribeToPlayerInventory,
   type PlayerInventory,
 } from "@/constants/player-inventory";
+import { getBuddy } from "@/game/character/buddy/buddy-catalog";
+import { getOrbSkin } from "@/game/character/orb/orb-catalog";
+import {
+  HeroSelectionScreen,
+  type HeroSelectionTab,
+} from "@/screens/loadout/hero-selection-screen";
+import {
+  normalizeLocalHostAddress,
+  type LocalHost,
+} from "@/screens/loadout/loadout-controller";
+import { MainMenuScreen } from "@/screens/menu/main-menu-screen";
 import { getLocalHostAddresses } from "@/services/local-host-address";
 import {
   getLastProbeError,
@@ -61,21 +65,6 @@ const heroes = HEROES;
 type HeroId = string;
 type MenuScreen = "main" | "hero" | "play" | "multiplayer";
 type MultiplayerView = "choice" | "host" | "join";
-type LocalHost = {
-  id: string;
-  name: string;
-  address: string;
-  status: "online" | "offline";
-};
-
-function normalizeLocalHostAddress(value: string) {
-  return value
-    .trim()
-    .replace(/^tcp:\/\//i, "")
-    .replace(/^https?:\/\//i, "")
-    .split("/")[0]
-    .replace(/:\d+$/, "");
-}
 
 const buttonImage = getRemoteAssetSource("game/functions/button_1.png");
 const menuBackground = require("@/assets/images/background_1.png");
@@ -292,7 +281,9 @@ function SpriteButton({
           )}
           {locked && (
             <View pointerEvents="none" style={styles.lockBadge}>
-              <Text style={styles.lockBadgeIcon}>🔒</Text>
+              <Text style={styles.lockBadgeIcon}>
+                ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â°ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢
+              </Text>
             </View>
           )}
           <View pointerEvents="none" style={styles.primaryButtonLabels}>
@@ -327,7 +318,11 @@ function SpriteButton({
   );
 }
 
-export function WildPawMenu() {
+/**
+ * Main-menu orchestrator combining player state, inventories, catalog data, navigation,
+ * and local multiplayer lobby flows for the home/loadout experience.
+ */
+export function Loadout() {
   const [screen, setScreen] = useState<MenuScreen>("main");
   const [selectedHero, setSelectedHero] = useState<HeroId>(DEFAULT_HERO_ID);
   const [selectedSkins, setSelectedSkins] = useState<Record<HeroId, string>>(
@@ -918,7 +913,7 @@ export function WildPawMenu() {
               {
                 id: "local",
                 label: "Local Multiplayer",
-                meta: "Wi‑Fi / hotspot",
+                meta: "WiÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¹Ã…â€œFi / hotspot",
                 isAvailable: true,
               },
               {
@@ -1061,8 +1056,9 @@ export function WildPawMenu() {
 
               {localHosts.length === 0 && !isScanningHosts && (
                 <Text style={styles.emptyHostState}>
-                  No hosts responded yet. Try the same Wi‑Fi network or hotspot,
-                  then refresh again.
+                  No hosts responded yet. Try the same
+                  WiÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¹Ã…â€œFi
+                  network or hotspot, then refresh again.
                 </Text>
               )}
 

@@ -486,3 +486,8 @@ export async function loadRemoteAssets(onProgress: ProgressCallback) {
     isComplete: true,
   });
 }
+
+/**
+ * Remote asset release download/cache and source-resolution integration for native and web platforms.
+ * It also exposes validated JSON catalog loading for initialized game data.
+ */

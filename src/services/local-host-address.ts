@@ -16,6 +16,7 @@ function isUsableIPv4(address: string) {
   );
 }
 
+/** Cross-platform local-host-address lookup abstraction, selecting platform implementations as resolved. */
 export async function getLocalHostAddresses(): Promise<LocalHostAddress[]> {
   try {
     const address = await Network.getIpAddressAsync();

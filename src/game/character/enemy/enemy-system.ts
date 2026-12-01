@@ -1,3 +1,8 @@
+/**
+ * Shared arena enemy definitions, boss state, wave helpers, spawn rules, and combat vectors.
+ * It supplies enemy configuration and runtime helpers to the main game component.
+ */
+
 import { getRemoteAssetSource, hasRemoteAsset } from "@/services/remote-assets";
 
 export type Vector = { x: number; y: number };
@@ -14,6 +19,9 @@ export type Enemy = {
   damage: number;
   color: string;
   isBoss: boolean;
+  level?: number;
+  bulletImpactTimer?: number;
+  isBossAdd?: boolean;
   arenaBossId?: string;
   repositionTimer?: number;
   repositionTarget?: Vector | null;
@@ -22,6 +30,19 @@ export type Enemy = {
   knockbackX?: number;
   knockbackY?: number;
 };
+
+export type EnemyDeathEffect = {
+  id: number;
+  imageAsset: string;
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  isArenaBoss: boolean;
+};
+
+export type ArenaSide = "top" | "right" | "bottom" | "left";
+export type BossAddSpawnSide = ArenaSide | null;
 
 export type ArenaBossPattern = "artillery" | "charger";
 export type BossPhase = "idle" | "warning" | "entrance" | "active";
@@ -103,7 +124,7 @@ export const MAX_ACTIVE_ENEMIES = 18;
 export const WAVES_PER_ARENA = 10;
 export const BOSS_WARNING_DURATION = 5;
 export const BOSS_ENTRANCE_DURATION = 2.8;
-export const BOSS_REPOSITION_INTERVAL = 10;
+export const BOSS_REPOSITION_INTERVAL = 5;
 export const BOSS_REPOSITION_SPEED = 120;
 export const BOSS_CHEST_LIFETIME = 600;
 export const BOSS_ATTACK_TELEGRAPH_DURATION = 1.35;
@@ -120,14 +141,14 @@ export const BOSS_CHEST_CONFIG: ConsumableDropConfig = {
 };
 
 const ENEMY_IMAGE_ASSETS = {
-  small: [
-    "game/enemy/enemy_1-1.png",
-    "game/enemy/enemy_1-2.png",
-    "game/enemy/enemy_1-3.png",
-    "game/enemy/enemy_1-4.png",
-  ],
+  weak: ["game/enemy/enemy_1-1.png", "game/enemy/enemy_1-2.png"],
+  small: ["game/enemy/enemy_1-1.png", "game/enemy/enemy_1-2.png"],
   elite: ["game/enemy/enemy_2-1.png", "game/enemy/enemy_2-2.png"],
-  boss: ["game/enemy/enemy_3-1.png", "game/enemy/enemy_3-2.png"],
+  boss: [
+    "game/enemy/enemy_3-1.png",
+    "game/enemy/enemy_3-2.png",
+    "game/enemy/enemy_3-3.png",
+  ],
 };
 
 export const BOSS_CONFIGS: ArenaBossConfig[] = [
@@ -160,6 +181,9 @@ export const BOSS_CONFIGS: ArenaBossConfig[] = [
     scoreReward: 1800,
   },
 ];
+
+const ENEMY_HEALTH_PER_LEVEL = 0.25;
+export const ENEMY_DEATH_FADE_DURATION = 2.5;
 
 export function clampEnemyValue(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -194,7 +218,7 @@ export function createArtilleryBossPosition(currentPosition: Vector): Vector {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     nextPosition = {
       x: 90 + Math.random() * (ARENA_WIDTH - 180),
-      y: 130 + Math.random() * (ARENA_HEIGHT - 240),
+      y: 120 + Math.random() * (ARENA_HEIGHT - 160),
     };
     if (
       Math.hypot(
@@ -243,7 +267,7 @@ export function applyEnemyHit(enemy: Enemy, source: Vector, strength = 260) {
   const distance = Math.hypot(directionX, directionY) || 1;
   return {
     ...enemy,
-    hitFlashTimer: 1,
+    hitFlashTimer: 0.32,
     knockbackX: (enemy.knockbackX ?? 0) + (directionX / distance) * strength,
     knockbackY: (enemy.knockbackY ?? 0) + (directionY / distance) * strength,
   };
@@ -252,6 +276,8 @@ export function applyEnemyHit(enemy: Enemy, source: Vector, strength = 260) {
 export function makeEnemy(wave: number, id: number): Enemy {
   const isBoss = wave > 1 && wave % 3 === 0 && Math.random() > 0.6;
   const bossBonus = isBoss ? 2.8 : 1;
+  const level = getEnemyLevel(wave);
+  const levelHealthMultiplier = 1 + (level - 1) * ENEMY_HEALTH_PER_LEVEL;
   const radius = isBoss ? 28 : 15 + Math.random() * 7;
   const side = Math.floor(Math.random() * 4);
   let x = 0;
@@ -278,24 +304,64 @@ export function makeEnemy(wave: number, id: number): Enemy {
 
   return {
     id,
-    imageAsset: getRandomEnemyImageAsset(isBoss ? "elite" : "small"),
+    imageAsset: getRandomEnemyImageAsset(isBoss ? "elite" : "weak"),
     x,
     y,
     radius,
-    health: (isBoss ? 140 : 28) * bossBonus,
-    maxHealth: (isBoss ? 140 : 28) * bossBonus,
+    health: (isBoss ? 140 : 28) * bossBonus * levelHealthMultiplier,
+    maxHealth: (isBoss ? 140 : 28) * bossBonus * levelHealthMultiplier,
     speed: (isBoss ? 26 : 44) * bossBonus,
     damage: isBoss ? 14 : 8,
     color: isBoss ? "#f97316" : "#34d399",
     isBoss,
+    level,
   };
+}
+
+export function makeBossAddEnemy(side: BossAddSpawnSide, wave: number): Enemy {
+  const enemy = makeEnemy(1, Date.now() + Math.random());
+  const level = getEnemyLevel(wave);
+  const levelHealthMultiplier = 1 + (level - 1) * ENEMY_HEALTH_PER_LEVEL;
+  enemy.level = level;
+  enemy.health *= levelHealthMultiplier;
+  enemy.maxHealth *= levelHealthMultiplier;
+  enemy.isBossAdd = true;
+  const minX = enemy.radius;
+  const maxX = ARENA_WIDTH - enemy.radius;
+  const minY = enemy.radius;
+  const maxY = ARENA_HEIGHT - enemy.radius;
+  switch (side) {
+    case "top":
+      enemy.x = minX + Math.random() * (maxX - minX);
+      enemy.y = minY;
+      break;
+    case "right":
+      enemy.x = maxX;
+      enemy.y = minY + Math.random() * (maxY - minY);
+      break;
+    case "bottom":
+      enemy.x = minX + Math.random() * (maxX - minX);
+      enemy.y = maxY;
+      break;
+    case "left":
+      enemy.x = minX;
+      enemy.y = minY + Math.random() * (maxY - minY);
+      break;
+    case null:
+      break;
+  }
+  return enemy;
 }
 
 export function makeArenaBoss(
   config: ArenaBossConfig,
   wave: number,
-  entrancePoint: Vector,
+  sideOrEntrance: ArenaSide | Vector,
 ): Enemy {
+  const entrancePoint =
+    typeof sideOrEntrance === "string"
+      ? getBossEntryStart(sideOrEntrance, 42)
+      : sideOrEntrance;
   const encounterNumber = Math.max(1, Math.floor(wave / WAVES_PER_ARENA));
   const health = config.health + (encounterNumber - 1) * 250;
   return {
@@ -578,5 +644,34 @@ export function advanceBossProjectiles({
     projectiles: projectiles.filter((projectile) => !hitIds.has(projectile.id)),
     damageHost,
     damageJoin,
+  };
+}
+
+export function getEnemyLevel(wave: number) {
+  return Math.floor(Math.max(0, wave - 1) / WAVES_PER_ARENA) + 1;
+}
+
+export function getBossEntryStart(side: ArenaSide, radius: number): Vector {
+  switch (side) {
+    case "top":
+      return { x: ARENA_WIDTH / 2, y: -radius };
+    case "bottom":
+      return { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT + radius };
+    case "left":
+      return { x: -radius, y: ARENA_HEIGHT / 2 };
+    case "right":
+      return { x: ARENA_WIDTH + radius, y: ARENA_HEIGHT / 2 };
+  }
+}
+
+export function makeEnemyDeathEffect(enemy: Enemy): EnemyDeathEffect {
+  return {
+    id: enemy.id,
+    imageAsset: enemy.imageAsset,
+    x: enemy.x,
+    y: enemy.y,
+    radius: enemy.radius,
+    life: ENEMY_DEATH_FADE_DURATION,
+    isArenaBoss: !!enemy.arenaBossId,
   };
 }

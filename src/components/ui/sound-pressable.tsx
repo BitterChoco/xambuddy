@@ -41,6 +41,7 @@ function playButtonClickSound() {
   }
 }
 
+/** Pressable wrapper that adds configured tap sound feedback to interactive controls. */
 type SoundPressableProps = ComponentProps<typeof NativePressable>;
 
 export function SoundPressable({ onPress, ...props }: SoundPressableProps) {

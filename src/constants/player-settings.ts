@@ -335,3 +335,5 @@ export async function saveMusicVolume(volume: number) {
   updateMusicVolume(normalizedVolume);
   await AsyncStorage.setItem(MUSIC_VOLUME_KEY, String(normalizedVolume));
 }
+
+/** Persistent audio, vibration, control-layout, and gameplay preference settings with subscriptions. */

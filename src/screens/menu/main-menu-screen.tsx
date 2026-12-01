@@ -21,6 +21,9 @@ type MainMenuScreenProps = {
   onPlayPress: () => void;
 };
 
+/**
+ * Presentational main-menu component for primary app navigation and progression summaries.
+ */
 export function MainMenuScreen({
   hasNewItems,
   heroImage,

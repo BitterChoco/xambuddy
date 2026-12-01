@@ -29,7 +29,7 @@ function getOwnedKeys(inventory: PlayerInventory) {
   ];
 }
 
-// The first load treats everything already owned as seen.
+/** Tracks and subscribes to newly available or unseen catalog items across feature screens. */
 export function useNewItems(inventory: PlayerInventory, enabled: boolean) {
   const [seen, setSeen] = useState<Set<string> | null>(seenCache);
 

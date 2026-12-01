@@ -126,3 +126,5 @@ export function claimAdReward(rewards: AdReward[]): Promise<AdClaimResult> {
   claimQueue = run.catch(() => undefined);
   return run;
 }
+
+/** Daily rewarded-ad state, catalog rewards, ad presentation, and mailbox delivery coordination. */

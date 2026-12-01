@@ -1,5 +1,6 @@
 import { StyleSheet, View, type ViewStyle } from "react-native";
 
+/** Badge component indicating unseen items or claimable new content. */
 export function NewBadge({ style }: { style?: ViewStyle }) {
   return (
     <View

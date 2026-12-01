@@ -9,6 +9,7 @@ let cachedBalance: number | null = null;
 let balanceLoad: Promise<number> | null = null;
 let updateQueue: Promise<void> = Promise.resolve();
 
+/** Persistent diamond balance and serialized balance-update helpers shared by rewards and store purchases. */
 export async function getDiamondBalance() {
   if (cachedBalance !== null) return cachedBalance;
 

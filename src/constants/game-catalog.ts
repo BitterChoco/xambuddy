@@ -1,8 +1,13 @@
 import {
-  getRemoteAssetSource,
-  hasRemoteAsset,
-  readRemoteAssetJson,
+    getRemoteAssetSource,
+    hasRemoteAsset,
+    readRemoteAssetJson,
 } from "@/services/remote-assets";
+
+/**
+ * Remote catalog for heroes, skins, profile pictures, borders, and rarity presentation.
+ * Initializes arrays and default IDs consumed across menus, stores, and gameplay.
+ */
 
 export type BundledImage =
   | number

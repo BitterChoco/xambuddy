@@ -141,3 +141,5 @@ export function redeemCode(input: string, codes: RedeemCode[]) {
   );
   return redemption;
 }
+
+/** Remote redeem-code catalog loading, expiry/duplicate validation, and mailbox reward delivery. */

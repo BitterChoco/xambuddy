@@ -1,3 +1,5 @@
+/** Shared socket and protocol event types for native and web local-multiplayer implementations. */
+
 export type MultiplayerMessageEvent = { data: string };
 
 export interface MultiplayerSocket {

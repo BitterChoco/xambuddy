@@ -1,0 +1,277 @@
+/** Shared type definitions for the survival game state and combat entities. */
+
+import type { DropKind } from "@/constants/game-configuration";
+
+export type Vector = { x: number; y: number };
+export type ArenaSide = "top" | "right" | "bottom" | "left";
+export type BossAddSpawnSide = ArenaSide | null;
+export type ArenaBossPattern = "artillery" | "charger";
+export type BossPhase = "idle" | "warning" | "entrance" | "active";
+export type BossAttackPhase = "cooldown" | "telegraph" | "dash";
+
+export type Enemy = {
+  id: number;
+  imageAsset: string;
+  x: number;
+  y: number;
+  radius: number;
+  health: number;
+  maxHealth: number;
+  speed: number;
+  damage: number;
+  color: string;
+  isBoss: boolean;
+  level?: number;
+  bulletImpactTimer?: number;
+  arenaBossId?: string;
+  isBossAdd?: boolean;
+  scoreReward?: number;
+  hitFlashTimer?: number;
+  knockbackX?: number;
+  knockbackY?: number;
+  repositionTimer?: number;
+  repositionTarget?: Vector | null;
+};
+
+export type EnemyDeathEffect = {
+  id: number;
+  imageAsset: string;
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  isArenaBoss: boolean;
+};
+
+export type ArenaBossConfig = {
+  id: string;
+  name: string;
+  pattern: ArenaBossPattern;
+  color: string;
+  fallbackIcon: string;
+  imageAsset: string | null;
+  health: number;
+  contactDamage: number;
+  projectileDamage: number;
+  areaDamage: number;
+  dashDamage: number;
+  scoreReward: number;
+};
+
+export type BossProjectile = {
+  id: number;
+  x: number;
+  y: number;
+  target: Vector;
+  vx: number;
+  vy: number;
+  speed: number;
+  radius: number;
+  damage: number;
+  life: number;
+  color: string;
+};
+
+export type BossAreaEffect = {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+};
+
+export type Bullet = {
+  id: number;
+  playerId: "host" | "join";
+  x: number;
+  y: number;
+  radius: number;
+  speed: number;
+  damage: number;
+  vx: number;
+  vy: number;
+  isHighDamage?: boolean;
+};
+
+export type GrenadeProjectile = {
+  id: number;
+  playerId?: "host" | "join";
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  fuse: number;
+  elapsed: number;
+};
+
+export type GrenadeExplosion = {
+  id: number;
+  playerId?: "host" | "join";
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+};
+
+export type ConsumableDrop = {
+  id: number;
+  kind: DropKind;
+  x: number;
+  y: number;
+  life: number;
+  pickupAvailableAt?: number;
+};
+
+export type DamageNumber = {
+  id: number;
+  x: number;
+  y: number;
+  amount: number;
+  life: number;
+  target:
+    | "player"
+    | "enemy"
+    | "heal"
+    | "grenadePickup"
+    | "medkitPickup"
+    | "speedPickup"
+    | "rapidFirePickup"
+    | "highDamagePickup";
+  playerId?: "host" | "join";
+};
+
+export type PlayerUpgradeStats = {
+  damagePercent: number;
+  fireRatePercent: number;
+  moveSpeedPercent: number;
+  defensePercent: number;
+  criticalChancePercent: number;
+};
+
+export type PlayerState = {
+  id: "host" | "join";
+  name: string;
+  hero: string;
+  skinId: string;
+  skinColor: string;
+  profilePicture?: string;
+  profileBorder?: string;
+  x: number;
+  y: number;
+  radius: number;
+  health: number;
+  maxHealth: number;
+  speed: number;
+  upgrades: PlayerUpgradeStats;
+  speedBoostTimer: number;
+  rapidFireTimer: number;
+  highDamageTimer: number;
+  facing: Vector;
+  visualFacing: -1 | 1;
+  orbEquipped: boolean;
+  orbSkinId: string;
+  buddyId: string;
+  orbSide: number;
+  orbFireCooldown: number;
+  grenades: number;
+  heals: number;
+  dashCooldown: number;
+  fireCooldown: number;
+  pendingDamage: number;
+  damageTimer: number;
+  hitFlashTimer: number;
+  knockbackX: number;
+  knockbackY: number;
+  isDead: boolean;
+};
+
+export type PowerUpId = keyof PlayerUpgradeStats | "maxHealth";
+export type PowerUpChoice = {
+  id: PowerUpId;
+  name: string;
+  description: string;
+  amount: number;
+};
+
+export type OrbBeam = {
+  id: number;
+  playerId: PlayerState["id"];
+  orbSkinId: string;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  life: number;
+};
+
+export type PlayerInput = {
+  movement: Vector;
+  aim: Vector;
+  firing: boolean;
+  weapon: "gun" | "grenade";
+  grenadeAiming: boolean;
+  grenadeRange: number;
+  grenadeCancelTargeted: boolean;
+  reviveTargetId: "host" | "join" | null;
+};
+
+export type GameState = {
+  player: PlayerState;
+  joinPlayer: PlayerState | null;
+  reviveState: {
+    reviverId: "host" | "join";
+    targetId: "host" | "join";
+    progress: number;
+  } | null;
+  grenadeAimPreview: {
+    playerId: "host" | "join";
+    direction: Vector;
+    range: number;
+    cancelTargeted: boolean;
+  } | null;
+  enemies: Enemy[];
+  bullets: Bullet[];
+  orbBeams: OrbBeam[];
+  itemDrops: ConsumableDrop[];
+  grenadeProjectiles: GrenadeProjectile[];
+  grenadeExplosions: GrenadeExplosion[];
+  enemyDeathEffects: EnemyDeathEffect[];
+  damageNumbers: DamageNumber[];
+  score: number;
+  wave: number;
+  arenaBackgroundWave: number;
+  waveCountdown: number;
+  warpTransitionTimer: number;
+  powerUpChoices: PowerUpChoice[];
+  warpPending: boolean;
+  enemiesToSpawn: number;
+  isRunning: boolean;
+  isPaused: boolean;
+  message: string;
+  grenades: number;
+  heals: number;
+  dashCooldown: number;
+  fireCooldown: number;
+  pendingPlayerDamage: number;
+  playerDamageTimer: number;
+  spawnCooldown: number;
+  bossSpawnedAtWave: number | null;
+  bossHealth: number;
+  bossHealthMax: number;
+  bossName: string;
+  bossConfigId: string | null;
+  bossPhase: BossPhase;
+  bossPhaseTimer: number;
+  bossAttackPhase: BossAttackPhase;
+  bossAttackTimer: number;
+  bossTelegraphTarget: Vector | null;
+  bossDashDirection: Vector | null;
+  bossDashHasHit: boolean;
+  bossProjectiles: BossProjectile[];
+  bossAreaEffects: BossAreaEffect[];
+  bossAddSpawnTimer: number;
+  bossAddWarningTimer: number;
+  bossAddSpawnSide: BossAddSpawnSide;
+  bossEntrySide: ArenaSide;
+  bossHitId: number;
+};
