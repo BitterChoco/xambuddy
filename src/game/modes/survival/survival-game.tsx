@@ -1,52 +1,146 @@
-import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
-import AnimatedSprite from "@/components/ui/sprite";
 import { awardCoins } from "@/constants/coin-wallet";
-import {
-    coinRewards,
-    dropConfig,
-    type DropKind,
-} from "@/constants/game-configuration";
+import { coinRewards, dropConfig } from "@/constants/game-configuration";
 import { awardPlayerXp } from "@/constants/player-experience";
 import { recordPlayerHighScore } from "@/constants/player-high-score";
 import {
-    DEFAULT_HERO_ID,
-    DEFAULT_PROFILE_BORDER,
-    DEFAULT_PROFILE_PICTURE,
-    PROFILE_PICTURES,
-    getProfileBorder,
-    getProfileBorderStyle,
-    getSkinImage,
-    isProfilePictureId,
-    type ProfilePictureId,
+  DEFAULT_HERO_ID,
+  DEFAULT_PROFILE_BORDER,
+  DEFAULT_PROFILE_PICTURE,
+  PROFILE_PICTURES,
+  getProfileBorder,
+  getSkinImage,
+  isProfilePictureId,
+  type ProfilePictureId,
 } from "@/constants/player-profile";
 import {
-    DEFAULT_BATTLE_CONTROLS,
-    getBattleControlSettings,
-    getSoundEffectsVolume,
-    getVibrationEnabled,
-    subscribeToSoundEffectsVolume,
-    type BattleControlSettings,
+  DEFAULT_BATTLE_CONTROLS,
+  getBattleControlSettings,
+  getSoundEffectsVolume,
+  getVibrationEnabled,
+  subscribeToSoundEffectsVolume,
+  type BattleControlSettings,
 } from "@/constants/player-settings";
 import { getBuddy, getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
 import {
-    DEFAULT_ORB_SKIN_ID,
-    getOrbSkin,
+  ARENA_HEIGHT,
+  ARENA_WIDTH,
+  BOSS_AREA_RADIUS,
+  BOSS_ATTACK_TELEGRAPH_DURATION,
+  BOSS_DASH_DURATION,
+  BOSS_ENTRANCE_DURATION,
+  BOSS_WARNING_DURATION,
+  MAX_ACTIVE_ENEMIES,
+  WAVES_PER_ARENA,
+  advanceBossProjectiles,
+  advanceEnemyPositions,
+  applyEnemyHit,
+  getArenaBossById,
+  getArenaBossForWave,
+  getWaveEnemyCount as getBaseWaveEnemyCount,
+  getBossEntryStart,
+  getEnemyScoreReward,
+  makeArenaBoss,
+  makeBossAddEnemy,
+  makeEnemy,
+  makeEnemyDeathEffect,
+  type ArenaSide,
+  type BossPhase,
+  type BossProjectile,
+  type Enemy,
+  type EnemyDeathEffect,
+  type Vector,
+} from "@/game/character/enemy/enemy-system";
+import {
+  DEFAULT_ORB_SKIN_ID,
+  getOrbSkin,
 } from "@/game/character/orb/orb-catalog";
 import {
-    getNormalLevelForWave,
-    getNormalWave,
+  getNormalLevelForWave,
+  getNormalWave,
 } from "@/game/modes/survival/levels/normal";
+import { SurvivalArenaFrame } from "@/game/modes/survival/survival-arena-frame";
 import {
-    createMultiplayerSocket,
-    startLocalHostServer,
-    stopLocalHostServer,
+  advanceGrenadeProjectiles,
+  advanceItemDrops,
+  applyPowerUp,
+  clamp,
+  createPowerUpChoices,
+  getActiveBuffs,
+  getEffectiveFireCooldown,
+  getEffectivePlayerSpeed,
+  normalize,
+  type ActiveBuff,
+} from "@/game/modes/survival/survival-combat";
+import {
+  BOSS_ADD_COUNT,
+  BOSS_ADD_FIRST_WARNING_DELAY,
+  BOSS_ADD_WARNING_DURATION,
+  BOSS_ENTRY_REST,
+  BOSS_LAUGH_COOLDOWN_MS,
+  BOSS_WAVE_COUNTDOWN_DURATION,
+  BULLET_IMPACT_DURATION,
+  BULLET_SPEED,
+  DASH_COOLDOWN,
+  DEFAULT_GRENADE_RANGE,
+  GHOST_SIZE,
+  GRENADE_BLAST_RADIUS,
+  GRENADE_MAX_RANGE,
+  GRENADE_MIN_RANGE,
+  GRENADE_RANGE_DRAG_DISTANCE,
+  GRENADE_SPEED,
+  HIGH_DAMAGE_DURATION,
+  HIGH_DAMAGE_MULTIPLIER,
+  MAX_HEALTH,
+  NORMAL_FIRE_COOLDOWN,
+  ORB_ATTACK_COOLDOWN,
+  ORB_ATTACK_DAMAGE,
+  ORB_ATTACK_RANGE,
+  ORB_BEAM_DURATION,
+  PLAYER_HURT_SOUND_COOLDOWN_MS,
+  PLAYER_RADIUS,
+  PLAYER_SPEED,
+  RAPID_FIRE_COOLDOWN,
+  RAPID_FIRE_DURATION,
+  REGULAR_WAVE_COUNTDOWN_DURATION,
+  REVIVE_DURATION,
+  REVIVE_HEALTH,
+  REVIVE_RANGE,
+  SPEED_BOOST_DURATION,
+  SPEED_BOOST_MULTIPLIER,
+  WARP_TRANSITION_DURATION,
+} from "@/game/modes/survival/survival-config";
+import {
+  SurvivalPowerUpOverlay,
+  SurvivalWarpOverlay,
+} from "@/game/modes/survival/survival-overlays";
+import {
+  SurvivalControlPanel,
+  SurvivalEnemyLayer,
+  SurvivalGameOverOverlay,
+  SurvivalHud,
+  SurvivalLobbyScreen,
+} from "@/game/modes/survival/survival-shared-ui";
+import { makeEnemyDrops } from "@/game/modes/survival/survival-spawner";
+import type {
+  ConsumableDrop,
+  DamageNumber,
+  GameState,
+  OrbBeam,
+  PlayerInput,
+  PlayerState,
+  PowerUpChoice,
+  PowerUpId,
+} from "@/game/modes/survival/survival-types";
+import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
+import { useSurvivalLoop } from "@/game/modes/survival/use-survival-loop";
+import { useSurvivalMultiplayer } from "@/game/modes/survival/use-survival-multiplayer";
+import {
+  createMultiplayerSocket,
+  startLocalHostServer,
+  stopLocalHostServer,
 } from "@/services/local-multiplayer-network";
-import type { MultiplayerSocket } from "@/services/local-multiplayer.types";
-import {
-    getEnemySpriteAssetSource,
-    getRemoteAssetSource,
-} from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/remote-assets";
 import { showRewardedAd } from "@/services/rewarded-ad";
 import { createAudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
@@ -54,336 +148,22 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Animated,
-    BackHandler,
-    Platform,
-    StyleSheet,
-    Text,
-    View,
-    useWindowDimensions,
+  Animated,
+  BackHandler,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
 } from "react-native";
 import {
-    GestureDetector,
-    usePanGesture,
-    useTapGesture,
+  GestureDetector,
+  usePanGesture,
+  useTapGesture,
 } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const MULTIPLAYER_SOCKET_OPEN = 1;
-
-type Vector = {
-  x: number;
-  y: number;
-};
-
-type Enemy = {
-  id: number;
-  imageAsset: string;
-  x: number;
-  y: number;
-  radius: number;
-  health: number;
-  maxHealth: number;
-  speed: number;
-  damage: number;
-  color: string;
-  isBoss: boolean;
-  level?: number;
-  bulletImpactTimer?: number;
-  arenaBossId?: string;
-  isBossAdd?: boolean;
-  scoreReward?: number;
-  hitFlashTimer?: number;
-  knockbackX?: number;
-  knockbackY?: number;
-  repositionTimer?: number;
-  repositionTarget?: Vector | null;
-};
-
-type EnemyDeathEffect = {
-  id: number;
-  imageAsset: string;
-  x: number;
-  y: number;
-  radius: number;
-  life: number;
-  isArenaBoss: boolean;
-};
-
-type ArenaBossPattern = "artillery" | "charger";
-type BossPhase = "idle" | "warning" | "entrance" | "active";
-type BossAttackPhase = "cooldown" | "telegraph" | "dash";
-type ArenaSide = "top" | "right" | "bottom" | "left";
-type BossAddSpawnSide = ArenaSide | null;
-type ArenaBossConfig = {
-  id: string;
-  name: string;
-  pattern: ArenaBossPattern;
-  color: string;
-  fallbackIcon: string;
-  /** Storage-release asset path; set when the boss portrait is uploaded. */
-  imageAsset: string | null;
-  health: number;
-  contactDamage: number;
-  projectileDamage: number;
-  areaDamage: number;
-  dashDamage: number;
-  scoreReward: number;
-};
-
-type BossProjectile = {
-  id: number;
-  x: number;
-  y: number;
-  target: Vector;
-  vx: number;
-  vy: number;
-  speed: number;
-  radius: number;
-  damage: number;
-  life: number;
-  color: string;
-};
-
-type BossAreaEffect = {
-  id: number;
-  x: number;
-  y: number;
-  radius: number;
-  life: number;
-};
-
-type Bullet = {
-  id: number;
-  playerId: "host" | "join";
-  x: number;
-  y: number;
-  radius: number;
-  speed: number;
-  damage: number;
-  vx: number;
-  vy: number;
-  isHighDamage?: boolean;
-};
-
-type GrenadeProjectile = {
-  id: number;
-  playerId?: "host" | "join";
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  fuse: number;
-  elapsed: number;
-};
-
-type GrenadeExplosion = {
-  id: number;
-  playerId?: "host" | "join";
-  x: number;
-  y: number;
-  radius: number;
-  life: number;
-};
-
-type ConsumableDrop = {
-  id: number;
-  kind: DropKind;
-  x: number;
-  y: number;
-  life: number;
-  pickupAvailableAt?: number;
-};
-
-type DamageNumber = {
-  id: number;
-  x: number;
-  y: number;
-  amount: number;
-  life: number;
-  target:
-    | "player"
-    | "enemy"
-    | "heal"
-    | "grenadePickup"
-    | "medkitPickup"
-    | "speedPickup"
-    | "rapidFirePickup"
-    | "highDamagePickup";
-  playerId?: "host" | "join";
-};
-
-type PlayerState = {
-  id: "host" | "join";
-  name: string;
-  hero: string;
-  skinId: string;
-  skinColor: string;
-  profilePicture?: string;
-  profileBorder?: string;
-  x: number;
-  y: number;
-  radius: number;
-  health: number;
-  maxHealth: number;
-  speed: number;
-  upgrades: PlayerUpgradeStats;
-  speedBoostTimer: number;
-  rapidFireTimer: number;
-  highDamageTimer: number;
-  facing: Vector;
-  visualFacing: -1 | 1;
-  orbEquipped: boolean;
-  orbSkinId: string;
-  buddyId: string;
-  orbSide: number;
-  orbFireCooldown: number;
-  grenades: number;
-  heals: number;
-  dashCooldown: number;
-  fireCooldown: number;
-  pendingDamage: number;
-  damageTimer: number;
-  hitFlashTimer: number;
-  knockbackX: number;
-  knockbackY: number;
-  isDead: boolean;
-};
-
-type PlayerUpgradeStats = {
-  damagePercent: number;
-  fireRatePercent: number;
-  moveSpeedPercent: number;
-  defensePercent: number;
-  criticalChancePercent: number;
-};
-
-type PowerUpId = keyof PlayerUpgradeStats | "maxHealth";
-type PowerUpChoice = {
-  id: PowerUpId;
-  name: string;
-  description: string;
-  amount: number;
-};
-
-type OrbBeam = {
-  id: number;
-  playerId: PlayerState["id"];
-  orbSkinId: string;
-  startX: number;
-  startY: number;
-  endX: number;
-  endY: number;
-  life: number;
-};
-
-type PlayerInput = {
-  movement: Vector;
-  aim: Vector;
-  firing: boolean;
-  weapon: "gun" | "grenade";
-  grenadeAiming: boolean;
-  grenadeRange: number;
-  grenadeCancelTargeted: boolean;
-  reviveTargetId: "host" | "join" | null;
-};
-
-type GameState = {
-  player: PlayerState;
-  joinPlayer: PlayerState | null;
-  reviveState: {
-    reviverId: "host" | "join";
-    targetId: "host" | "join";
-    progress: number;
-  } | null;
-  grenadeAimPreview: {
-    playerId: "host" | "join";
-    direction: Vector;
-    range: number;
-    cancelTargeted: boolean;
-  } | null;
-  enemies: Enemy[];
-  bullets: Bullet[];
-  orbBeams: OrbBeam[];
-  itemDrops: ConsumableDrop[];
-  grenadeProjectiles: GrenadeProjectile[];
-  grenadeExplosions: GrenadeExplosion[];
-  enemyDeathEffects: EnemyDeathEffect[];
-  damageNumbers: DamageNumber[];
-  score: number;
-  wave: number;
-  arenaBackgroundWave: number;
-  waveCountdown: number;
-  warpTransitionTimer: number;
-  powerUpChoices: PowerUpChoice[];
-  warpPending: boolean;
-  enemiesToSpawn: number;
-  isRunning: boolean;
-  isPaused: boolean;
-  message: string;
-  grenades: number;
-  heals: number;
-  dashCooldown: number;
-  fireCooldown: number;
-  pendingPlayerDamage: number;
-  playerDamageTimer: number;
-  spawnCooldown: number;
-  bossSpawnedAtWave: number | null;
-  bossHealth: number;
-  bossHealthMax: number;
-  bossName: string;
-  bossConfigId: string | null;
-  bossPhase: BossPhase;
-  bossPhaseTimer: number;
-  bossAttackPhase: BossAttackPhase;
-  bossAttackTimer: number;
-  bossTelegraphTarget: Vector | null;
-  bossDashDirection: Vector | null;
-  bossDashHasHit: boolean;
-  bossProjectiles: BossProjectile[];
-  bossAreaEffects: BossAreaEffect[];
-  bossAddSpawnTimer: number;
-  bossAddWarningTimer: number;
-  bossAddSpawnSide: BossAddSpawnSide;
-  bossEntrySide: ArenaSide;
-  bossHitId: number;
-};
-
-const ARENA_WIDTH = 640;
-const ARENA_HEIGHT = 360;
-const PLAYER_RADIUS = 18;
-const MAX_HEALTH = 100;
-const PLAYER_SPEED = 140;
-const SPEED_BOOST_DURATION = 120;
-const SPEED_BOOST_MULTIPLIER = 1.55;
-const RAPID_FIRE_DURATION = 120;
-const NORMAL_FIRE_COOLDOWN = 0.22;
-const RAPID_FIRE_COOLDOWN = 0.11;
-const HIGH_DAMAGE_DURATION = 120;
-const HIGH_DAMAGE_MULTIPLIER = 2;
-const ENEMY_HEALTH_PER_LEVEL = 0.25;
-const DASH_COOLDOWN = 2.2;
-const BULLET_SPEED = 260;
-const GRENADE_SPEED = 250;
-const GRENADE_BLAST_RADIUS = 82;
-const GRENADE_DAMAGE = 200;
-const ENEMY_DEATH_FADE_DURATION = 2.5;
-const GRENADE_MIN_RANGE = 70;
-const GRENADE_MAX_RANGE = 280;
-const GRENADE_RANGE_DRAG_DISTANCE = 64;
-const DEFAULT_GRENADE_RANGE = 200;
-const MAX_ACTIVE_ENEMIES = 18;
-const REGULAR_WAVE_COUNTDOWN_DURATION = 3;
-const BOSS_WAVE_COUNTDOWN_DURATION = 60;
-const REVIVE_DURATION = 5;
-const REVIVE_RANGE = 58;
-const REVIVE_HEALTH = 50;
-const GHOST_SIZE = 34;
-const ORB_ATTACK_RANGE = 195;
-const ORB_ATTACK_COOLDOWN = 0.62;
-const ORB_ATTACK_DAMAGE = 10;
-const ORB_BEAM_DURATION = 0.16;
 const heartImage = getRemoteAssetSource("game/icons/health_1.png");
 const bootsFastImage = getRemoteAssetSource("game/icons/boots_fast_1.png");
 const rapidFireIcon = getRemoteAssetSource("game/icons/bullet_fast_1.png");
@@ -397,26 +177,9 @@ const bulletProjectileImage = getRemoteAssetSource(
 const highDamageBulletImage = getRemoteAssetSource(
   "game/weapon/weapon_1-3.png",
 );
-const bulletImpactImage = getRemoteAssetSource("game/weapon/weapon_1-4.png");
-const BULLET_IMPACT_DURATION = 0.2;
 const bombImage = getRemoteAssetSource("game/icons/bomb_1.png");
-const dashImage = getRemoteAssetSource("game/icons/dash_1.png");
 const ghostImage = getRemoteAssetSource("game/icons/ghost_1.png");
-const actionButton1Image = getRemoteAssetSource(
-  "game/icons/action_button_1.png",
-);
-const actionButton3Image = getRemoteAssetSource(
-  "game/icons/action_button_3.png",
-);
-const borderCardImage = getRemoteAssetSource("game/icons/border_card_1.png");
 const borderDropImage = getRemoteAssetSource("game/icons/border_drop_1.png");
-const borderWaveImage = getRemoteAssetSource("game/icons/border_wave_1.png");
-const joystickImage = getRemoteAssetSource("game/icons/joystick_1.png");
-const coinImage = getRemoteAssetSource("game/icons/coins_1.png");
-const trophyImage = getRemoteAssetSource("game/icons/trophy_1.png");
-const xpImage = getRemoteAssetSource("game/icons/xp_1.png");
-const watchAdsImage = getRemoteAssetSource("game/icons/watch_ads_1.png");
-const homeIcon = getRemoteAssetSource("game/icons/home_1.png");
 const playIcon = getRemoteAssetSource("game/icons/play_1.png");
 const pauseIcon = getRemoteAssetSource("game/icons/pause_1.png");
 const chestImage = getRemoteAssetSource("game/icons/chest_1.png");
@@ -440,14 +203,12 @@ const playerHurtSounds = [
   getRemoteAssetSource("game/sound/player_hurt_2.mp3"),
   getRemoteAssetSource("game/sound/player_hurt_3.mp3"),
 ];
-const PLAYER_HURT_SOUND_COOLDOWN_MS = 1000;
-const BOSS_LAUGH_COOLDOWN_MS = 5000;
 const bossLaughSound = getRemoteAssetSource(
   "game/sound/enemy_laugh_boss_1.mp3",
 );
 
 function getWaveEnemyCount(wave: number) {
-  return getNormalWave(wave)?.enemyCount ?? 4 + wave;
+  return getNormalWave(wave)?.enemyCount ?? getBaseWaveEnemyCount(wave);
 }
 
 function getEnemiesRemainingInWave(game: GameState) {
@@ -523,103 +284,11 @@ const arenaBackgrounds = [
   getRemoteAssetSource("game/arena/arena_3.png"),
   getRemoteAssetSource("game/arena/arena_4.jpg"),
 ];
-const ENEMY_SPRITE_ASSETS = {
-  weak: ["game/enemy/enemy_1-1.png", "game/enemy/enemy_1-2.png"],
-  elite: ["game/enemy/enemy_2-1.png", "game/enemy/enemy_2-2.png"],
-  boss: [
-    "game/enemy/enemy_3-1.png",
-    "game/enemy/enemy_3-2.png",
-    "game/enemy/enemy_3-3.png",
-  ],
-} as const;
-const WAVES_PER_ARENA = 10;
-const BOSS_ADD_COUNT = 10;
-const BOSS_ADD_SPAWN_INTERVAL = 10;
-const BOSS_ADD_WARNING_DURATION = 2;
-const BOSS_CHEST_PICKUP_DELAY_MS = 3000;
-const BOSS_ADD_FIRST_WARNING_DELAY =
-  BOSS_ADD_SPAWN_INTERVAL - BOSS_ADD_WARNING_DURATION;
 function getWaveCountdownDuration(wave: number) {
   return wave % WAVES_PER_ARENA === 0
     ? BOSS_WAVE_COUNTDOWN_DURATION
     : REGULAR_WAVE_COUNTDOWN_DURATION;
 }
-const WARP_TRANSITION_DURATION = 5;
-const BOSS_WARNING_DURATION = 5;
-const BOSS_ENTRANCE_DURATION = 2.8;
-const BOSS_ATTACK_TELEGRAPH_DURATION = 1.35;
-const BOSS_DASH_DURATION = 0.72;
-const BOSS_DASH_SPEED = 520;
-const BOSS_AREA_RADIUS = 74;
-const BOSS_REPOSITION_INTERVAL = 5;
-const BOSS_REPOSITION_SPEED = 120;
-const BOSS_CONFIGS: ArenaBossConfig[] = [
-  {
-    id: "thorn-titan",
-    name: "Thorn Titan",
-    pattern: "artillery",
-    color: "#fb7185",
-    fallbackIcon: "Ã¢â„¢â€º",
-    // Example future path: "game/boss/thorn_titan.png"
-    imageAsset: null,
-    health: 5000,
-    contactDamage: 18,
-    projectileDamage: 38,
-    areaDamage: 46,
-    dashDamage: 0,
-    scoreReward: 1500,
-  },
-  {
-    id: "bloom-beast",
-    name: "Bloom Beast",
-    pattern: "charger",
-    color: "#c084fc",
-    fallbackIcon: "Ã¢Å“Â¿",
-    // Example future path: "game/boss/bloom_beast.png"
-    imageAsset: null,
-    health: 8000,
-    contactDamage: 14,
-    projectileDamage: 0,
-    areaDamage: 0,
-    dashDamage: 58,
-    scoreReward: 1800,
-  },
-];
-
-function getArenaBossForWave(wave: number): ArenaBossConfig {
-  const encounterIndex = Math.max(0, Math.floor(wave / WAVES_PER_ARENA) - 1);
-  return BOSS_CONFIGS[encounterIndex % BOSS_CONFIGS.length];
-}
-
-function createArtilleryBossPosition(currentPosition: Vector): Vector {
-  let nextPosition = currentPosition;
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    nextPosition = {
-      x: 90 + Math.random() * (ARENA_WIDTH - 180),
-      y: 120 + Math.random() * (ARENA_HEIGHT - 160),
-    };
-    if (
-      Math.hypot(
-        nextPosition.x - currentPosition.x,
-        nextPosition.y - currentPosition.y,
-      ) >= 100
-    ) {
-      break;
-    }
-  }
-  return nextPosition;
-}
-
-function getRandomEnemySpriteAsset(kind: keyof typeof ENEMY_SPRITE_ASSETS) {
-  const assets = ENEMY_SPRITE_ASSETS[kind];
-  return assets[Math.floor(Math.random() * assets.length)];
-}
-
-function getEnemyFacing(enemy: Enemy, target: { x: number } | null) {
-  if (!target) return 1;
-  return enemy.x < target.x ? 1 : -1;
-}
-
 function getPlayerVisualFacing(
   currentFacing: -1 | 1,
   horizontalMovement: number,
@@ -627,91 +296,6 @@ function getPlayerVisualFacing(
   if (horizontalMovement > 0.12) return 1;
   if (horizontalMovement < -0.12) return -1;
   return currentFacing;
-}
-
-function getEnemyScoreReward(enemy: Enemy) {
-  return enemy.scoreReward ?? (enemy.isBoss ? 50 : 10);
-}
-
-function applyEnemyHit(enemy: Enemy, source: Vector, strength = 260): Enemy {
-  const directionX = enemy.x - source.x;
-  const directionY = enemy.y - source.y;
-  const distance = Math.hypot(directionX, directionY) || 1;
-  return {
-    ...enemy,
-    hitFlashTimer: 0.32,
-    knockbackX: (enemy.knockbackX ?? 0) + (directionX / distance) * strength,
-    knockbackY: (enemy.knockbackY ?? 0) + (directionY / distance) * strength,
-  };
-}
-
-function makeEnemyDeathEffect(enemy: Enemy): EnemyDeathEffect {
-  return {
-    id: enemy.id,
-    imageAsset: enemy.imageAsset,
-    x: enemy.x,
-    y: enemy.y,
-    radius: enemy.radius,
-    life: ENEMY_DEATH_FADE_DURATION,
-    isArenaBoss: !!enemy.arenaBossId,
-  };
-}
-
-const POWER_UPS: Omit<PowerUpChoice, "amount">[] = [
-  {
-    id: "damagePercent",
-    name: "Heavy Hitter",
-    description: "Increase gun and orb damage.",
-  },
-  {
-    id: "fireRatePercent",
-    name: "Rapid Trigger",
-    description: "Fire weapons more frequently.",
-  },
-  {
-    id: "maxHealth",
-    name: "Vitality",
-    description: "Increase maximum health and restore the same amount.",
-  },
-  {
-    id: "moveSpeedPercent",
-    name: "Fleet Footed",
-    description: "Move faster around the arena.",
-  },
-  {
-    id: "defensePercent",
-    name: "Thorn Guard",
-    description: "Reduce damage received.",
-  },
-  {
-    id: "criticalChancePercent",
-    name: "Lucky Strike",
-    description: "Increase critical hit chance.",
-  },
-];
-
-const POWER_UP_AMOUNTS: Record<PowerUpId, number> = {
-  damagePercent: 15,
-  fireRatePercent: 12,
-  maxHealth: 20,
-  moveSpeedPercent: 10,
-  defensePercent: 10,
-  criticalChancePercent: 8,
-};
-
-function createPowerUpChoices(): PowerUpChoice[] {
-  const shuffled = [...POWER_UPS];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [
-      shuffled[swapIndex],
-      shuffled[index],
-    ];
-  }
-  return shuffled.slice(0, 2).map((powerUp) => ({
-    ...powerUp,
-    amount: POWER_UP_AMOUNTS[powerUp.id],
-  }));
 }
 
 function getWarpFadeOpacity(remainingSeconds: number) {
@@ -729,29 +313,7 @@ function getArenaBackground(wave: number) {
       ];
 }
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function getEffectivePlayerSpeed(player: PlayerState) {
-  return (
-    player.speed *
-    (1 + getBuddyBonus(player.buddyId, "moveSpeed") / 100) *
-    (1 + player.upgrades.moveSpeedPercent / 100) *
-    (player.speedBoostTimer > 0 ? SPEED_BOOST_MULTIPLIER : 1)
-  );
-}
-
-function getEffectiveFireCooldown(player: PlayerState) {
-  const baseCooldown =
-    player.rapidFireTimer > 0 ? RAPID_FIRE_COOLDOWN : NORMAL_FIRE_COOLDOWN;
-  return (
-    baseCooldown /
-    (1 +
-      getBuddyBonus(player.buddyId, "attackSpeed") / 100 +
-      player.upgrades.fireRatePercent / 100)
-  );
-}
+// clamp, getEffectivePlayerSpeed, getEffectiveFireCooldown are now imported from survival-combat.
 
 function getEffectiveBulletDamage(player: PlayerState) {
   const attackDamage =
@@ -765,98 +327,6 @@ function getEffectiveBulletDamage(player: PlayerState) {
   return Math.round(
     attackDamage * (Math.random() * 100 < criticalChance ? 1.5 : 1),
   );
-}
-
-function applyPowerUp(
-  player: PlayerState,
-  powerUp: PowerUpChoice,
-): PlayerState {
-  if (powerUp.id === "maxHealth") {
-    return {
-      ...player,
-      maxHealth: player.maxHealth + powerUp.amount,
-      health: Math.min(
-        player.maxHealth + powerUp.amount,
-        player.health + powerUp.amount,
-      ),
-    };
-  }
-
-  return {
-    ...player,
-    upgrades: {
-      ...player.upgrades,
-      [powerUp.id]: player.upgrades[powerUp.id] + powerUp.amount,
-    },
-  };
-}
-
-function getPowerUpBonusText(powerUp: PowerUpChoice) {
-  switch (powerUp.id) {
-    case "damagePercent":
-    case "fireRatePercent":
-    case "moveSpeedPercent":
-    case "defensePercent":
-    case "criticalChancePercent":
-      return `+${powerUp.amount}%`;
-    case "maxHealth":
-      return `+${powerUp.amount} max health`;
-  }
-}
-
-function getPowerUpStatBonus(
-  player: PlayerState,
-  powerUp: PowerUpChoice,
-  statLabel: string,
-) {
-  const affectedStat: Record<PowerUpId, string> = {
-    maxHealth: "MAX HEALTH",
-    damagePercent: "DAMAGE",
-    fireRatePercent: "FIRE RATE",
-    moveSpeedPercent: "SPEED",
-    defensePercent: "DEFENSE",
-    criticalChancePercent: "CRIT",
-  };
-  if (affectedStat[powerUp.id] !== statLabel) return "Ã¢â‚¬â€";
-  if (powerUp.id === "maxHealth") {
-    return `+${Math.round((powerUp.amount / player.maxHealth) * 100)}%`;
-  }
-  if (powerUp.id === "defensePercent") return `+${powerUp.amount}`;
-  return `+${powerUp.amount}%`;
-}
-
-function getPreviewStats(player: PlayerState, powerUp: PowerUpChoice | null) {
-  const previewPlayer = powerUp ? applyPowerUp(player, powerUp) : player;
-  const defensePercent = Math.min(
-    90,
-    getBuddyBonus(previewPlayer.buddyId, "defense") +
-      previewPlayer.upgrades.defensePercent,
-  );
-  const criticalChancePercent = Math.min(
-    100,
-    getBuddyBonus(previewPlayer.buddyId, "criticalChance") +
-      previewPlayer.upgrades.criticalChancePercent,
-  );
-  return [
-    {
-      label: "MAX HEALTH",
-      value: `${Math.round(previewPlayer.maxHealth)}`,
-    },
-    {
-      label: "DAMAGE",
-      value: `${Math.round(20 * (1 + getBuddyBonus(previewPlayer.buddyId, "attack") / 100) * (1 + previewPlayer.upgrades.damagePercent / 100))}`,
-    },
-    {
-      label: "FIRE RATE",
-      value: `${(1 / getEffectiveFireCooldown(previewPlayer)).toFixed(1)}/s`,
-    },
-    {
-      label: "SPEED",
-      value: `${Math.round(getEffectivePlayerSpeed(previewPlayer))}`,
-    },
-    { label: "DEFENSE", value: `${Math.round(defensePercent)}` },
-    { label: "CRIT", value: `${Math.round(criticalChancePercent)}%` },
-  ];
 }
 
 function getPlayerPopupStats(player: PlayerState) {
@@ -935,255 +405,6 @@ function getPlayerPopupStats(player: PlayerState) {
   ];
 }
 
-function normalize(vector: Vector): Vector {
-  const length = Math.hypot(vector.x, vector.y) || 1;
-  return { x: vector.x / length, y: vector.y / length };
-}
-
-function makeEnemyDrops(
-  enemy: Enemy,
-  existingDrops: ConsumableDrop[] = [],
-): ConsumableDrop[] {
-  const placedDrops: ConsumableDrop[] = [...existingDrops];
-  const spawnedKinds = (Object.keys(dropConfig) as DropKind[]).filter(
-    (kind) =>
-      kind !== "chest" &&
-      dropConfig[kind].enabled &&
-      Math.random() < dropConfig[kind].dropChance,
-  );
-  const newDrops: ConsumableDrop[] = [];
-
-  for (const kind of spawnedKinds) {
-    const config = dropConfig[kind];
-    let x = enemy.x;
-    let y = enemy.y;
-    let attempts = 0;
-
-    while (
-      attempts < 24 &&
-      placedDrops.some(
-        (drop) =>
-          Math.hypot(drop.x - x, drop.y - y) <=
-          (dropConfig[drop.kind].iconSize + config.iconSize) / 2 + 4,
-      )
-    ) {
-      attempts += 1;
-      const angle = ((attempts - 1) * Math.PI) / 4;
-      const radius = 18 + Math.floor((attempts - 1) / 8) * 8;
-      x = clamp(enemy.x + Math.cos(angle) * radius, 0, ARENA_WIDTH);
-      y = clamp(enemy.y + Math.sin(angle) * radius, 0, ARENA_HEIGHT);
-    }
-
-    const nextDrop: ConsumableDrop = {
-      id: Date.now() + Math.random(),
-      kind,
-      x,
-      y,
-      life: config.stayDurationSeconds + config.flickerDurationSeconds,
-    };
-    placedDrops.push(nextDrop);
-    newDrops.push(nextDrop);
-  }
-
-  if (enemy.arenaBossId) {
-    const chestConfig = dropConfig.chest;
-    let x = enemy.x;
-    let y = enemy.y;
-    let attempts = 0;
-
-    while (
-      attempts < 24 &&
-      placedDrops.some(
-        (drop) =>
-          Math.hypot(drop.x - x, drop.y - y) <=
-          (dropConfig[drop.kind].iconSize + chestConfig.iconSize) / 2 + 4,
-      )
-    ) {
-      attempts += 1;
-      const angle = ((attempts - 1) * Math.PI) / 4;
-      const radius = 18 + Math.floor((attempts - 1) / 8) * 8;
-      x = clamp(enemy.x + Math.cos(angle) * radius, 0, ARENA_WIDTH);
-      y = clamp(enemy.y + Math.sin(angle) * radius, 0, ARENA_HEIGHT);
-    }
-
-    const chestDrop: ConsumableDrop = {
-      id: Date.now() + Math.random(),
-      kind: "chest",
-      x,
-      y,
-      life:
-        chestConfig.stayDurationSeconds + chestConfig.flickerDurationSeconds,
-      pickupAvailableAt: Date.now() + BOSS_CHEST_PICKUP_DELAY_MS,
-    };
-    placedDrops.push(chestDrop);
-    newDrops.push(chestDrop);
-  }
-
-  return newDrops;
-}
-
-function advanceItemDrops(
-  drops: ConsumableDrop[],
-  player: PlayerState,
-  delta: number,
-) {
-  const remainingDrops: ConsumableDrop[] = [];
-  const damageNumbers: DamageNumber[] = [];
-  let nextPlayer = { ...player };
-  let rewardPopupTriggered = false;
-
-  for (const drop of drops) {
-    const config = dropConfig[drop.kind];
-    const life = drop.kind === "chest" ? drop.life : drop.life - delta;
-    if (life <= 0) {
-      continue;
-    }
-
-    const touchingPlayer =
-      !player.isDead &&
-      Math.hypot(drop.x - player.x, drop.y - player.y) <= config.pickupRadius;
-    if (
-      touchingPlayer &&
-      drop.kind === "chest" &&
-      Date.now() >= (drop.pickupAvailableAt ?? 0)
-    ) {
-      rewardPopupTriggered = true;
-      continue;
-    }
-
-    if (touchingPlayer && drop.kind === "heart") {
-      const heartConfig = dropConfig.heart;
-      if (nextPlayer.health < player.maxHealth) {
-        const buddyHealAmount = Math.round(
-          heartConfig.healAmount *
-            (1 + getBuddyBonus(player.buddyId, "healingReceived") / 100),
-        );
-        const healedAmount = Math.min(
-          buddyHealAmount,
-          player.maxHealth - nextPlayer.health,
-        );
-        nextPlayer.health += healedAmount;
-        damageNumbers.push({
-          id: Date.now() + Math.random(),
-          x: player.x,
-          y: player.y - player.radius - 16,
-          amount: healedAmount,
-          life: heartConfig.healPopupDurationSeconds,
-          target: "heal",
-        });
-      }
-      continue;
-    }
-
-    if (touchingPlayer && drop.kind === "grenade") {
-      const grenadeConfig = dropConfig.grenade;
-      if (nextPlayer.grenades < grenadeConfig.inventoryCap) {
-        const gained = Math.min(
-          grenadeConfig.amount,
-          grenadeConfig.inventoryCap - nextPlayer.grenades,
-        );
-        nextPlayer.grenades = Math.min(
-          grenadeConfig.inventoryCap,
-          nextPlayer.grenades + gained,
-        );
-        damageNumbers.push({
-          id: Date.now() + Math.random(),
-          x: player.x,
-          y: player.y - player.radius - 16,
-          amount: gained,
-          life: 1.2,
-          target: "grenadePickup",
-        });
-      }
-      continue;
-    }
-
-    if (touchingPlayer && drop.kind === "medkit") {
-      const medkitConfig = dropConfig.medkit;
-      if (nextPlayer.heals < medkitConfig.inventoryCap) {
-        const gained = Math.min(
-          medkitConfig.amount,
-          medkitConfig.inventoryCap - nextPlayer.heals,
-        );
-        nextPlayer.heals = Math.min(
-          medkitConfig.inventoryCap,
-          nextPlayer.heals + gained,
-        );
-        damageNumbers.push({
-          id: Date.now() + Math.random(),
-          x: player.x,
-          y: player.y - player.radius - 16,
-          amount: gained,
-          life: 1.2,
-          target: "medkitPickup",
-        });
-      }
-      continue;
-    }
-
-    if (touchingPlayer && drop.kind === "boots") {
-      nextPlayer.speedBoostTimer = SPEED_BOOST_DURATION;
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: player.x,
-        y: player.y - player.radius - 16,
-        amount: 1,
-        life: 1.2,
-        target: "speedPickup",
-      });
-      continue;
-    }
-
-    if (touchingPlayer && drop.kind === "rapidFire") {
-      nextPlayer.rapidFireTimer = RAPID_FIRE_DURATION;
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: player.x,
-        y: player.y - player.radius - 16,
-        amount: 1,
-        life: 1.2,
-        target: "rapidFirePickup",
-      });
-      continue;
-    }
-
-    if (touchingPlayer && drop.kind === "highDamage") {
-      nextPlayer.highDamageTimer = HIGH_DAMAGE_DURATION;
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: player.x,
-        y: player.y - player.radius - 16,
-        amount: 1,
-        life: 1.2,
-        target: "highDamagePickup",
-      });
-      continue;
-    }
-
-    remainingDrops.push({ ...drop, life });
-  }
-
-  return {
-    drops: remainingDrops,
-    player: nextPlayer,
-    damageNumbers,
-    rewardPopupTriggered,
-  };
-}
-
-type ActiveBuffKind = "speed" | "rapidFire" | "highDamage";
-type ActiveBuff = { kind: ActiveBuffKind; remaining: number };
-
-function getActiveBuffs(player: PlayerState): ActiveBuff[] {
-  return [
-    { kind: "speed" as const, remaining: player.speedBoostTimer },
-    { kind: "rapidFire" as const, remaining: player.rapidFireTimer },
-    { kind: "highDamage" as const, remaining: player.highDamageTimer },
-  ]
-    .filter((buff) => buff.remaining > 0)
-    .sort((a, b) => a.remaining - b.remaining);
-}
-
 function ActiveBuffBadge({ buff }: { buff: ActiveBuff }) {
   const badgeStyle =
     buff.kind === "speed"
@@ -1250,233 +471,6 @@ function PlayerBuffIndicators({ player }: { player: PlayerState }) {
         <ActiveBuffBadge key={buff.kind} buff={buff} />
       ))}
     </View>
-  );
-}
-
-function advanceGrenadeProjectiles(
-  projectiles: GrenadeProjectile[],
-  enemies: Enemy[],
-  delta: number,
-) {
-  const remainingProjectiles: GrenadeProjectile[] = [];
-  const explosions: GrenadeExplosion[] = [];
-  const enemyDeathEffects: EnemyDeathEffect[] = [];
-  const itemDrops: ConsumableDrop[] = [];
-  const damageNumbers: DamageNumber[] = [];
-  const nextEnemies = enemies.map((enemy) => ({ ...enemy }));
-  let score = 0;
-
-  for (const projectile of projectiles) {
-    const nextProjectile = {
-      ...projectile,
-      x: projectile.x + projectile.vx * GRENADE_SPEED * delta,
-      y: projectile.y + projectile.vy * GRENADE_SPEED * delta,
-      fuse: projectile.fuse - delta,
-      elapsed: projectile.elapsed + delta,
-    };
-
-    if (nextProjectile.fuse > 0) {
-      remainingProjectiles.push(nextProjectile);
-      continue;
-    }
-
-    explosions.push({
-      id: projectile.id,
-      playerId: projectile.playerId,
-      x: nextProjectile.x,
-      y: nextProjectile.y,
-      radius: GRENADE_BLAST_RADIUS,
-      life: 0.3,
-    });
-
-    for (const enemy of nextEnemies) {
-      if (enemy.health <= 0) {
-        continue;
-      }
-
-      const distance = Math.hypot(
-        enemy.x - nextProjectile.x,
-        enemy.y - nextProjectile.y,
-      );
-      if (distance > GRENADE_BLAST_RADIUS) {
-        continue;
-      }
-
-      const hitEnemy = applyEnemyHit(enemy, nextProjectile, 420);
-      enemy.health -= GRENADE_DAMAGE;
-      enemy.knockbackX = hitEnemy.knockbackX;
-      enemy.knockbackY = hitEnemy.knockbackY;
-      enemy.hitFlashTimer = hitEnemy.hitFlashTimer;
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: enemy.x,
-        y: enemy.y - enemy.radius - 12,
-        amount: GRENADE_DAMAGE,
-        life: 0.75,
-        target: "enemy",
-      });
-      if (enemy.health <= 0) {
-        score += getEnemyScoreReward(enemy);
-        enemyDeathEffects.push(makeEnemyDeathEffect(enemy));
-        itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
-      }
-    }
-  }
-
-  return {
-    projectiles: remainingProjectiles,
-    enemies: nextEnemies.filter((enemy) => enemy.health > 0),
-    explosions,
-    enemyDeathEffects,
-    itemDrops,
-    damageNumbers,
-    score,
-  };
-}
-
-function getEnemyLevel(wave: number) {
-  // Enemies level up each time the arena changes after a boss wave.
-  return Math.floor(Math.max(0, wave - 1) / WAVES_PER_ARENA) + 1;
-}
-
-function makeEnemy(wave: number, id: number): Enemy {
-  const isBoss = wave > 1 && wave % 3 === 0 && Math.random() > 0.6;
-  const bossBonus = isBoss ? 2.8 : 1;
-  const level = getEnemyLevel(wave);
-  const levelHealthMultiplier = 1 + (level - 1) * ENEMY_HEALTH_PER_LEVEL;
-  const radius = isBoss ? 28 : 15 + Math.random() * 7;
-  const side = Math.floor(Math.random() * 4);
-  let x = 0;
-  let y = 0;
-
-  switch (side) {
-    case 0:
-      x = Math.random() * ARENA_WIDTH;
-      y = -radius;
-      break;
-    case 1:
-      x = ARENA_WIDTH + radius;
-      y = Math.random() * ARENA_HEIGHT;
-      break;
-    case 2:
-      x = Math.random() * ARENA_WIDTH;
-      y = ARENA_HEIGHT + radius;
-      break;
-    default:
-      x = -radius;
-      y = Math.random() * ARENA_HEIGHT;
-      break;
-  }
-
-  return {
-    id,
-    imageAsset: getRandomEnemySpriteAsset(isBoss ? "elite" : "weak"),
-    x,
-    y,
-    radius,
-    health: (isBoss ? 140 : 28) * bossBonus * levelHealthMultiplier,
-    maxHealth: (isBoss ? 140 : 28) * bossBonus * levelHealthMultiplier,
-    speed: (isBoss ? 26 : 44) * bossBonus,
-    damage: isBoss ? 14 : 8,
-    color: isBoss ? "#f97316" : "#34d399",
-    isBoss,
-    level,
-  };
-}
-
-function makeBossAddEnemy(side: BossAddSpawnSide, wave: number): Enemy {
-  const enemy = makeEnemy(1, Date.now() + Math.random());
-  const level = getEnemyLevel(wave);
-  const levelHealthMultiplier = 1 + (level - 1) * ENEMY_HEALTH_PER_LEVEL;
-  enemy.level = level;
-  enemy.health *= levelHealthMultiplier;
-  enemy.maxHealth *= levelHealthMultiplier;
-  enemy.isBossAdd = true;
-  const minX = enemy.radius;
-  const maxX = ARENA_WIDTH - enemy.radius;
-  const minY = enemy.radius;
-  const maxY = ARENA_HEIGHT - enemy.radius;
-  switch (side) {
-    case "top":
-      enemy.x = minX + Math.random() * (maxX - minX);
-      enemy.y = minY;
-      break;
-    case "right":
-      enemy.x = maxX;
-      enemy.y = minY + Math.random() * (maxY - minY);
-      break;
-    case "bottom":
-      enemy.x = minX + Math.random() * (maxX - minX);
-      enemy.y = maxY;
-      break;
-    case "left":
-      enemy.x = minX;
-      enemy.y = minY + Math.random() * (maxY - minY);
-      break;
-    case null:
-      break;
-  }
-  return enemy;
-}
-
-const BOSS_ENTRY_REST = { x: ARENA_WIDTH / 2, y: 92 };
-
-function getBossEntryStart(side: ArenaSide, radius: number): Vector {
-  switch (side) {
-    case "top":
-      return { x: ARENA_WIDTH / 2, y: -radius };
-    case "bottom":
-      return { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT + radius };
-    case "left":
-      return { x: -radius, y: ARENA_HEIGHT / 2 };
-    case "right":
-      return { x: ARENA_WIDTH + radius, y: ARENA_HEIGHT / 2 };
-  }
-}
-
-function makeArenaBoss(
-  config: ArenaBossConfig,
-  wave: number,
-  side: ArenaSide,
-): Enemy {
-  const start = getBossEntryStart(side, 42);
-  const encounterNumber = Math.max(1, Math.floor(wave / WAVES_PER_ARENA));
-  const health = config.health + (encounterNumber - 1) * 250;
-  return {
-    id: Date.now() + Math.random(),
-    imageAsset: getRandomEnemySpriteAsset("boss"),
-    x: start.x,
-    y: start.y,
-    radius: 42,
-    health,
-    maxHealth: health,
-    speed: 0,
-    damage: config.contactDamage,
-    color: config.color,
-    isBoss: true,
-    arenaBossId: config.id,
-    scoreReward: config.scoreReward,
-    repositionTimer: BOSS_REPOSITION_INTERVAL,
-    repositionTarget: null,
-  };
-}
-
-function distanceToSegment(point: Vector, start: Vector, end: Vector) {
-  const segmentX = end.x - start.x;
-  const segmentY = end.y - start.y;
-  const lengthSquared = segmentX * segmentX + segmentY * segmentY;
-  const t =
-    lengthSquared === 0
-      ? 0
-      : clamp(
-          ((point.x - start.x) * segmentX + (point.y - start.y) * segmentY) /
-            lengthSquared,
-          0,
-          1,
-        );
-  return Math.hypot(
-    point.x - (start.x + t * segmentX),
-    point.y - (start.y + t * segmentY),
   );
 }
 
@@ -1660,7 +654,7 @@ function fireOrbAtNearestEnemy(
     deathEffect: defeated ? makeEnemyDeathEffect(hitTarget) : null,
     message: defeated
       ? hitTarget.arenaBossId
-        ? `${BOSS_CONFIGS.find((boss) => boss.id === hitTarget.arenaBossId)?.name ?? "Boss"} defeated!`
+        ? `${getArenaBossById(hitTarget.arenaBossId)?.name ?? "Boss"} defeated!`
         : hitTarget.isBoss
           ? "Boss defeated!"
           : "Plant down!"
@@ -1963,27 +957,23 @@ export function SurvivalGame({
   const [reviveTarget, setReviveTarget] = useState<PlayerState["id"] | null>(
     null,
   );
-  const [multiplayerReadiness, setMultiplayerReadiness] = useState({
-    host: true,
-    join: false,
-  });
-  const [isMultiplayerLobby, setIsMultiplayerLobby] = useState(
-    () => multiplayerMode === "local-host" || multiplayerMode === "local-join",
+  const multiplayer = useSurvivalMultiplayer(
+    game,
+    multiplayerMode === "local-host" || multiplayerMode === "local-join",
   );
-  const [isMultiplayerConnected, setIsMultiplayerConnected] = useState(false);
-  const [lobbyPlayers, setLobbyPlayers] = useState<
-    {
-      id: string;
-      name?: string;
-      role?: string;
-      hero?: string;
-      profilePicture?: string;
-      profileBorder?: string;
-      orbSkinId?: string;
-      buddyId?: string;
-    }[]
-  >([]);
-  const multiplayerReadinessRef = useRef(multiplayerReadiness);
+  const {
+    readiness: multiplayerReadiness,
+    setReadiness: setMultiplayerReadiness,
+    readinessRef: multiplayerReadinessRef,
+    isLobby: isMultiplayerLobby,
+    setIsLobby: setIsMultiplayerLobby,
+    isConnected: isMultiplayerConnected,
+    setIsConnected: setIsMultiplayerConnected,
+    players: lobbyPlayers,
+    setPlayers: setLobbyPlayers,
+    socketRef: multiplayerSocketRef,
+    gameRef,
+  } = multiplayer;
   const { width, height } = useWindowDimensions();
   const controlPositionStyle = (
     controlId: "joystick" | "fire" | "gun" | "grenade" | "heal" | "dash",
@@ -2609,8 +1599,6 @@ export function SurvivalGame({
   const xpAwardedRef = useRef(false);
   const doubleRewardsClaimedRef = useRef(false);
   const highScoreRecordedRef = useRef(false);
-  const multiplayerSocketRef = useRef<MultiplayerSocket | null>(null);
-  const gameRef = useRef(game);
   const soundEffectsVolumeRef = useRef(0.75);
   const soundEffectsLoadedRef = useRef(false);
   const knownBulletIdsRef = useRef<Set<number> | null>(null);
@@ -2709,49 +1697,52 @@ export function SurvivalGame({
         ),
       );
     },
-    [localPlayerId, multiplayerRole],
+    [localPlayerId, multiplayerRole, multiplayerSocketRef, setGame],
   );
 
-  const applyPowerUpAndStartWarp = useCallback((powerUpId: string) => {
-    setGame((previous) => {
-      const powerUp = previous.powerUpChoices.find(
-        (choice) => choice.id === powerUpId,
-      );
-      if (!powerUp) {
-        return previous;
-      }
+  const applyPowerUpAndStartWarp = useCallback(
+    (powerUpId: string) => {
+      setGame((previous) => {
+        const powerUp = previous.powerUpChoices.find(
+          (choice) => choice.id === powerUpId,
+        );
+        if (!powerUp) {
+          return previous;
+        }
 
-      return {
-        ...previous,
-        player: applyPowerUp(previous.player, powerUp),
-        joinPlayer: previous.joinPlayer
-          ? applyPowerUp(previous.joinPlayer, powerUp)
-          : null,
-        wave: previous.wave + 1,
-        waveCountdown: getWaveCountdownDuration(previous.wave + 1),
-        warpTransitionTimer: WARP_TRANSITION_DURATION,
-        enemiesToSpawn: getWaveEnemyCount(previous.wave + 1),
-        spawnCooldown: 0,
-        bullets: [],
-        bossPhase: "idle",
-        bossPhaseTimer: 0,
-        bossConfigId: null,
-        bossAttackPhase: "cooldown",
-        bossAttackTimer: 0,
-        bossTelegraphTarget: null,
-        bossDashDirection: null,
-        bossDashHasHit: false,
-        bossProjectiles: [],
-        bossAreaEffects: [],
-        bossAddSpawnTimer: 0,
-        bossAddWarningTimer: 0,
-        bossAddSpawnSide: null,
-        powerUpChoices: [],
-        warpPending: false,
-        message: `${powerUp.name} selected! Warping to another location`,
-      };
-    });
-  }, []);
+        return {
+          ...previous,
+          player: applyPowerUp(previous.player, powerUp),
+          joinPlayer: previous.joinPlayer
+            ? applyPowerUp(previous.joinPlayer, powerUp)
+            : null,
+          wave: previous.wave + 1,
+          waveCountdown: getWaveCountdownDuration(previous.wave + 1),
+          warpTransitionTimer: WARP_TRANSITION_DURATION,
+          enemiesToSpawn: getWaveEnemyCount(previous.wave + 1),
+          spawnCooldown: 0,
+          bullets: [],
+          bossPhase: "idle",
+          bossPhaseTimer: 0,
+          bossConfigId: null,
+          bossAttackPhase: "cooldown",
+          bossAttackTimer: 0,
+          bossTelegraphTarget: null,
+          bossDashDirection: null,
+          bossDashHasHit: false,
+          bossProjectiles: [],
+          bossAreaEffects: [],
+          bossAddSpawnTimer: 0,
+          bossAddWarningTimer: 0,
+          bossAddSpawnSide: null,
+          powerUpChoices: [],
+          warpPending: false,
+          message: `${powerUp.name} selected! Warping to another location`,
+        };
+      });
+    },
+    [setGame],
+  );
 
   const confirmPowerUpSelection = useCallback(
     (powerUp: PowerUpChoice) => {
@@ -2771,7 +1762,7 @@ export function SurvivalGame({
 
       applyPowerUpAndStartWarp(powerUp.id);
     },
-    [applyPowerUpAndStartWarp, multiplayerRole],
+    [applyPowerUpAndStartWarp, multiplayerRole, multiplayerSocketRef],
   );
 
   const skipWaveCountdown = useCallback(
@@ -2793,7 +1784,7 @@ export function SurvivalGame({
         }
       }
     },
-    [isLocalMultiplayer, multiplayerRole],
+    [isLocalMultiplayer, multiplayerRole, multiplayerSocketRef, setGame],
   );
 
   const resetGameLocally = useCallback(() => {
@@ -2852,11 +1843,20 @@ export function SurvivalGame({
     orbEquipped,
     orbSkinId,
     buddyId,
+    setEarnedCoins,
+    setEarnedXp,
+    setIsDoublingRewards,
+    setHasDoubledRewards,
+    setDoubleRewardsMessage,
+    setDoubleRewardsStatus,
+    setGame,
+    setJoystick,
+    setIsFireHeld,
+    setSelectedWeapon,
+    setGrenadeAim,
+    setAimDirection,
+    setReviveTarget,
   ]);
-
-  useEffect(() => {
-    gameRef.current = game;
-  }, [game]);
 
   useEffect(() => {
     if (multiplayerRole !== "host") {
@@ -3192,6 +2192,12 @@ export function SurvivalGame({
     skipWaveCountdown,
     resetGameLocally,
     applyPowerUpAndStartWarp,
+    multiplayerReadinessRef,
+    multiplayerSocketRef,
+    setIsMultiplayerConnected,
+    setIsMultiplayerLobby,
+    setLobbyPlayers,
+    setMultiplayerReadiness,
   ]);
 
   useEffect(() => {
@@ -3216,7 +2222,7 @@ export function SurvivalGame({
     return () => {
       clearInterval(interval);
     };
-  }, [isLocalMultiplayer, multiplayerRole]);
+  }, [gameRef, isLocalMultiplayer, multiplayerRole, multiplayerSocketRef]);
 
   useEffect(() => {
     if (!isLocalMultiplayer || multiplayerRole !== "join") {
@@ -3251,6 +2257,7 @@ export function SurvivalGame({
     isFireHeld,
     isLocalMultiplayer,
     multiplayerRole,
+    multiplayerSocketRef,
     reviveTarget,
     selectedWeapon,
   ]);
@@ -3269,7 +2276,12 @@ export function SurvivalGame({
         }),
       );
     }
-  }, [isLocalMultiplayer, multiplayerReadiness.join, multiplayerRole]);
+  }, [
+    isLocalMultiplayer,
+    multiplayerReadiness.join,
+    multiplayerRole,
+    multiplayerSocketRef,
+  ]);
 
   useEffect(() => {
     if (!isLocalMultiplayer || multiplayerRole !== "host") {
@@ -3285,7 +2297,12 @@ export function SurvivalGame({
         }),
       );
     }
-  }, [isLocalMultiplayer, multiplayerReadiness.host, multiplayerRole]);
+  }, [
+    isLocalMultiplayer,
+    multiplayerReadiness.host,
+    multiplayerRole,
+    multiplayerSocketRef,
+  ]);
 
   useEffect(() => {
     if (
@@ -3443,7 +2460,7 @@ export function SurvivalGame({
     ) {
       socket.send(JSON.stringify({ type: "command", action: "pause-toggle" }));
     }
-  }, [isLocalMultiplayer, multiplayerRole]);
+  }, [isLocalMultiplayer, multiplayerRole, multiplayerSocketRef, setGame]);
 
   const giveUp = useCallback(() => {
     const socket = multiplayerSocketRef.current;
@@ -3467,7 +2484,7 @@ export function SurvivalGame({
     ) {
       socket.send(JSON.stringify({ type: "command", action: "give-up" }));
     }
-  }, [isLocalMultiplayer, multiplayerRole]);
+  }, [isLocalMultiplayer, multiplayerRole, multiplayerSocketRef, setGame]);
 
   const resetGame = useCallback(() => {
     const socket = multiplayerSocketRef.current;
@@ -3486,7 +2503,12 @@ export function SurvivalGame({
     ) {
       socket.send(JSON.stringify({ type: "command", action: "restart" }));
     }
-  }, [isLocalMultiplayer, multiplayerRole, resetGameLocally]);
+  }, [
+    isLocalMultiplayer,
+    multiplayerRole,
+    multiplayerSocketRef,
+    resetGameLocally,
+  ]);
 
   const goToMenu = useCallback(() => {
     router.push("/");
@@ -3511,7 +2533,10 @@ export function SurvivalGame({
     }
   };
 
-  const selectWeapon = useCallback((weapon: "gun" | "grenade") => {
+  const selectWeaponRef = useRef<(weapon: "gun" | "grenade") => void>(
+    () => undefined,
+  );
+  const selectWeapon = (weapon: "gun" | "grenade") => {
     selectedWeaponRef.current = weapon;
     setSelectedWeapon(weapon);
     setIsFireHeld(false);
@@ -3519,7 +2544,10 @@ export function SurvivalGame({
       grenadeAimRef.current.active = false;
       setGrenadeAim(null);
     }
-  }, []);
+  };
+  useEffect(() => {
+    selectWeaponRef.current = selectWeapon;
+  });
 
   const cancelGrenadeThrow = () => {
     if (!grenadeAimRef.current.active) return;
@@ -3564,822 +2592,228 @@ export function SurvivalGame({
     }
   };
 
-  useEffect(() => {
-    let animationFrame = 0;
-    let lastFrame = 0;
-    const frameInterval = 1000 / 60;
+  const lastSimulationFrameRef = useRef(0);
+  useSurvivalLoop((timestamp: number) => {
+    const lastFrame = lastSimulationFrameRef.current;
+    const delta = Math.min((timestamp - lastFrame) / 1000 || 0.016, 0.033);
+    lastSimulationFrameRef.current = timestamp;
 
-    const tick = (timestamp: number) => {
-      if (lastFrame > 0 && timestamp - lastFrame < frameInterval) {
-        animationFrame = requestAnimationFrame(tick);
-        return;
-      }
-
-      const delta = Math.min((timestamp - lastFrame) / 1000 || 0.016, 0.033);
-      lastFrame = timestamp;
-
-      if (isLocalMultiplayer && multiplayerRole === "join") {
-        setGame((previous) => {
-          const player = previous.joinPlayer;
-          if (
-            !previous.isRunning ||
-            previous.isPaused ||
-            previous.powerUpChoices.length > 0 ||
-            !player ||
-            player.isDead ||
-            previous.reviveState?.reviverId === "join"
-          ) {
-            return previous;
-          }
-
-          const movement = normalize(movementRef.current);
-          const facing = normalize(aimRef.current);
-          const targetOrbSide =
-            facing.x < -0.12 ? 1 : facing.x > 0.12 ? -1 : player.orbSide;
-          const knockbackX = player.knockbackX ?? 0;
-          const knockbackY = player.knockbackY ?? 0;
-          if (
-            movementRef.current.x === 0 &&
-            movementRef.current.y === 0 &&
-            Math.hypot(facing.x - player.facing.x, facing.y - player.facing.y) <
-              0.01 &&
-            Math.abs(targetOrbSide - player.orbSide) < 0.01 &&
-            Math.hypot(knockbackX, knockbackY) < 1 &&
-            (player.hitFlashTimer ?? 0) <= 0
-          ) {
-            return previous;
-          }
-
-          const effectiveSpeed = getEffectivePlayerSpeed(player);
-          const knockbackDecay = Math.exp(-8 * delta);
-          return {
-            ...previous,
-            joinPlayer: {
-              ...player,
-              speedBoostTimer: Math.max(0, player.speedBoostTimer - delta),
-              rapidFireTimer: Math.max(0, player.rapidFireTimer - delta),
-              highDamageTimer: Math.max(0, player.highDamageTimer - delta),
-              orbFireCooldown: Math.max(0, player.orbFireCooldown - delta),
-              hitFlashTimer: Math.max(0, (player.hitFlashTimer ?? 0) - delta),
-              knockbackX: knockbackX * knockbackDecay,
-              knockbackY: knockbackY * knockbackDecay,
-              x: clamp(
-                player.x +
-                  movement.x * effectiveSpeed * delta +
-                  knockbackX * delta,
-                player.radius,
-                ARENA_WIDTH - player.radius,
-              ),
-              y: clamp(
-                player.y +
-                  movement.y * effectiveSpeed * delta +
-                  knockbackY * delta,
-                player.radius,
-                ARENA_HEIGHT - player.radius,
-              ),
-              facing,
-              visualFacing: getPlayerVisualFacing(
-                player.visualFacing,
-                movement.x,
-              ),
-              orbSide: getOrbSideAfterDelta({ ...player, facing }, delta),
-            },
-          };
-        });
-        animationFrame = requestAnimationFrame(tick);
-        return;
-      }
-
+    if (isLocalMultiplayer && multiplayerRole === "join") {
       setGame((previous) => {
+        const player = previous.joinPlayer;
         if (
           !previous.isRunning ||
           previous.isPaused ||
-          previous.powerUpChoices.length > 0
+          previous.powerUpChoices.length > 0 ||
+          !player ||
+          player.isDead ||
+          previous.reviveState?.reviverId === "join"
         ) {
           return previous;
         }
 
-        let player = {
-          ...previous.player,
-          grenades: previous.grenades,
-          heals: previous.heals,
-          dashCooldown: previous.dashCooldown,
-          fireCooldown: previous.fireCooldown,
-          speedBoostTimer: Math.max(0, previous.player.speedBoostTimer - delta),
-          rapidFireTimer: Math.max(0, previous.player.rapidFireTimer - delta),
-          highDamageTimer: Math.max(0, previous.player.highDamageTimer - delta),
-          orbFireCooldown: Math.max(0, previous.player.orbFireCooldown - delta),
-          hitFlashTimer: Math.max(
-            0,
-            (previous.player.hitFlashTimer ?? 0) - delta,
-          ),
-          knockbackX: previous.player.knockbackX ?? 0,
-          knockbackY: previous.player.knockbackY ?? 0,
-        };
-        let joinPlayer = previous.joinPlayer
-          ? {
-              ...previous.joinPlayer,
-              speedBoostTimer: Math.max(
-                0,
-                previous.joinPlayer.speedBoostTimer - delta,
-              ),
-              rapidFireTimer: Math.max(
-                0,
-                previous.joinPlayer.rapidFireTimer - delta,
-              ),
-              highDamageTimer: Math.max(
-                0,
-                previous.joinPlayer.highDamageTimer - delta,
-              ),
-              orbFireCooldown: Math.max(
-                0,
-                previous.joinPlayer.orbFireCooldown - delta,
-              ),
-              hitFlashTimer: Math.max(
-                0,
-                (previous.joinPlayer.hitFlashTimer ?? 0) - delta,
-              ),
-              knockbackX: previous.joinPlayer.knockbackX ?? 0,
-              knockbackY: previous.joinPlayer.knockbackY ?? 0,
-            }
-          : null;
-        const hostIsReviving = previous.reviveState?.reviverId === "host";
-        const joinIsReviving = previous.reviveState?.reviverId === "join";
-        const knockbackDecay = Math.exp(-8 * delta);
-        const moveVector = normalize(movementRef.current);
-
-        if (!player.isDead && !hostIsReviving) {
-          const effectiveSpeed = getEffectivePlayerSpeed(player);
-          player.x = clamp(
-            player.x +
-              moveVector.x * effectiveSpeed * delta +
-              (player.knockbackX ?? 0) * delta,
-            player.radius,
-            ARENA_WIDTH - player.radius,
-          );
-          player.y = clamp(
-            player.y +
-              moveVector.y * effectiveSpeed * delta +
-              (player.knockbackY ?? 0) * delta,
-            player.radius,
-            ARENA_HEIGHT - player.radius,
-          );
-          player.facing = normalize(aimRef.current);
-          player.visualFacing = getPlayerVisualFacing(
-            player.visualFacing,
-            moveVector.x,
-          );
-          player.orbSide = getOrbSideAfterDelta(player, delta);
-        }
-        player.knockbackX = (player.knockbackX ?? 0) * knockbackDecay;
-        player.knockbackY = (player.knockbackY ?? 0) * knockbackDecay;
-        if (joinPlayer && !joinPlayer.isDead && !joinIsReviving) {
-          const guestMove = normalize(remoteInputRef.current.movement);
-          const guestEffectiveSpeed = getEffectivePlayerSpeed(joinPlayer);
-          joinPlayer.x = clamp(
-            joinPlayer.x +
-              guestMove.x * guestEffectiveSpeed * delta +
-              (joinPlayer.knockbackX ?? 0) * delta,
-            joinPlayer.radius,
-            ARENA_WIDTH - joinPlayer.radius,
-          );
-          joinPlayer.y = clamp(
-            joinPlayer.y +
-              guestMove.y * guestEffectiveSpeed * delta +
-              (joinPlayer.knockbackY ?? 0) * delta,
-            joinPlayer.radius,
-            ARENA_HEIGHT - joinPlayer.radius,
-          );
-          joinPlayer.facing = normalize(remoteInputRef.current.aim);
-          joinPlayer.visualFacing = getPlayerVisualFacing(
-            joinPlayer.visualFacing,
-            guestMove.x,
-          );
-          joinPlayer.orbSide = getOrbSideAfterDelta(joinPlayer, delta);
-        }
-        if (joinPlayer) {
-          joinPlayer.knockbackX = (joinPlayer.knockbackX ?? 0) * knockbackDecay;
-          joinPlayer.knockbackY = (joinPlayer.knockbackY ?? 0) * knockbackDecay;
-        }
-
-        const grenadeAimPreview =
-          selectedWeaponRef.current === "grenade" &&
-          grenadeAimRef.current.active
-            ? {
-                playerId: "host" as const,
-                direction: grenadeAimRef.current.direction,
-                range: grenadeAimRef.current.range,
-                cancelTargeted: grenadeAimRef.current.cancelTargeted,
-              }
-            : joinPlayer &&
-                remoteInputRef.current.weapon === "grenade" &&
-                remoteInputRef.current.grenadeAiming
-              ? {
-                  playerId: "join" as const,
-                  direction: remoteInputRef.current.aim,
-                  range: remoteInputRef.current.grenadeRange,
-                  cancelTargeted: remoteInputRef.current.grenadeCancelTargeted,
-                }
-              : null;
-
-        if (previous.waveCountdown > 0 || previous.warpTransitionTimer > 0) {
-          const warpTransitionTimer = Math.max(
-            0,
-            previous.warpTransitionTimer - delta,
-          );
-          const arenaBackgroundWave =
-            previous.warpTransitionTimer > WARP_TRANSITION_DURATION / 2 &&
-            warpTransitionTimer <= WARP_TRANSITION_DURATION / 2
-              ? previous.wave
-              : previous.arenaBackgroundWave;
-          const waveCountdown =
-            previous.warpTransitionTimer > 0
-              ? previous.waveCountdown
-              : Math.max(0, previous.waveCountdown - delta);
-          let bullets = previous.bullets
-            .map((bullet) => ({
-              ...bullet,
-              x: bullet.x + bullet.vx * bullet.speed * delta,
-              y: bullet.y + bullet.vy * bullet.speed * delta,
-            }))
-            .filter(
-              (bullet) =>
-                bullet.x > -20 &&
-                bullet.x < ARENA_WIDTH + 20 &&
-                bullet.y > -20 &&
-                bullet.y < ARENA_HEIGHT + 20,
-            );
-          let fireCooldown = Math.max(0, previous.fireCooldown - delta);
-
-          if (
-            isFireHeld &&
-            selectedWeaponRef.current === "gun" &&
-            !player.isDead &&
-            !hostIsReviving &&
-            fireCooldown <= 0
-          ) {
-            const direction = normalize(aimRef.current);
-            bullets = [
-              ...bullets,
-              {
-                id: Date.now() + Math.random(),
-                playerId: player.id,
-                x: player.x + direction.x * (player.radius + 10),
-                y: player.y + direction.y * (player.radius + 10),
-                radius: 5,
-                speed: BULLET_SPEED,
-                damage: getEffectiveBulletDamage(player),
-                isHighDamage: player.highDamageTimer > 0,
-                vx: direction.x,
-                vy: direction.y,
-              },
-            ];
-            fireCooldown = getEffectiveFireCooldown(player);
-          }
-          if (
-            joinPlayer &&
-            !joinPlayer.isDead &&
-            !joinIsReviving &&
-            remoteInputRef.current.weapon === "gun" &&
-            remoteInputRef.current.firing
-          ) {
-            joinPlayer.fireCooldown = Math.max(
-              0,
-              joinPlayer.fireCooldown - delta,
-            );
-            if (joinPlayer.fireCooldown <= 0) {
-              const direction = normalize(remoteInputRef.current.aim);
-              bullets = [
-                ...bullets,
-                {
-                  id: Date.now() + Math.random(),
-                  playerId: joinPlayer.id,
-                  x: joinPlayer.x + direction.x * (joinPlayer.radius + 10),
-                  y: joinPlayer.y + direction.y * (joinPlayer.radius + 10),
-                  radius: 5,
-                  speed: BULLET_SPEED,
-                  damage: getEffectiveBulletDamage(joinPlayer),
-                  isHighDamage: joinPlayer.highDamageTimer > 0,
-                  vx: direction.x,
-                  vy: direction.y,
-                },
-              ];
-              joinPlayer.fireCooldown = getEffectiveFireCooldown(joinPlayer);
-            }
-          } else if (joinPlayer) {
-            joinPlayer.fireCooldown = Math.max(
-              0,
-              joinPlayer.fireCooldown - delta,
-            );
-          }
-
-          const grenadeUpdate = advanceGrenadeProjectiles(
-            previous.grenadeProjectiles,
-            [],
-            delta,
-          );
-          const damageNumbers = previous.damageNumbers
-            .map((damageNumber) => ({
-              ...damageNumber,
-              life: damageNumber.life - delta,
-            }))
-            .filter((damageNumber) => damageNumber.life > 0)
-            .concat(grenadeUpdate.damageNumbers);
-          const grenadeExplosions = [
-            ...previous.grenadeExplosions
-              .map((explosion) => ({
-                ...explosion,
-                life: explosion.life - delta,
-              }))
-              .filter((explosion) => explosion.life > 0),
-            ...grenadeUpdate.explosions,
-          ];
-          const enemyDeathEffects = [
-            ...previous.enemyDeathEffects
-              .map((effect) => ({ ...effect, life: effect.life - delta }))
-              .filter((effect) => effect.life > 0),
-            ...grenadeUpdate.enemyDeathEffects,
-          ];
-          let itemDrops = previous.itemDrops;
-          let powerUpChoices = previous.powerUpChoices;
-          let warpPending = previous.warpPending;
-          let message = previous.message;
-          if (!player.isDead) {
-            const pickup = advanceItemDrops(itemDrops, player, delta);
-            player = pickup.player;
-            itemDrops = pickup.drops;
-            damageNumbers.push(...pickup.damageNumbers);
-            if (pickup.rewardPopupTriggered) {
-              powerUpChoices = createPowerUpChoices();
-              warpPending = true;
-              message = "Choose your chest reward";
-            }
-          }
-          if (joinPlayer && !joinPlayer.isDead) {
-            const pickup = advanceItemDrops(itemDrops, joinPlayer, delta);
-            joinPlayer = pickup.player;
-            itemDrops = pickup.drops;
-            damageNumbers.push(...pickup.damageNumbers);
-            if (pickup.rewardPopupTriggered) {
-              powerUpChoices = createPowerUpChoices();
-              warpPending = true;
-              message = "Choose your chest reward";
-            }
-          }
-
-          return {
-            ...previous,
-            orbBeams: previous.orbBeams
-              .map((beam) => ({ ...beam, life: beam.life - delta }))
-              .filter((beam) => beam.life > 0),
-            grenadeAimPreview,
-            player: {
-              ...player,
-              fireCooldown,
-              dashCooldown: Math.max(0, player.dashCooldown - delta),
-            },
-            joinPlayer,
-            grenades: player.grenades,
-            heals: player.heals,
-            bullets,
-            itemDrops,
-            grenadeProjectiles: grenadeUpdate.projectiles,
-            grenadeExplosions,
-            enemyDeathEffects,
-            damageNumbers,
-            powerUpChoices,
-            warpPending,
-            arenaBackgroundWave,
-            waveCountdown,
-            warpTransitionTimer,
-            fireCooldown,
-            dashCooldown: Math.max(0, player.dashCooldown - delta),
-            pendingPlayerDamage: 0,
-            playerDamageTimer: Math.max(0, previous.playerDamageTimer - delta),
-            message:
-              powerUpChoices.length > 0
-                ? message
-                : warpTransitionTimer > 0
-                  ? `Warping to another location Ã‚Â· ${Math.ceil(warpTransitionTimer)}`
-                  : waveCountdown > 0
-                    ? `Wave ${previous.wave} starts in ${Math.ceil(waveCountdown)}`
-                    : `Wave ${previous.wave} started!`,
-          };
-        }
-
-        const livingPlayers = [player, joinPlayer].filter(
-          (candidate): candidate is PlayerState =>
-            !!candidate && !candidate.isDead,
-        );
-        let message = previous.message;
-        let bossPhase = previous.bossPhase;
-        let bossPhaseTimer = previous.bossPhaseTimer;
-        let bossConfigId = previous.bossConfigId;
-        let bossAttackPhase = previous.bossAttackPhase;
-        let bossAttackTimer = previous.bossAttackTimer;
-        let bossTelegraphTarget = previous.bossTelegraphTarget;
-        let bossDashDirection = previous.bossDashDirection;
-        let bossDashHasHit = previous.bossDashHasHit;
-        let bossHealth = previous.bossHealth;
-        let bossHealthMax = previous.bossHealthMax;
-        let bossName = previous.bossName;
-        let bossAddSpawnTimer = previous.bossAddSpawnTimer;
-        let bossAddWarningTimer = previous.bossAddWarningTimer;
-        let bossAddSpawnSide = previous.bossAddSpawnSide;
-        let bossEntrySide = previous.bossEntrySide;
-        let bossAddEnemies: Enemy[] = [];
-        let bossProjectiles: BossProjectile[] = previous.bossProjectiles
-          .map((projectile) => ({
-            ...projectile,
-            life: projectile.life - delta,
-          }))
-          .filter((projectile) => projectile.life > 0);
-        let bossAreaEffects = previous.bossAreaEffects
-          .map((effect) => ({ ...effect, life: effect.life - delta }))
-          .filter((effect) => effect.life > 0);
-        let bossDamageHost = 0;
-        let bossDamageJoin = 0;
-        let bossDefeatedThisTick = false;
-
-        if (bossPhase === "warning") {
-          bossPhaseTimer = Math.max(0, bossPhaseTimer - delta);
-          if (bossPhaseTimer === 0) {
-            const config = getArenaBossForWave(previous.wave);
-            bossConfigId = config.id;
-            bossName = config.name;
-            bossHealth =
-              config.health +
-              (Math.floor(previous.wave / WAVES_PER_ARENA) - 1) * 250;
-            bossHealthMax = bossHealth;
-            bossPhase = "entrance";
-            bossPhaseTimer = BOSS_ENTRANCE_DURATION;
-            bossAttackPhase = "cooldown";
-            bossAttackTimer = 0;
-            bossTelegraphTarget = null;
-            bossDashDirection = null;
-            bossDashHasHit = false;
-          }
-        } else if (bossPhase === "entrance") {
-          bossPhaseTimer = Math.max(0, bossPhaseTimer - delta);
-          if (bossPhaseTimer === 0) {
-            bossPhase = "active";
-            bossAttackPhase = "cooldown";
-            bossAttackTimer = 2.5;
-            bossAddSpawnTimer = BOSS_ADD_FIRST_WARNING_DELAY;
-            bossAddWarningTimer = 0;
-            bossAddSpawnSide = null;
-            message = `${bossName} is ready to attack!`;
-          }
-        } else if (bossPhase === "active") {
-          const config = BOSS_CONFIGS.find((boss) => boss.id === bossConfigId);
-          const arenaBoss = previous.enemies.find(
-            (enemy) => enemy.arenaBossId === bossConfigId,
-          );
-          if (config && arenaBoss && bossAttackPhase === "cooldown") {
-            bossAttackTimer = Math.max(0, bossAttackTimer - delta);
-            if (bossAttackTimer === 0) {
-              const target = livingPlayers.reduce((closest, candidate) =>
-                Math.hypot(
-                  candidate.x - arenaBoss.x,
-                  candidate.y - arenaBoss.y,
-                ) < Math.hypot(closest.x - arenaBoss.x, closest.y - arenaBoss.y)
-                  ? candidate
-                  : closest,
-              );
-              bossTelegraphTarget = { x: target.x, y: target.y };
-              if (config.pattern === "artillery") {
-                const direction = normalize({
-                  x: target.x - arenaBoss.x,
-                  y: target.y - arenaBoss.y,
-                });
-                bossProjectiles.push({
-                  id: Date.now() + Math.random(),
-                  x: arenaBoss.x,
-                  y: arenaBoss.y,
-                  target: { x: target.x, y: target.y },
-                  vx: direction.x,
-                  vy: direction.y,
-                  speed: 210,
-                  radius: 15,
-                  damage: config.projectileDamage,
-                  life: 5,
-                  color: config.color,
-                });
-              } else {
-                bossDashDirection = normalize({
-                  x: target.x - arenaBoss.x,
-                  y: target.y - arenaBoss.y,
-                });
-              }
-              bossAttackPhase = "telegraph";
-              bossAttackTimer = BOSS_ATTACK_TELEGRAPH_DURATION;
-            }
-          } else if (config && bossAttackPhase === "telegraph") {
-            bossAttackTimer = Math.max(0, bossAttackTimer - delta);
-            if (bossAttackTimer === 0 && config.pattern === "artillery") {
-              const target = bossTelegraphTarget;
-              if (target) {
-                bossAreaEffects.push({
-                  id: Date.now() + Math.random(),
-                  x: target.x,
-                  y: target.y,
-                  radius: BOSS_AREA_RADIUS,
-                  life: 2,
-                });
-                for (const candidate of livingPlayers) {
-                  if (
-                    Math.hypot(
-                      candidate.x - target.x,
-                      candidate.y - target.y,
-                    ) <=
-                    BOSS_AREA_RADIUS + candidate.radius
-                  ) {
-                    const damage =
-                      config.areaDamage *
-                      (1 - getBuddyBonus(candidate.buddyId, "defense") / 100);
-                    if (candidate.id === "host") bossDamageHost += damage;
-                    else bossDamageJoin += damage;
-                  }
-                }
-              }
-              bossAttackPhase = "cooldown";
-              bossAttackTimer = 1.65;
-              bossTelegraphTarget = null;
-            } else if (bossAttackTimer === 0 && config?.pattern === "charger") {
-              bossAttackPhase = "dash";
-              bossAttackTimer = BOSS_DASH_DURATION;
-              bossDashHasHit = false;
-            }
-          } else if (config && bossAttackPhase === "dash") {
-            bossAttackTimer = Math.max(0, bossAttackTimer - delta);
-            if (bossAttackTimer === 0) {
-              bossAttackPhase = "cooldown";
-              bossAttackTimer = 3;
-              bossDashDirection = null;
-              bossTelegraphTarget = null;
-              bossDashHasHit = false;
-            }
-          }
-        }
-
+        const movement = normalize(movementRef.current);
+        const facing = normalize(aimRef.current);
+        const targetOrbSide =
+          facing.x < -0.12 ? 1 : facing.x > 0.12 ? -1 : player.orbSide;
+        const knockbackX = player.knockbackX ?? 0;
+        const knockbackY = player.knockbackY ?? 0;
         if (
-          bossPhase === "active" &&
-          previous.enemies.some((enemy) => enemy.arenaBossId === bossConfigId)
+          movementRef.current.x === 0 &&
+          movementRef.current.y === 0 &&
+          Math.hypot(facing.x - player.facing.x, facing.y - player.facing.y) <
+            0.01 &&
+          Math.abs(targetOrbSide - player.orbSide) < 0.01 &&
+          Math.hypot(knockbackX, knockbackY) < 1 &&
+          (player.hitFlashTimer ?? 0) <= 0
         ) {
-          const warningSide = bossAddSpawnSide;
-          if (warningSide !== null) {
-            bossAddWarningTimer = Math.max(0, bossAddWarningTimer - delta);
-            if (bossAddWarningTimer === 0) {
-              bossAddEnemies = Array.from({ length: BOSS_ADD_COUNT }, () =>
-                makeBossAddEnemy(warningSide, previous.wave),
-              );
-              bossAddSpawnSide = null;
-              bossAddSpawnTimer = BOSS_ADD_FIRST_WARNING_DELAY;
-              message = "Enemies are joining the boss fight!";
-            }
-          } else {
-            bossAddSpawnTimer = Math.max(0, bossAddSpawnTimer - delta);
-            if (bossAddSpawnTimer === 0) {
-              const sides: ArenaSide[] = ["top", "right", "bottom", "left"];
-              bossAddSpawnSide =
-                sides[Math.floor(Math.random() * sides.length)];
-              bossAddWarningTimer = BOSS_ADD_WARNING_DURATION;
-            }
-          }
-        } else if (bossPhase !== "active") {
-          bossAddSpawnTimer = 0;
-          bossAddWarningTimer = 0;
-          bossAddSpawnSide = null;
-        } else {
-          bossAddSpawnTimer = 0;
-          bossAddWarningTimer = 0;
-          bossAddSpawnSide = null;
+          return previous;
         }
 
-        let enemies = previous.enemies.map((enemy) => {
-          const knockbackX = enemy.knockbackX ?? 0;
-          const knockbackY = enemy.knockbackY ?? 0;
-          const knockbackDecay = Math.exp(-8 * delta);
-          const applyHitMotion = (
-            nextEnemy: Enemy,
-            constrainToArena = true,
-          ): Enemy => {
-            const x = nextEnemy.x + knockbackX * delta;
-            const y = nextEnemy.y + knockbackY * delta;
-            return {
-              ...nextEnemy,
-              x: constrainToArena
-                ? clamp(x, enemy.radius, ARENA_WIDTH - enemy.radius)
-                : x,
-              y: constrainToArena
-                ? clamp(y, enemy.radius, ARENA_HEIGHT - enemy.radius)
-                : y,
-              knockbackX: knockbackX * knockbackDecay,
-              knockbackY: knockbackY * knockbackDecay,
-              hitFlashTimer: Math.max(0, (enemy.hitFlashTimer ?? 0) - delta),
-              bulletImpactTimer: Math.max(
-                0,
-                (enemy.bulletImpactTimer ?? 0) - delta,
-              ),
-            };
-          };
+        const effectiveSpeed = getEffectivePlayerSpeed(player);
+        const knockbackDecay = Math.exp(-8 * delta);
+        return {
+          ...previous,
+          joinPlayer: {
+            ...player,
+            speedBoostTimer: Math.max(0, player.speedBoostTimer - delta),
+            rapidFireTimer: Math.max(0, player.rapidFireTimer - delta),
+            highDamageTimer: Math.max(0, player.highDamageTimer - delta),
+            orbFireCooldown: Math.max(0, player.orbFireCooldown - delta),
+            hitFlashTimer: Math.max(0, (player.hitFlashTimer ?? 0) - delta),
+            knockbackX: knockbackX * knockbackDecay,
+            knockbackY: knockbackY * knockbackDecay,
+            x: clamp(
+              player.x +
+                movement.x * effectiveSpeed * delta +
+                knockbackX * delta,
+              player.radius,
+              ARENA_WIDTH - player.radius,
+            ),
+            y: clamp(
+              player.y +
+                movement.y * effectiveSpeed * delta +
+                knockbackY * delta,
+              player.radius,
+              ARENA_HEIGHT - player.radius,
+            ),
+            facing,
+            visualFacing: getPlayerVisualFacing(
+              player.visualFacing,
+              movement.x,
+            ),
+            orbSide: getOrbSideAfterDelta({ ...player, facing }, delta),
+          },
+        };
+      });
+      return;
+    }
 
-          if (enemy.arenaBossId) {
-            if (previous.bossPhase === "entrance") {
-              const progress = clamp(
-                1 - bossPhaseTimer / BOSS_ENTRANCE_DURATION,
-                0,
-                1,
-              );
-              const wiggle =
-                Math.sin((BOSS_ENTRANCE_DURATION - bossPhaseTimer) * 22) *
-                8 *
-                (1 - progress);
-              const entryStart = getBossEntryStart(
-                previous.bossEntrySide,
-                enemy.radius,
-              );
-              return applyHitMotion(
-                {
-                  ...enemy,
-                  x:
-                    entryStart.x +
-                    (BOSS_ENTRY_REST.x - entryStart.x) * progress +
-                    wiggle,
-                  y:
-                    entryStart.y +
-                    (BOSS_ENTRY_REST.y - entryStart.y) * progress,
-                },
-                false,
-              );
-            }
-            if (
-              bossPhase === "active" &&
-              bossAttackPhase === "dash" &&
-              bossDashDirection
-            ) {
-              const nextX = clamp(
-                enemy.x + bossDashDirection.x * BOSS_DASH_SPEED * delta,
-                enemy.radius,
-                ARENA_WIDTH - enemy.radius,
-              );
-              const nextY = clamp(
-                enemy.y + bossDashDirection.y * BOSS_DASH_SPEED * delta,
-                enemy.radius,
-                ARENA_HEIGHT - enemy.radius,
-              );
-              const start = { x: enemy.x, y: enemy.y };
-              const end = { x: nextX, y: nextY };
-              if (!bossDashHasHit) {
-                for (const candidate of livingPlayers) {
-                  if (
-                    distanceToSegment(candidate, start, end) <=
-                    enemy.radius + candidate.radius
-                  ) {
-                    const config = BOSS_CONFIGS.find(
-                      (boss) => boss.id === enemy.arenaBossId,
-                    );
-                    const damage =
-                      (config?.dashDamage ?? 50) *
-                      (1 - getBuddyBonus(candidate.buddyId, "defense") / 100);
-                    if (candidate.id === "host") bossDamageHost += damage;
-                    else bossDamageJoin += damage;
-                    bossDashHasHit = true;
-                    break;
-                  }
-                }
-              }
-              return applyHitMotion({ ...enemy, x: nextX, y: nextY });
-            }
-            const arenaBossConfig = BOSS_CONFIGS.find(
-              (boss) => boss.id === enemy.arenaBossId,
-            );
-            if (
-              bossPhase === "active" &&
-              arenaBossConfig?.pattern === "artillery"
-            ) {
-              let repositionTimer =
-                (enemy.repositionTimer ?? BOSS_REPOSITION_INTERVAL) - delta;
-              let repositionTarget = enemy.repositionTarget ?? null;
-              if (
-                repositionTimer <= 0 &&
-                !repositionTarget &&
-                bossAttackPhase === "cooldown"
-              ) {
-                repositionTarget = createArtilleryBossPosition(enemy);
-                repositionTimer = BOSS_REPOSITION_INTERVAL;
-              }
+    setGame((previous) => {
+      if (
+        !previous.isRunning ||
+        previous.isPaused ||
+        previous.powerUpChoices.length > 0
+      ) {
+        return previous;
+      }
 
-              let x = enemy.x;
-              let y = enemy.y;
-              if (repositionTarget) {
-                const dx = repositionTarget.x - enemy.x;
-                const dy = repositionTarget.y - enemy.y;
-                const distance = Math.hypot(dx, dy);
-                const step = BOSS_REPOSITION_SPEED * delta;
-                if (distance <= step || distance === 0) {
-                  x = repositionTarget.x;
-                  y = repositionTarget.y;
-                  repositionTarget = null;
-                  repositionTimer = BOSS_REPOSITION_INTERVAL;
-                } else {
-                  const directionX = dx / distance;
-                  const directionY = dy / distance;
-                  const wiggle = Math.sin(timestamp * 0.018) * 11;
-                  x += directionX * step - directionY * wiggle * delta;
-                  y += directionY * step + directionX * wiggle * delta;
-                }
-              }
-              return applyHitMotion({
-                ...enemy,
-                x,
-                y,
-                repositionTimer,
-                repositionTarget,
-              });
-            }
-            return applyHitMotion(enemy);
+      let player = {
+        ...previous.player,
+        grenades: previous.grenades,
+        heals: previous.heals,
+        dashCooldown: previous.dashCooldown,
+        fireCooldown: previous.fireCooldown,
+        speedBoostTimer: Math.max(0, previous.player.speedBoostTimer - delta),
+        rapidFireTimer: Math.max(0, previous.player.rapidFireTimer - delta),
+        highDamageTimer: Math.max(0, previous.player.highDamageTimer - delta),
+        orbFireCooldown: Math.max(0, previous.player.orbFireCooldown - delta),
+        hitFlashTimer: Math.max(
+          0,
+          (previous.player.hitFlashTimer ?? 0) - delta,
+        ),
+        knockbackX: previous.player.knockbackX ?? 0,
+        knockbackY: previous.player.knockbackY ?? 0,
+      };
+      let joinPlayer = previous.joinPlayer
+        ? {
+            ...previous.joinPlayer,
+            speedBoostTimer: Math.max(
+              0,
+              previous.joinPlayer.speedBoostTimer - delta,
+            ),
+            rapidFireTimer: Math.max(
+              0,
+              previous.joinPlayer.rapidFireTimer - delta,
+            ),
+            highDamageTimer: Math.max(
+              0,
+              previous.joinPlayer.highDamageTimer - delta,
+            ),
+            orbFireCooldown: Math.max(
+              0,
+              previous.joinPlayer.orbFireCooldown - delta,
+            ),
+            hitFlashTimer: Math.max(
+              0,
+              (previous.joinPlayer.hitFlashTimer ?? 0) - delta,
+            ),
+            knockbackX: previous.joinPlayer.knockbackX ?? 0,
+            knockbackY: previous.joinPlayer.knockbackY ?? 0,
           }
+        : null;
+      const hostIsReviving = previous.reviveState?.reviverId === "host";
+      const joinIsReviving = previous.reviveState?.reviverId === "join";
+      const knockbackDecay = Math.exp(-8 * delta);
+      const moveVector = normalize(movementRef.current);
 
-          const target = livingPlayers.reduce((closest, candidate) =>
-            Math.hypot(candidate.x - enemy.x, candidate.y - enemy.y) <
-            Math.hypot(closest.x - enemy.x, closest.y - enemy.y)
-              ? candidate
-              : closest,
-          );
-          const dx = target.x - enemy.x;
-          const dy = target.y - enemy.y;
-          const distance = Math.hypot(dx, dy) || 1;
-          const directionX = dx / distance;
-          const directionY = dy / distance;
-          const newX = enemy.x + directionX * enemy.speed * delta;
-          const newY = enemy.y + directionY * enemy.speed * delta;
-          return applyHitMotion({
-            ...enemy,
-            x: clamp(newX, enemy.radius, ARENA_WIDTH - enemy.radius),
-            y: clamp(newY, enemy.radius, ARENA_HEIGHT - enemy.radius),
-          });
-        });
-
-        enemies.push(...bossAddEnemies);
-
-        if (previous.bossPhase === "warning" && bossPhase === "entrance") {
-          const config = BOSS_CONFIGS.find((boss) => boss.id === bossConfigId);
-          if (config) {
-            enemies.push(
-              makeArenaBoss(config, previous.wave, previous.bossEntrySide),
-            );
-          }
-        }
-
-        const projectileHitIds = new Set<number>();
-        for (const projectile of bossProjectiles) {
-          const remainingDistance = Math.hypot(
-            projectile.target.x - projectile.x,
-            projectile.target.y - projectile.y,
-          );
-          const travelDistance = projectile.speed * delta;
-          const reachesTarget = remainingDistance <= travelDistance;
-          const start = { x: projectile.x, y: projectile.y };
-          const end = {
-            x: reachesTarget
-              ? projectile.target.x
-              : projectile.x + projectile.vx * travelDistance,
-            y: reachesTarget
-              ? projectile.target.y
-              : projectile.y + projectile.vy * travelDistance,
-          };
-          for (const candidate of livingPlayers) {
-            if (
-              distanceToSegment(candidate, start, end) <=
-              projectile.radius + candidate.radius
-            ) {
-              const damage =
-                projectile.damage *
-                (1 - getBuddyBonus(candidate.buddyId, "defense") / 100);
-              if (candidate.id === "host") bossDamageHost += damage;
-              else bossDamageJoin += damage;
-              projectileHitIds.add(projectile.id);
-              break;
-            }
-          }
-          if (projectileHitIds.has(projectile.id)) continue;
-          projectile.x = end.x;
-          projectile.y = end.y;
-          if (
-            reachesTarget ||
-            projectile.x < -projectile.radius ||
-            projectile.x > ARENA_WIDTH + projectile.radius ||
-            projectile.y < -projectile.radius ||
-            projectile.y > ARENA_HEIGHT + projectile.radius
-          ) {
-            projectileHitIds.add(projectile.id);
-          }
-        }
-        bossProjectiles = bossProjectiles.filter(
-          (projectile) => !projectileHitIds.has(projectile.id),
+      if (!player.isDead && !hostIsReviving) {
+        const effectiveSpeed = getEffectivePlayerSpeed(player);
+        player.x = clamp(
+          player.x +
+            moveVector.x * effectiveSpeed * delta +
+            (player.knockbackX ?? 0) * delta,
+          player.radius,
+          ARENA_WIDTH - player.radius,
         );
+        player.y = clamp(
+          player.y +
+            moveVector.y * effectiveSpeed * delta +
+            (player.knockbackY ?? 0) * delta,
+          player.radius,
+          ARENA_HEIGHT - player.radius,
+        );
+        player.facing = normalize(aimRef.current);
+        player.visualFacing = getPlayerVisualFacing(
+          player.visualFacing,
+          moveVector.x,
+        );
+        player.orbSide = getOrbSideAfterDelta(player, delta);
+      }
+      player.knockbackX = (player.knockbackX ?? 0) * knockbackDecay;
+      player.knockbackY = (player.knockbackY ?? 0) * knockbackDecay;
+      if (joinPlayer && !joinPlayer.isDead && !joinIsReviving) {
+        const guestMove = normalize(remoteInputRef.current.movement);
+        const guestEffectiveSpeed = getEffectivePlayerSpeed(joinPlayer);
+        joinPlayer.x = clamp(
+          joinPlayer.x +
+            guestMove.x * guestEffectiveSpeed * delta +
+            (joinPlayer.knockbackX ?? 0) * delta,
+          joinPlayer.radius,
+          ARENA_WIDTH - joinPlayer.radius,
+        );
+        joinPlayer.y = clamp(
+          joinPlayer.y +
+            guestMove.y * guestEffectiveSpeed * delta +
+            (joinPlayer.knockbackY ?? 0) * delta,
+          joinPlayer.radius,
+          ARENA_HEIGHT - joinPlayer.radius,
+        );
+        joinPlayer.facing = normalize(remoteInputRef.current.aim);
+        joinPlayer.visualFacing = getPlayerVisualFacing(
+          joinPlayer.visualFacing,
+          guestMove.x,
+        );
+        joinPlayer.orbSide = getOrbSideAfterDelta(joinPlayer, delta);
+      }
+      if (joinPlayer) {
+        joinPlayer.knockbackX = (joinPlayer.knockbackX ?? 0) * knockbackDecay;
+        joinPlayer.knockbackY = (joinPlayer.knockbackY ?? 0) * knockbackDecay;
+      }
 
+      const grenadeAimPreview =
+        selectedWeaponRef.current === "grenade" && grenadeAimRef.current.active
+          ? {
+              playerId: "host" as const,
+              direction: grenadeAimRef.current.direction,
+              range: grenadeAimRef.current.range,
+              cancelTargeted: grenadeAimRef.current.cancelTargeted,
+            }
+          : joinPlayer &&
+              remoteInputRef.current.weapon === "grenade" &&
+              remoteInputRef.current.grenadeAiming
+            ? {
+                playerId: "join" as const,
+                direction: remoteInputRef.current.aim,
+                range: remoteInputRef.current.grenadeRange,
+                cancelTargeted: remoteInputRef.current.grenadeCancelTargeted,
+              }
+            : null;
+
+      if (previous.waveCountdown > 0 || previous.warpTransitionTimer > 0) {
+        const warpTransitionTimer = Math.max(
+          0,
+          previous.warpTransitionTimer - delta,
+        );
+        const arenaBackgroundWave =
+          previous.warpTransitionTimer > WARP_TRANSITION_DURATION / 2 &&
+          warpTransitionTimer <= WARP_TRANSITION_DURATION / 2
+            ? previous.wave
+            : previous.arenaBackgroundWave;
+        const waveCountdown =
+          previous.warpTransitionTimer > 0
+            ? previous.waveCountdown
+            : Math.max(0, previous.waveCountdown - delta);
         let bullets = previous.bullets
           .map((bullet) => ({
             ...bullet,
@@ -4393,13 +2827,11 @@ export function SurvivalGame({
               bullet.y > -20 &&
               bullet.y < ARENA_HEIGHT + 20,
           );
+        let fireCooldown = Math.max(0, previous.fireCooldown - delta);
 
-        let fireCooldown = Math.max(0, player.fireCooldown - delta);
         if (
           isFireHeld &&
           selectedWeaponRef.current === "gun" &&
-          previous.isRunning &&
-          !previous.isPaused &&
           !player.isDead &&
           !hostIsReviving &&
           fireCooldown <= 0
@@ -4459,296 +2891,37 @@ export function SurvivalGame({
           );
         }
 
-        let score = previous.score;
-        let spawnCooldown = previous.spawnCooldown - delta;
-        let wave = previous.wave;
-        let waveCountdown = previous.waveCountdown;
-        let warpTransitionTimer = Math.max(
-          0,
-          previous.warpTransitionTimer - delta,
+        const grenadeUpdate = advanceGrenadeProjectiles(
+          previous.grenadeProjectiles,
+          [],
+          delta,
         );
-        let powerUpChoices = previous.powerUpChoices;
-        let warpPending = previous.warpPending;
-        let enemiesToSpawn = previous.enemiesToSpawn;
-        let bossSpawnedAtWave = previous.bossSpawnedAtWave;
-        let damageNumbers = previous.damageNumbers
+        const damageNumbers = previous.damageNumbers
           .map((damageNumber) => ({
             ...damageNumber,
             life: damageNumber.life - delta,
           }))
-          .filter((damageNumber) => damageNumber.life > 0);
-        let orbBeams = previous.orbBeams
-          .map((beam) => ({ ...beam, life: beam.life - delta }))
-          .filter((beam) => beam.life > 0);
-        let itemDrops = [...previous.itemDrops];
-        let grenadeExplosions = previous.grenadeExplosions
-          .map((explosion) => ({ ...explosion, life: explosion.life - delta }))
-          .filter((explosion) => explosion.life > 0);
-        let enemyDeathEffects = previous.enemyDeathEffects
-          .map((effect) => ({ ...effect, life: effect.life - delta }))
-          .filter((effect) => effect.life > 0);
-
-        const bulletHitIds = new Set<number>();
-        const survivingEnemies: Enemy[] = [];
-
-        for (let enemy of enemies) {
-          let enemyHit = false;
-          let enemyAlive = true;
-
-          for (const bullet of bullets) {
-            if (bulletHitIds.has(bullet.id)) {
-              continue;
-            }
-
-            const dx = bullet.x - enemy.x;
-            const dy = bullet.y - enemy.y;
-            const hitDistanceSquared = dx * dx + dy * dy;
-            const radiusSum = bullet.radius + enemy.radius;
-
-            if (hitDistanceSquared <= radiusSum * radiusSum) {
-              enemy = applyEnemyHit(enemy, bullet, enemy.isBoss ? 40 : 260);
-              enemy.health -= bullet.damage;
-              enemy.bulletImpactTimer = BULLET_IMPACT_DURATION;
-              bulletHitIds.add(bullet.id);
-              enemyHit = true;
-              damageNumbers.push({
-                id: Date.now() + Math.random(),
-                x: enemy.x,
-                y: enemy.y - enemy.radius - 12,
-                amount: bullet.damage,
-                life: 0.75,
-                target: "enemy",
-              });
-
-              if (enemy.health <= 0) {
-                enemyAlive = false;
-                score += getEnemyScoreReward(enemy);
-                enemyDeathEffects.push(makeEnemyDeathEffect(enemy));
-                if (enemy.arenaBossId) {
-                  const config = BOSS_CONFIGS.find(
-                    (boss) => boss.id === enemy.arenaBossId,
-                  );
-                  message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
-                  bossDefeatedThisTick = true;
-                } else {
-                  message = enemy.isBoss ? "Boss defeated!" : "Plant down!";
-                }
-                itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
-              }
-              break;
-            }
-          }
-
-          if (enemyAlive && enemy.health > 0 && !enemyHit) {
-            survivingEnemies.push(enemy);
-          }
-
-          if (enemyAlive && enemy.health > 0 && enemyHit) {
-            survivingEnemies.push(enemy);
-          }
-        }
-
-        bullets = bullets.filter((bullet) => !bulletHitIds.has(bullet.id));
-        enemies = survivingEnemies;
-
-        const grenadeUpdate = advanceGrenadeProjectiles(
-          previous.grenadeProjectiles,
-          enemies,
-          delta,
-        );
-        enemies = grenadeUpdate.enemies;
-        itemDrops.push(...grenadeUpdate.itemDrops);
-        enemyDeathEffects.push(...grenadeUpdate.enemyDeathEffects);
-        grenadeExplosions = [...grenadeExplosions, ...grenadeUpdate.explosions];
-        damageNumbers.push(...grenadeUpdate.damageNumbers);
-        score += grenadeUpdate.score;
-
-        const hostOrbAttack = fireOrbAtNearestEnemy(
-          player,
-          enemies,
-          damageNumbers,
-          itemDrops,
-        );
-        player = hostOrbAttack.player;
-        enemies = hostOrbAttack.enemies;
-        score += hostOrbAttack.score;
-        if (hostOrbAttack.message) message = hostOrbAttack.message;
-        if (hostOrbAttack.beam) orbBeams.push(hostOrbAttack.beam);
-        if (hostOrbAttack.deathEffect) {
-          enemyDeathEffects.push(hostOrbAttack.deathEffect);
-        }
-
-        if (joinPlayer) {
-          const guestOrbAttack = fireOrbAtNearestEnemy(
-            joinPlayer,
-            enemies,
-            damageNumbers,
-            itemDrops,
-          );
-          joinPlayer = guestOrbAttack.player;
-          enemies = guestOrbAttack.enemies;
-          score += guestOrbAttack.score;
-          if (guestOrbAttack.message) message = guestOrbAttack.message;
-          if (guestOrbAttack.beam) orbBeams.push(guestOrbAttack.beam);
-          if (guestOrbAttack.deathEffect) {
-            enemyDeathEffects.push(guestOrbAttack.deathEffect);
-          }
-        }
-
-        const arenaBossDefeated =
-          previous.enemies.some((enemy) => enemy.arenaBossId) &&
-          !enemies.some((enemy) => enemy.arenaBossId);
-        if (arenaBossDefeated) {
-          bossDefeatedThisTick = true;
-          const defeatedBossAdds = enemies.filter((enemy) => enemy.isBossAdd);
-          enemyDeathEffects.push(...defeatedBossAdds.map(makeEnemyDeathEffect));
-          enemies = enemies.filter((enemy) => !enemy.isBossAdd);
-          bossAddSpawnTimer = 0;
-          bossAddWarningTimer = 0;
-          bossAddSpawnSide = null;
-        }
-
-        if (wave > 1 && wave % 3 === 0 && bossSpawnedAtWave !== wave) {
-          const bossEnemy = makeEnemy(wave, Date.now() + Math.random());
-          const bossBoost = bossEnemy.isBoss ? 1.5 : 1;
-          bossEnemy.health *= bossBoost;
-          bossEnemy.maxHealth *= bossBoost;
-          bossEnemy.speed *= 1.2;
-          enemies.push(bossEnemy);
-          message = `Boss wave: ${bossEnemy.isBoss ? "Thorn Titan" : "Bloom Beast"}`;
-          bossSpawnedAtWave = wave;
-          bossHealth = bossEnemy.maxHealth;
-          bossHealthMax = bossEnemy.maxHealth;
-          bossName = bossEnemy.isBoss ? "Thorn Titan" : "Bloom Beast";
-        }
-
-        const currentBoss =
-          enemies.find((enemy) => enemy.arenaBossId) ??
-          enemies.find((enemy) => enemy.isBoss);
-        if (currentBoss) {
-          bossHealth = currentBoss.health;
-          bossHealthMax = currentBoss.maxHealth;
-          if (currentBoss.arenaBossId) {
-            bossName =
-              BOSS_CONFIGS.find((boss) => boss.id === currentBoss.arenaBossId)
-                ?.name ?? bossName;
-          }
-        } else {
-          bossHealth = 0;
-          bossHealthMax = 0;
-        }
-
-        if (
-          spawnCooldown <= 0 &&
-          enemiesToSpawn > 0 &&
-          enemies.length < MAX_ACTIVE_ENEMIES
-        ) {
-          const nextEnemy = makeEnemy(wave, Date.now() + Math.random());
-          enemies.push(nextEnemy);
-          enemiesToSpawn -= 1;
-          spawnCooldown = Math.max(0.75, 1.4 - wave * 0.08);
-        }
-
-        let bossHit = false;
-        const damageOnePlayer = (
-          currentPlayer: PlayerState | null,
-          hostPlayer: boolean,
-          arenaBossDamage: number,
-        ) => {
-          if (!currentPlayer || currentPlayer.isDead) return currentPlayer;
-          let damageTaken = arenaBossDamage;
-          if (arenaBossDamage > 0) bossHit = true;
-          for (const enemy of enemies) {
-            const dx = currentPlayer.x - enemy.x;
-            const dy = currentPlayer.y - enemy.y;
-            const hitRange = currentPlayer.radius + enemy.radius + 4;
-            if (dx * dx + dy * dy < hitRange * hitRange) {
-              if (
-                Math.random() * 100 >=
-                getBuddyBonus(currentPlayer.buddyId, "dodgeChance")
-              ) {
-                if (enemy.arenaBossId) bossHit = true;
-                damageTaken +=
-                  enemy.damage *
-                  (1 - getBuddyBonus(currentPlayer.buddyId, "defense") / 100) *
-                  delta;
-              }
-            }
-          }
-          let health = clamp(
-            currentPlayer.health - damageTaken,
-            0,
-            currentPlayer.maxHealth,
-          );
-          let pendingDamage = hostPlayer
-            ? previous.pendingPlayerDamage + damageTaken
-            : currentPlayer.pendingDamage + damageTaken;
-          let damageTimer = Math.max(
-            0,
-            (hostPlayer
-              ? previous.playerDamageTimer
-              : currentPlayer.damageTimer) - delta,
-          );
-          let hitFlashTimer = currentPlayer.hitFlashTimer;
-          let knockbackX = currentPlayer.knockbackX;
-          let knockbackY = currentPlayer.knockbackY;
-          if (damageTimer === 0 && pendingDamage >= 1) {
-            damageNumbers.push({
-              id: Date.now() + Math.random(),
-              x: currentPlayer.x,
-              y: currentPlayer.y - currentPlayer.radius - 16,
-              amount: Math.max(1, Math.round(pendingDamage)),
-              life: 0.8,
-              target: "player",
-              playerId: currentPlayer.id,
-            });
-            const nearestEnemy = enemies.reduce<Enemy | null>(
-              (closest, enemy) =>
-                !closest ||
-                Math.hypot(
-                  enemy.x - currentPlayer.x,
-                  enemy.y - currentPlayer.y,
-                ) <
-                  Math.hypot(
-                    closest.x - currentPlayer.x,
-                    closest.y - currentPlayer.y,
-                  )
-                  ? enemy
-                  : closest,
-              null,
-            );
-            if (nearestEnemy) {
-              const direction = normalize({
-                x: currentPlayer.x - nearestEnemy.x,
-                y: currentPlayer.y - nearestEnemy.y,
-              });
-              knockbackX += direction.x * 150;
-              knockbackY += direction.y * 150;
-            }
-            hitFlashTimer = 0.32;
-            pendingDamage = 0;
-            damageTimer = 0.45;
-          }
-          const isDead = health <= 0;
-          if (isDead) {
-            health = 0;
-            pendingDamage = 0;
-            message = `${currentPlayer.name} is down!`;
-          }
-          return {
-            ...currentPlayer,
-            health,
-            isDead,
-            pendingDamage,
-            damageTimer,
-            hitFlashTimer,
-            knockbackX,
-            knockbackY,
-          };
-        };
-        player = damageOnePlayer(player, true, bossDamageHost) ?? player;
-        joinPlayer = damageOnePlayer(joinPlayer, false, bossDamageJoin);
-
+          .filter((damageNumber) => damageNumber.life > 0)
+          .concat(grenadeUpdate.damageNumbers);
+        const grenadeExplosions = [
+          ...previous.grenadeExplosions
+            .map((explosion) => ({
+              ...explosion,
+              life: explosion.life - delta,
+            }))
+            .filter((explosion) => explosion.life > 0),
+          ...grenadeUpdate.explosions,
+        ];
+        const enemyDeathEffects = [
+          ...previous.enemyDeathEffects
+            .map((effect) => ({ ...effect, life: effect.life - delta }))
+            .filter((effect) => effect.life > 0),
+          ...grenadeUpdate.enemyDeathEffects,
+        ];
+        let itemDrops = previous.itemDrops;
+        let powerUpChoices = previous.powerUpChoices;
+        let warpPending = previous.warpPending;
+        let message = previous.message;
         if (!player.isDead) {
           const pickup = advanceItemDrops(itemDrops, player, delta);
           player = pickup.player;
@@ -4772,103 +2945,812 @@ export function SurvivalGame({
           }
         }
 
-        let reviveState = previous.reviveState;
-        const requestedReviveTarget = (reviverId: PlayerState["id"]) =>
-          reviverId === "host"
-            ? reviveTarget
-            : remoteInputRef.current.reviveTargetId;
-        if (
-          reviveState &&
-          requestedReviveTarget(reviveState.reviverId) !== reviveState.targetId
-        ) {
-          reviveState = null;
+        return {
+          ...previous,
+          orbBeams: previous.orbBeams
+            .map((beam) => ({ ...beam, life: beam.life - delta }))
+            .filter((beam) => beam.life > 0),
+          grenadeAimPreview,
+          player: {
+            ...player,
+            fireCooldown,
+            dashCooldown: Math.max(0, player.dashCooldown - delta),
+          },
+          joinPlayer,
+          grenades: player.grenades,
+          heals: player.heals,
+          bullets,
+          itemDrops,
+          grenadeProjectiles: grenadeUpdate.projectiles,
+          grenadeExplosions,
+          enemyDeathEffects,
+          damageNumbers,
+          powerUpChoices,
+          warpPending,
+          arenaBackgroundWave,
+          waveCountdown,
+          warpTransitionTimer,
+          fireCooldown,
+          dashCooldown: Math.max(0, player.dashCooldown - delta),
+          pendingPlayerDamage: 0,
+          playerDamageTimer: Math.max(0, previous.playerDamageTimer - delta),
+          message:
+            powerUpChoices.length > 0
+              ? message
+              : warpTransitionTimer > 0
+                ? `Warping to another location Ã‚Â· ${Math.ceil(warpTransitionTimer)}`
+                : waveCountdown > 0
+                  ? `Wave ${previous.wave} starts in ${Math.ceil(waveCountdown)}`
+                  : `Wave ${previous.wave} started!`,
+        };
+      }
+
+      const livingPlayers = [player, joinPlayer].filter(
+        (candidate): candidate is PlayerState =>
+          !!candidate && !candidate.isDead,
+      );
+      let message = previous.message;
+      let bossPhase = previous.bossPhase;
+      let bossPhaseTimer = previous.bossPhaseTimer;
+      let bossConfigId = previous.bossConfigId;
+      let bossAttackPhase = previous.bossAttackPhase;
+      let bossAttackTimer = previous.bossAttackTimer;
+      let bossTelegraphTarget = previous.bossTelegraphTarget;
+      let bossDashDirection = previous.bossDashDirection;
+      let bossDashHasHit = previous.bossDashHasHit;
+      let bossHealth = previous.bossHealth;
+      let bossHealthMax = previous.bossHealthMax;
+      let bossName = previous.bossName;
+      let bossAddSpawnTimer = previous.bossAddSpawnTimer;
+      let bossAddWarningTimer = previous.bossAddWarningTimer;
+      let bossAddSpawnSide = previous.bossAddSpawnSide;
+      let bossEntrySide = previous.bossEntrySide;
+      let bossAddEnemies: Enemy[] = [];
+      let bossProjectiles: BossProjectile[] = previous.bossProjectiles
+        .map((projectile) => ({
+          ...projectile,
+          life: projectile.life - delta,
+        }))
+        .filter((projectile) => projectile.life > 0);
+      let bossAreaEffects = previous.bossAreaEffects
+        .map((effect) => ({ ...effect, life: effect.life - delta }))
+        .filter((effect) => effect.life > 0);
+      let bossDamageHost = 0;
+      let bossDamageJoin = 0;
+      let bossDefeatedThisTick = false;
+
+      if (bossPhase === "warning") {
+        bossPhaseTimer = Math.max(0, bossPhaseTimer - delta);
+        if (bossPhaseTimer === 0) {
+          const config = getArenaBossForWave(previous.wave);
+          bossConfigId = config.id;
+          bossName = config.name;
+          bossHealth =
+            config.health +
+            (Math.floor(previous.wave / WAVES_PER_ARENA) - 1) * 250;
+          bossHealthMax = bossHealth;
+          bossPhase = "entrance";
+          bossPhaseTimer = BOSS_ENTRANCE_DURATION;
+          bossAttackPhase = "cooldown";
+          bossAttackTimer = 0;
+          bossTelegraphTarget = null;
+          bossDashDirection = null;
+          bossDashHasHit = false;
         }
-        if (!reviveState) {
-          for (const reviverId of ["host", "join"] as const) {
-            const targetId = requestedReviveTarget(reviverId);
-            const reviver = reviverId === "host" ? player : joinPlayer;
-            const target = targetId === "host" ? player : joinPlayer;
+      } else if (bossPhase === "entrance") {
+        bossPhaseTimer = Math.max(0, bossPhaseTimer - delta);
+        if (bossPhaseTimer === 0) {
+          bossPhase = "active";
+          bossAttackPhase = "cooldown";
+          bossAttackTimer = 2.5;
+          bossAddSpawnTimer = BOSS_ADD_FIRST_WARNING_DELAY;
+          bossAddWarningTimer = 0;
+          bossAddSpawnSide = null;
+          message = `${bossName} is ready to attack!`;
+        }
+      } else if (bossPhase === "active") {
+        const config = getArenaBossById(bossConfigId);
+        const arenaBoss = previous.enemies.find(
+          (enemy) => enemy.arenaBossId === bossConfigId,
+        );
+        if (config && arenaBoss && bossAttackPhase === "cooldown") {
+          bossAttackTimer = Math.max(0, bossAttackTimer - delta);
+          if (bossAttackTimer === 0) {
+            const target = livingPlayers.reduce((closest, candidate) =>
+              Math.hypot(candidate.x - arenaBoss.x, candidate.y - arenaBoss.y) <
+              Math.hypot(closest.x - arenaBoss.x, closest.y - arenaBoss.y)
+                ? candidate
+                : closest,
+            );
+            bossTelegraphTarget = { x: target.x, y: target.y };
+            if (config.pattern === "artillery") {
+              const direction = normalize({
+                x: target.x - arenaBoss.x,
+                y: target.y - arenaBoss.y,
+              });
+              bossProjectiles.push({
+                id: Date.now() + Math.random(),
+                x: arenaBoss.x,
+                y: arenaBoss.y,
+                target: { x: target.x, y: target.y },
+                vx: direction.x,
+                vy: direction.y,
+                speed: 210,
+                radius: 15,
+                damage: config.projectileDamage,
+                life: 5,
+                color: config.color,
+              });
+            } else {
+              bossDashDirection = normalize({
+                x: target.x - arenaBoss.x,
+                y: target.y - arenaBoss.y,
+              });
+            }
+            bossAttackPhase = "telegraph";
+            bossAttackTimer = BOSS_ATTACK_TELEGRAPH_DURATION;
+          }
+        } else if (config && bossAttackPhase === "telegraph") {
+          bossAttackTimer = Math.max(0, bossAttackTimer - delta);
+          if (bossAttackTimer === 0 && config.pattern === "artillery") {
+            const target = bossTelegraphTarget;
+            if (target) {
+              bossAreaEffects.push({
+                id: Date.now() + Math.random(),
+                x: target.x,
+                y: target.y,
+                radius: BOSS_AREA_RADIUS,
+                life: 2,
+              });
+              for (const candidate of livingPlayers) {
+                if (
+                  Math.hypot(candidate.x - target.x, candidate.y - target.y) <=
+                  BOSS_AREA_RADIUS + candidate.radius
+                ) {
+                  const damage =
+                    config.areaDamage *
+                    (1 - getBuddyBonus(candidate.buddyId, "defense") / 100);
+                  if (candidate.id === "host") bossDamageHost += damage;
+                  else bossDamageJoin += damage;
+                }
+              }
+            }
+            bossAttackPhase = "cooldown";
+            bossAttackTimer = 1.65;
+            bossTelegraphTarget = null;
+          } else if (bossAttackTimer === 0 && config?.pattern === "charger") {
+            bossAttackPhase = "dash";
+            bossAttackTimer = BOSS_DASH_DURATION;
+            bossDashHasHit = false;
+          }
+        } else if (config && bossAttackPhase === "dash") {
+          bossAttackTimer = Math.max(0, bossAttackTimer - delta);
+          if (bossAttackTimer === 0) {
+            bossAttackPhase = "cooldown";
+            bossAttackTimer = 3;
+            bossDashDirection = null;
+            bossTelegraphTarget = null;
+            bossDashHasHit = false;
+          }
+        }
+      }
+
+      if (
+        bossPhase === "active" &&
+        previous.enemies.some((enemy) => enemy.arenaBossId === bossConfigId)
+      ) {
+        const warningSide = bossAddSpawnSide;
+        if (warningSide !== null) {
+          bossAddWarningTimer = Math.max(0, bossAddWarningTimer - delta);
+          if (bossAddWarningTimer === 0) {
+            bossAddEnemies = Array.from({ length: BOSS_ADD_COUNT }, () =>
+              makeBossAddEnemy(warningSide, previous.wave),
+            );
+            bossAddSpawnSide = null;
+            bossAddSpawnTimer = BOSS_ADD_FIRST_WARNING_DELAY;
+            message = "Enemies are joining the boss fight!";
+          }
+        } else {
+          bossAddSpawnTimer = Math.max(0, bossAddSpawnTimer - delta);
+          if (bossAddSpawnTimer === 0) {
+            const sides: ArenaSide[] = ["top", "right", "bottom", "left"];
+            bossAddSpawnSide = sides[Math.floor(Math.random() * sides.length)];
+            bossAddWarningTimer = BOSS_ADD_WARNING_DURATION;
+          }
+        }
+      } else if (bossPhase !== "active") {
+        bossAddSpawnTimer = 0;
+        bossAddWarningTimer = 0;
+        bossAddSpawnSide = null;
+      } else {
+        bossAddSpawnTimer = 0;
+        bossAddWarningTimer = 0;
+        bossAddSpawnSide = null;
+      }
+
+      const entranceBoss = previous.enemies.find((enemy) => enemy.arenaBossId);
+      const enemyPositionUpdate = advanceEnemyPositions({
+        enemies: previous.enemies,
+        livingPlayers,
+        delta,
+        bossPhase,
+        previousBossPhase: previous.bossPhase,
+        bossPhaseTimer,
+        bossAttackPhase,
+        bossDashDirection,
+        bossDashHasHit,
+        bossEntrancePoint:
+          previous.bossPhase === "entrance" && entranceBoss
+            ? getBossEntryStart(previous.bossEntrySide, entranceBoss.radius)
+            : null,
+        bossEntranceRestPoint: BOSS_ENTRY_REST,
+        entranceWiggleAmplitude: 8,
+        timestamp,
+        artilleryWiggleAmplitude: 11,
+        getDefenseMultiplier: (buddyId) =>
+          1 - getBuddyBonus(buddyId, "defense") / 100,
+      });
+      let enemies = enemyPositionUpdate.enemies;
+      bossDashHasHit = enemyPositionUpdate.dashHasHit;
+      bossDamageHost += enemyPositionUpdate.bossDamageHost;
+      bossDamageJoin += enemyPositionUpdate.bossDamageJoin;
+
+      enemies.push(...bossAddEnemies);
+
+      if (previous.bossPhase === "warning" && bossPhase === "entrance") {
+        const config = getArenaBossById(bossConfigId);
+        if (config) {
+          enemies.push(
+            makeArenaBoss(config, previous.wave, previous.bossEntrySide),
+          );
+        }
+      }
+
+      const projectileUpdate = advanceBossProjectiles({
+        projectiles: bossProjectiles,
+        livingPlayers,
+        delta,
+        getDefenseMultiplier: (buddyId) =>
+          1 - getBuddyBonus(buddyId, "defense") / 100,
+      });
+      bossProjectiles = projectileUpdate.projectiles;
+      bossDamageHost += projectileUpdate.damageHost;
+      bossDamageJoin += projectileUpdate.damageJoin;
+
+      let bullets = previous.bullets
+        .map((bullet) => ({
+          ...bullet,
+          x: bullet.x + bullet.vx * bullet.speed * delta,
+          y: bullet.y + bullet.vy * bullet.speed * delta,
+        }))
+        .filter(
+          (bullet) =>
+            bullet.x > -20 &&
+            bullet.x < ARENA_WIDTH + 20 &&
+            bullet.y > -20 &&
+            bullet.y < ARENA_HEIGHT + 20,
+        );
+
+      let fireCooldown = Math.max(0, player.fireCooldown - delta);
+      if (
+        isFireHeld &&
+        selectedWeaponRef.current === "gun" &&
+        previous.isRunning &&
+        !previous.isPaused &&
+        !player.isDead &&
+        !hostIsReviving &&
+        fireCooldown <= 0
+      ) {
+        const direction = normalize(aimRef.current);
+        bullets = [
+          ...bullets,
+          {
+            id: Date.now() + Math.random(),
+            playerId: player.id,
+            x: player.x + direction.x * (player.radius + 10),
+            y: player.y + direction.y * (player.radius + 10),
+            radius: 5,
+            speed: BULLET_SPEED,
+            damage: getEffectiveBulletDamage(player),
+            isHighDamage: player.highDamageTimer > 0,
+            vx: direction.x,
+            vy: direction.y,
+          },
+        ];
+        fireCooldown = getEffectiveFireCooldown(player);
+      }
+      if (
+        joinPlayer &&
+        !joinPlayer.isDead &&
+        !joinIsReviving &&
+        remoteInputRef.current.weapon === "gun" &&
+        remoteInputRef.current.firing
+      ) {
+        joinPlayer.fireCooldown = Math.max(0, joinPlayer.fireCooldown - delta);
+        if (joinPlayer.fireCooldown <= 0) {
+          const direction = normalize(remoteInputRef.current.aim);
+          bullets = [
+            ...bullets,
+            {
+              id: Date.now() + Math.random(),
+              playerId: joinPlayer.id,
+              x: joinPlayer.x + direction.x * (joinPlayer.radius + 10),
+              y: joinPlayer.y + direction.y * (joinPlayer.radius + 10),
+              radius: 5,
+              speed: BULLET_SPEED,
+              damage: getEffectiveBulletDamage(joinPlayer),
+              isHighDamage: joinPlayer.highDamageTimer > 0,
+              vx: direction.x,
+              vy: direction.y,
+            },
+          ];
+          joinPlayer.fireCooldown = getEffectiveFireCooldown(joinPlayer);
+        }
+      } else if (joinPlayer) {
+        joinPlayer.fireCooldown = Math.max(0, joinPlayer.fireCooldown - delta);
+      }
+
+      let score = previous.score;
+      let spawnCooldown = previous.spawnCooldown - delta;
+      let wave = previous.wave;
+      let waveCountdown = previous.waveCountdown;
+      let warpTransitionTimer = Math.max(
+        0,
+        previous.warpTransitionTimer - delta,
+      );
+      let powerUpChoices = previous.powerUpChoices;
+      let warpPending = previous.warpPending;
+      let enemiesToSpawn = previous.enemiesToSpawn;
+      let bossSpawnedAtWave = previous.bossSpawnedAtWave;
+      let damageNumbers = previous.damageNumbers
+        .map((damageNumber) => ({
+          ...damageNumber,
+          life: damageNumber.life - delta,
+        }))
+        .filter((damageNumber) => damageNumber.life > 0);
+      let orbBeams = previous.orbBeams
+        .map((beam) => ({ ...beam, life: beam.life - delta }))
+        .filter((beam) => beam.life > 0);
+      let itemDrops = [...previous.itemDrops];
+      let grenadeExplosions = previous.grenadeExplosions
+        .map((explosion) => ({ ...explosion, life: explosion.life - delta }))
+        .filter((explosion) => explosion.life > 0);
+      let enemyDeathEffects = previous.enemyDeathEffects
+        .map((effect) => ({ ...effect, life: effect.life - delta }))
+        .filter((effect) => effect.life > 0);
+
+      const bulletHitIds = new Set<number>();
+      const survivingEnemies: Enemy[] = [];
+
+      for (let enemy of enemies) {
+        let enemyHit = false;
+        let enemyAlive = true;
+
+        for (const bullet of bullets) {
+          if (bulletHitIds.has(bullet.id)) {
+            continue;
+          }
+
+          const dx = bullet.x - enemy.x;
+          const dy = bullet.y - enemy.y;
+          const hitDistanceSquared = dx * dx + dy * dy;
+          const radiusSum = bullet.radius + enemy.radius;
+
+          if (hitDistanceSquared <= radiusSum * radiusSum) {
+            enemy = applyEnemyHit(enemy, bullet, enemy.isBoss ? 40 : 260);
+            enemy.health -= bullet.damage;
+            enemy.bulletImpactTimer = BULLET_IMPACT_DURATION;
+            bulletHitIds.add(bullet.id);
+            enemyHit = true;
+            damageNumbers.push({
+              id: Date.now() + Math.random(),
+              x: enemy.x,
+              y: enemy.y - enemy.radius - 12,
+              amount: bullet.damage,
+              life: 0.75,
+              target: "enemy",
+            });
+
+            if (enemy.health <= 0) {
+              enemyAlive = false;
+              score += getEnemyScoreReward(enemy);
+              enemyDeathEffects.push(makeEnemyDeathEffect(enemy));
+              if (enemy.arenaBossId) {
+                const config = getArenaBossById(enemy.arenaBossId);
+                message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
+                bossDefeatedThisTick = true;
+              } else {
+                message = enemy.isBoss ? "Boss defeated!" : "Plant down!";
+              }
+              itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+            }
+            break;
+          }
+        }
+
+        if (enemyAlive && enemy.health > 0 && !enemyHit) {
+          survivingEnemies.push(enemy);
+        }
+
+        if (enemyAlive && enemy.health > 0 && enemyHit) {
+          survivingEnemies.push(enemy);
+        }
+      }
+
+      bullets = bullets.filter((bullet) => !bulletHitIds.has(bullet.id));
+      enemies = survivingEnemies;
+
+      const grenadeUpdate = advanceGrenadeProjectiles(
+        previous.grenadeProjectiles,
+        enemies,
+        delta,
+      );
+      enemies = grenadeUpdate.enemies;
+      itemDrops.push(...grenadeUpdate.itemDrops);
+      enemyDeathEffects.push(...grenadeUpdate.enemyDeathEffects);
+      grenadeExplosions = [...grenadeExplosions, ...grenadeUpdate.explosions];
+      damageNumbers.push(...grenadeUpdate.damageNumbers);
+      score += grenadeUpdate.score;
+
+      const hostOrbAttack = fireOrbAtNearestEnemy(
+        player,
+        enemies,
+        damageNumbers,
+        itemDrops,
+      );
+      player = hostOrbAttack.player;
+      enemies = hostOrbAttack.enemies;
+      score += hostOrbAttack.score;
+      if (hostOrbAttack.message) message = hostOrbAttack.message;
+      if (hostOrbAttack.beam) orbBeams.push(hostOrbAttack.beam);
+      if (hostOrbAttack.deathEffect) {
+        enemyDeathEffects.push(hostOrbAttack.deathEffect);
+      }
+
+      if (joinPlayer) {
+        const guestOrbAttack = fireOrbAtNearestEnemy(
+          joinPlayer,
+          enemies,
+          damageNumbers,
+          itemDrops,
+        );
+        joinPlayer = guestOrbAttack.player;
+        enemies = guestOrbAttack.enemies;
+        score += guestOrbAttack.score;
+        if (guestOrbAttack.message) message = guestOrbAttack.message;
+        if (guestOrbAttack.beam) orbBeams.push(guestOrbAttack.beam);
+        if (guestOrbAttack.deathEffect) {
+          enemyDeathEffects.push(guestOrbAttack.deathEffect);
+        }
+      }
+
+      const arenaBossDefeated =
+        previous.enemies.some((enemy) => enemy.arenaBossId) &&
+        !enemies.some((enemy) => enemy.arenaBossId);
+      if (arenaBossDefeated) {
+        bossDefeatedThisTick = true;
+        const defeatedBossAdds = enemies.filter((enemy) => enemy.isBossAdd);
+        enemyDeathEffects.push(...defeatedBossAdds.map(makeEnemyDeathEffect));
+        enemies = enemies.filter((enemy) => !enemy.isBossAdd);
+        bossAddSpawnTimer = 0;
+        bossAddWarningTimer = 0;
+        bossAddSpawnSide = null;
+      }
+
+      if (wave > 1 && wave % 3 === 0 && bossSpawnedAtWave !== wave) {
+        const bossEnemy = makeEnemy(wave, Date.now() + Math.random());
+        const bossBoost = bossEnemy.isBoss ? 1.5 : 1;
+        bossEnemy.health *= bossBoost;
+        bossEnemy.maxHealth *= bossBoost;
+        bossEnemy.speed *= 1.2;
+        enemies.push(bossEnemy);
+        message = `Boss wave: ${bossEnemy.isBoss ? "Thorn Titan" : "Bloom Beast"}`;
+        bossSpawnedAtWave = wave;
+        bossHealth = bossEnemy.maxHealth;
+        bossHealthMax = bossEnemy.maxHealth;
+        bossName = bossEnemy.isBoss ? "Thorn Titan" : "Bloom Beast";
+      }
+
+      const currentBoss =
+        enemies.find((enemy) => enemy.arenaBossId) ??
+        enemies.find((enemy) => enemy.isBoss);
+      if (currentBoss) {
+        bossHealth = currentBoss.health;
+        bossHealthMax = currentBoss.maxHealth;
+        if (currentBoss.arenaBossId) {
+          bossName =
+            getArenaBossById(currentBoss.arenaBossId)?.name ?? bossName;
+        }
+      } else {
+        bossHealth = 0;
+        bossHealthMax = 0;
+      }
+
+      if (
+        spawnCooldown <= 0 &&
+        enemiesToSpawn > 0 &&
+        enemies.length < MAX_ACTIVE_ENEMIES
+      ) {
+        const nextEnemy = makeEnemy(wave, Date.now() + Math.random());
+        enemies.push(nextEnemy);
+        enemiesToSpawn -= 1;
+        spawnCooldown = Math.max(0.75, 1.4 - wave * 0.08);
+      }
+
+      let bossHit = false;
+      const damageOnePlayer = (
+        currentPlayer: PlayerState | null,
+        hostPlayer: boolean,
+        arenaBossDamage: number,
+      ) => {
+        if (!currentPlayer || currentPlayer.isDead) return currentPlayer;
+        let damageTaken = arenaBossDamage;
+        if (arenaBossDamage > 0) bossHit = true;
+        for (const enemy of enemies) {
+          const dx = currentPlayer.x - enemy.x;
+          const dy = currentPlayer.y - enemy.y;
+          const hitRange = currentPlayer.radius + enemy.radius + 4;
+          if (dx * dx + dy * dy < hitRange * hitRange) {
             if (
-              targetId &&
-              reviver &&
-              target &&
-              !reviver.isDead &&
-              target.isDead &&
-              Math.hypot(target.x - reviver.x, target.y - reviver.y) <=
-                REVIVE_RANGE
+              Math.random() * 100 >=
+              getBuddyBonus(currentPlayer.buddyId, "dodgeChance")
             ) {
-              reviveState = { reviverId, targetId, progress: 0 };
-              break;
+              if (enemy.arenaBossId) bossHit = true;
+              damageTaken +=
+                enemy.damage *
+                (1 - getBuddyBonus(currentPlayer.buddyId, "defense") / 100) *
+                delta;
             }
           }
         }
-        if (reviveState) {
-          const reviver =
-            reviveState.reviverId === "host" ? player : joinPlayer;
-          const target = reviveState.targetId === "host" ? player : joinPlayer;
+        let health = clamp(
+          currentPlayer.health - damageTaken,
+          0,
+          currentPlayer.maxHealth,
+        );
+        let pendingDamage = hostPlayer
+          ? previous.pendingPlayerDamage + damageTaken
+          : currentPlayer.pendingDamage + damageTaken;
+        let damageTimer = Math.max(
+          0,
+          (hostPlayer
+            ? previous.playerDamageTimer
+            : currentPlayer.damageTimer) - delta,
+        );
+        let hitFlashTimer = currentPlayer.hitFlashTimer;
+        let knockbackX = currentPlayer.knockbackX;
+        let knockbackY = currentPlayer.knockbackY;
+        if (damageTimer === 0 && pendingDamage >= 1) {
+          damageNumbers.push({
+            id: Date.now() + Math.random(),
+            x: currentPlayer.x,
+            y: currentPlayer.y - currentPlayer.radius - 16,
+            amount: Math.max(1, Math.round(pendingDamage)),
+            life: 0.8,
+            target: "player",
+            playerId: currentPlayer.id,
+          });
+          const nearestEnemy = enemies.reduce<Enemy | null>(
+            (closest, enemy) =>
+              !closest ||
+              Math.hypot(enemy.x - currentPlayer.x, enemy.y - currentPlayer.y) <
+                Math.hypot(
+                  closest.x - currentPlayer.x,
+                  closest.y - currentPlayer.y,
+                )
+                ? enemy
+                : closest,
+            null,
+          );
+          if (nearestEnemy) {
+            const direction = normalize({
+              x: currentPlayer.x - nearestEnemy.x,
+              y: currentPlayer.y - nearestEnemy.y,
+            });
+            knockbackX += direction.x * 150;
+            knockbackY += direction.y * 150;
+          }
+          hitFlashTimer = 0.32;
+          pendingDamage = 0;
+          damageTimer = 0.45;
+        }
+        const isDead = health <= 0;
+        if (isDead) {
+          health = 0;
+          pendingDamage = 0;
+          message = `${currentPlayer.name} is down!`;
+        }
+        return {
+          ...currentPlayer,
+          health,
+          isDead,
+          pendingDamage,
+          damageTimer,
+          hitFlashTimer,
+          knockbackX,
+          knockbackY,
+        };
+      };
+      player = damageOnePlayer(player, true, bossDamageHost) ?? player;
+      joinPlayer = damageOnePlayer(joinPlayer, false, bossDamageJoin);
+
+      if (!player.isDead) {
+        const pickup = advanceItemDrops(itemDrops, player, delta);
+        player = pickup.player;
+        itemDrops = pickup.drops;
+        damageNumbers.push(...pickup.damageNumbers);
+        if (pickup.rewardPopupTriggered) {
+          powerUpChoices = createPowerUpChoices();
+          warpPending = true;
+          message = "Choose your chest reward";
+        }
+      }
+      if (joinPlayer && !joinPlayer.isDead) {
+        const pickup = advanceItemDrops(itemDrops, joinPlayer, delta);
+        joinPlayer = pickup.player;
+        itemDrops = pickup.drops;
+        damageNumbers.push(...pickup.damageNumbers);
+        if (pickup.rewardPopupTriggered) {
+          powerUpChoices = createPowerUpChoices();
+          warpPending = true;
+          message = "Choose your chest reward";
+        }
+      }
+
+      let reviveState = previous.reviveState;
+      const requestedReviveTarget = (reviverId: PlayerState["id"]) =>
+        reviverId === "host"
+          ? reviveTarget
+          : remoteInputRef.current.reviveTargetId;
+      if (
+        reviveState &&
+        requestedReviveTarget(reviveState.reviverId) !== reviveState.targetId
+      ) {
+        reviveState = null;
+      }
+      if (!reviveState) {
+        for (const reviverId of ["host", "join"] as const) {
+          const targetId = requestedReviveTarget(reviverId);
+          const reviver = reviverId === "host" ? player : joinPlayer;
+          const target = targetId === "host" ? player : joinPlayer;
           if (
-            !reviver ||
-            !target ||
-            reviver.isDead ||
-            !target.isDead ||
-            Math.hypot(target.x - reviver.x, target.y - reviver.y) >
+            targetId &&
+            reviver &&
+            target &&
+            !reviver.isDead &&
+            target.isDead &&
+            Math.hypot(target.x - reviver.x, target.y - reviver.y) <=
               REVIVE_RANGE
           ) {
-            reviveState = null;
-          } else {
-            const progress = reviveState.progress + delta;
-            if (progress >= REVIVE_DURATION) {
-              const revivedPlayer = {
-                ...target,
-                health: Math.min(
-                  target.maxHealth,
-                  Math.round(
-                    REVIVE_HEALTH *
-                      (1 +
-                        getBuddyBonus(target.buddyId, "healingReceived") / 100),
-                  ),
-                ),
-                isDead: false,
-                pendingDamage: 0,
-                damageTimer: 0.45,
-              };
-              if (reviveState.targetId === "host") {
-                player = revivedPlayer;
-              } else {
-                joinPlayer = revivedPlayer;
-              }
-              reviveState = null;
-              message = `${target.name} revived!`;
-            } else {
-              reviveState = { ...reviveState, progress };
-            }
+            reviveState = { reviverId, targetId, progress: 0 };
+            break;
           }
         }
-        const dashCooldown = Math.max(0, player.dashCooldown - delta);
-        player = { ...player, dashCooldown, fireCooldown };
-        if (joinPlayer) {
-          joinPlayer = {
-            ...joinPlayer,
-            dashCooldown: Math.max(0, joinPlayer.dashCooldown - delta),
-          };
+      }
+      if (reviveState) {
+        const reviver = reviveState.reviverId === "host" ? player : joinPlayer;
+        const target = reviveState.targetId === "host" ? player : joinPlayer;
+        if (
+          !reviver ||
+          !target ||
+          reviver.isDead ||
+          !target.isDead ||
+          Math.hypot(target.x - reviver.x, target.y - reviver.y) > REVIVE_RANGE
+        ) {
+          reviveState = null;
+        } else {
+          const progress = reviveState.progress + delta;
+          if (progress >= REVIVE_DURATION) {
+            const revivedPlayer = {
+              ...target,
+              health: Math.min(
+                target.maxHealth,
+                Math.round(
+                  REVIVE_HEALTH *
+                    (1 +
+                      getBuddyBonus(target.buddyId, "healingReceived") / 100),
+                ),
+              ),
+              isDead: false,
+              pendingDamage: 0,
+              damageTimer: 0.45,
+            };
+            if (reviveState.targetId === "host") {
+              player = revivedPlayer;
+            } else {
+              joinPlayer = revivedPlayer;
+            }
+            reviveState = null;
+            message = `${target.name} revived!`;
+          } else {
+            reviveState = { ...reviveState, progress };
+          }
         }
-        const pendingPlayerDamage = player.pendingDamage;
-        const playerDamageTimer = player.damageTimer;
+      }
+      const dashCooldown = Math.max(0, player.dashCooldown - delta);
+      player = { ...player, dashCooldown, fireCooldown };
+      if (joinPlayer) {
+        joinPlayer = {
+          ...joinPlayer,
+          dashCooldown: Math.max(0, joinPlayer.dashCooldown - delta),
+        };
+      }
+      const pendingPlayerDamage = player.pendingDamage;
+      const playerDamageTimer = player.damageTimer;
 
-        const advanceWaveAfterClear = () => {
-          wave += 1;
-          waveCountdown = getWaveCountdownDuration(wave);
-          warpTransitionTimer = 0;
-          powerUpChoices = [];
-          warpPending = false;
-          enemiesToSpawn = getWaveEnemyCount(wave);
-          bullets = [];
-          spawnCooldown = 0;
+      const advanceWaveAfterClear = () => {
+        wave += 1;
+        waveCountdown = getWaveCountdownDuration(wave);
+        warpTransitionTimer = 0;
+        powerUpChoices = [];
+        warpPending = false;
+        enemiesToSpawn = getWaveEnemyCount(wave);
+        bullets = [];
+        spawnCooldown = 0;
+        bossHealth = 0;
+        bossHealthMax = 0;
+        bossPhase = "idle";
+        bossPhaseTimer = 0;
+        bossConfigId = null;
+        bossAttackPhase = "cooldown";
+        bossAttackTimer = 0;
+        bossTelegraphTarget = null;
+        bossDashDirection = null;
+        bossDashHasHit = false;
+        bossProjectiles = [];
+        bossAreaEffects = [];
+        bossAddSpawnTimer = 0;
+        bossAddWarningTimer = 0;
+        bossAddSpawnSide = null;
+        message = `Wave ${wave - 1} cleared! Prepare for wave ${wave}`;
+      };
+
+      if (
+        enemies.length === 0 &&
+        enemiesToSpawn === 0 &&
+        !previous.warpPending
+      ) {
+        const majorBossAlive = enemies.some((enemy) => enemy.arenaBossId);
+        const majorBossWasDefeated =
+          previous.bossPhase === "active" &&
+          (!majorBossAlive || bossDefeatedThisTick);
+        if (
+          previous.wave % WAVES_PER_ARENA === 0 &&
+          previous.bossPhase === "idle" &&
+          bossSpawnedAtWave !== previous.wave
+        ) {
+          const config = getArenaBossForWave(previous.wave);
+          bossPhase = "warning";
+          bossEntrySide = (["top", "right", "bottom", "left"] as const)[
+            Math.floor(Math.random() * 4)
+          ];
+          bossPhaseTimer = BOSS_WARNING_DURATION;
+          bossConfigId = config.id;
+          bossName = config.name;
+          bossSpawnedAtWave = previous.wave;
           bossHealth = 0;
-          bossHealthMax = 0;
+          bossHealthMax =
+            config.health +
+            (Math.floor(previous.wave / WAVES_PER_ARENA) - 1) * 250;
+          bossAttackPhase = "cooldown";
+          bossAttackTimer = 0;
+          bossProjectiles = [];
+          bossAreaEffects = [];
+          bossAddSpawnTimer = 0;
+          bossAddWarningTimer = 0;
+          bossAddSpawnSide = null;
+          message = `WARNING! ${config.name} is coming!`;
+        } else if (
+          majorBossWasDefeated &&
+          previous.wave % WAVES_PER_ARENA === 0
+        ) {
+          waveCountdown = 0;
+          warpPending = true;
           bossPhase = "idle";
           bossPhaseTimer = 0;
           bossConfigId = null;
+          bossHealth = 0;
+          bossHealthMax = 0;
           bossAttackPhase = "cooldown";
           bossAttackTimer = 0;
           bossTelegraphTarget = null;
@@ -4879,138 +3761,73 @@ export function SurvivalGame({
           bossAddSpawnTimer = 0;
           bossAddWarningTimer = 0;
           bossAddSpawnSide = null;
-          message = `Wave ${wave - 1} cleared! Prepare for wave ${wave}`;
-        };
-
-        if (
-          enemies.length === 0 &&
-          enemiesToSpawn === 0 &&
-          !previous.warpPending
-        ) {
-          const majorBossAlive = enemies.some((enemy) => enemy.arenaBossId);
-          const majorBossWasDefeated =
-            previous.bossPhase === "active" &&
-            (!majorBossAlive || bossDefeatedThisTick);
-          if (
-            previous.wave % WAVES_PER_ARENA === 0 &&
-            previous.bossPhase === "idle" &&
-            bossSpawnedAtWave !== previous.wave
-          ) {
-            const config = getArenaBossForWave(previous.wave);
-            bossPhase = "warning";
-            bossEntrySide = (["top", "right", "bottom", "left"] as const)[
-              Math.floor(Math.random() * 4)
-            ];
-            bossPhaseTimer = BOSS_WARNING_DURATION;
-            bossConfigId = config.id;
-            bossName = config.name;
-            bossSpawnedAtWave = previous.wave;
-            bossHealth = 0;
-            bossHealthMax =
-              config.health +
-              (Math.floor(previous.wave / WAVES_PER_ARENA) - 1) * 250;
-            bossAttackPhase = "cooldown";
-            bossAttackTimer = 0;
-            bossProjectiles = [];
-            bossAreaEffects = [];
-            bossAddSpawnTimer = 0;
-            bossAddWarningTimer = 0;
-            bossAddSpawnSide = null;
-            message = `WARNING! ${config.name} is coming!`;
-          } else if (
-            majorBossWasDefeated &&
-            previous.wave % WAVES_PER_ARENA === 0
-          ) {
-            waveCountdown = 0;
-            warpPending = true;
-            bossPhase = "idle";
-            bossPhaseTimer = 0;
-            bossConfigId = null;
-            bossHealth = 0;
-            bossHealthMax = 0;
-            bossAttackPhase = "cooldown";
-            bossAttackTimer = 0;
-            bossTelegraphTarget = null;
-            bossDashDirection = null;
-            bossDashHasHit = false;
-            bossProjectiles = [];
-            bossAreaEffects = [];
-            bossAddSpawnTimer = 0;
-            bossAddWarningTimer = 0;
-            bossAddSpawnSide = null;
-            message = "Boss defeated! Collect the chest to warp";
-          } else if (majorBossWasDefeated) {
-            bossHealth = 0;
-            bossHealthMax = 0;
-            advanceWaveAfterClear();
-          } else if (previous.bossPhase === "idle") {
-            advanceWaveAfterClear();
-          }
+          message = "Boss defeated! Collect the chest to warp";
+        } else if (majorBossWasDefeated) {
+          bossHealth = 0;
+          bossHealthMax = 0;
+          advanceWaveAfterClear();
+        } else if (previous.bossPhase === "idle") {
+          advanceWaveAfterClear();
         }
+      }
 
-        const nextState: GameState = {
-          ...previous,
-          grenadeAimPreview,
-          player,
-          joinPlayer,
-          reviveState,
-          enemies,
-          bullets,
-          orbBeams,
-          itemDrops,
-          grenades: player.grenades,
-          heals: player.heals,
-          grenadeProjectiles: grenadeUpdate.projectiles,
-          grenadeExplosions,
-          enemyDeathEffects,
-          damageNumbers,
-          pendingPlayerDamage,
-          playerDamageTimer,
-          score,
-          wave,
-          waveCountdown,
-          warpTransitionTimer,
-          powerUpChoices,
-          warpPending,
-          enemiesToSpawn,
-          isRunning: !player.isDead || (!!joinPlayer && !joinPlayer.isDead),
-          message:
-            player.isDead && (!joinPlayer || joinPlayer.isDead)
-              ? "The garden wins this round"
-              : message,
-          dashCooldown,
-          fireCooldown,
-          spawnCooldown,
-          bossSpawnedAtWave,
-          bossHealth,
-          bossHealthMax,
-          bossName,
-          bossConfigId,
-          bossPhase,
-          bossPhaseTimer,
-          bossAttackPhase,
-          bossAttackTimer,
-          bossTelegraphTarget,
-          bossDashDirection,
-          bossDashHasHit,
-          bossProjectiles,
-          bossAreaEffects,
-          bossAddSpawnTimer,
-          bossAddWarningTimer,
-          bossAddSpawnSide,
-          bossEntrySide,
-          bossHitId: previous.bossHitId + (bossHit ? 1 : 0),
-        };
+      const nextState: GameState = {
+        ...previous,
+        grenadeAimPreview,
+        player,
+        joinPlayer,
+        reviveState,
+        enemies,
+        bullets,
+        orbBeams,
+        itemDrops,
+        grenades: player.grenades,
+        heals: player.heals,
+        grenadeProjectiles: grenadeUpdate.projectiles,
+        grenadeExplosions,
+        enemyDeathEffects,
+        damageNumbers,
+        pendingPlayerDamage,
+        playerDamageTimer,
+        score,
+        wave,
+        waveCountdown,
+        warpTransitionTimer,
+        powerUpChoices,
+        warpPending,
+        enemiesToSpawn,
+        isRunning: !player.isDead || (!!joinPlayer && !joinPlayer.isDead),
+        message:
+          player.isDead && (!joinPlayer || joinPlayer.isDead)
+            ? "The garden wins this round"
+            : message,
+        dashCooldown,
+        fireCooldown,
+        spawnCooldown,
+        bossSpawnedAtWave,
+        bossHealth,
+        bossHealthMax,
+        bossName,
+        bossConfigId,
+        bossPhase,
+        bossPhaseTimer,
+        bossAttackPhase,
+        bossAttackTimer,
+        bossTelegraphTarget,
+        bossDashDirection,
+        bossDashHasHit,
+        bossProjectiles,
+        bossAreaEffects,
+        bossAddSpawnTimer,
+        bossAddWarningTimer,
+        bossAddSpawnSide,
+        bossEntrySide,
+        bossHitId: previous.bossHitId + (bossHit ? 1 : 0),
+      };
 
-        return nextState;
-      });
-
-      animationFrame = requestAnimationFrame(tick);
-    };
-
-    animationFrame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [isFireHeld, isLocalMultiplayer, multiplayerRole, reviveTarget]);
+      return nextState;
+    });
+  });
 
   const updateJoystick = (x: number, y: number) => {
     const dx = x - 45;
@@ -5029,13 +3846,19 @@ export function SurvivalGame({
     }
   };
 
-  const updateFireAim = useCallback((deltaX: number, deltaY: number) => {
+  const updateFireAimRef = useRef<(deltaX: number, deltaY: number) => void>(
+    () => undefined,
+  );
+  const updateFireAim = (deltaX: number, deltaY: number) => {
     if (Math.hypot(deltaX, deltaY) > 2) {
       const direction = normalize({ x: deltaX, y: deltaY });
       aimRef.current = direction;
       setAimDirection(direction);
     }
-  }, []);
+  };
+  useEffect(() => {
+    updateFireAimRef.current = updateFireAim;
+  });
 
   const isOverGrenadeCancel = useCallback(
     (x: number, y: number) => x >= width - 150 && y >= 48 && y <= 132,
@@ -5049,7 +3872,7 @@ export function SurvivalGame({
       absoluteX: number;
       absoluteY: number;
     }) => {
-      updateFireAim(event.translationX, event.translationY);
+      updateFireAimRef.current(event.translationX, event.translationY);
       if (
         selectedWeaponRef.current !== "grenade" ||
         !grenadeAimRef.current.active
@@ -5106,7 +3929,7 @@ export function SurvivalGame({
         cancelTargeted,
       });
     },
-    [height, isOverGrenadeCancel, updateFireAim, width],
+    [height, isOverGrenadeCancel, width, setGrenadeAim],
   );
 
   const beginFireAim = useCallback(
@@ -5133,7 +3956,7 @@ export function SurvivalGame({
 
       setIsFireHeld(true);
     },
-    [isOverGrenadeCancel],
+    [isOverGrenadeCancel, setIsFireHeld, setGrenadeAim],
   );
 
   const finishFireAim = useCallback(
@@ -5151,13 +3974,19 @@ export function SurvivalGame({
         ) {
           sendPlayerAction("grenade", finalAim.direction, finalAim.range);
           if (localPlayer.grenades <= 1) {
-            selectWeapon("gun");
+            selectWeaponRef.current("gun");
           }
         }
       }
       setIsFireHeld(false);
     },
-    [isOverGrenadeCancel, localPlayer.grenades, selectWeapon, sendPlayerAction],
+    [
+      isOverGrenadeCancel,
+      localPlayer.grenades,
+      sendPlayerAction,
+      setIsFireHeld,
+      setGrenadeAim,
+    ],
   );
 
   const endJoystickTouch = () => {
@@ -5253,9 +4082,7 @@ export function SurvivalGame({
     onActivate: triggerDash,
   });
 
-  const arenaBossConfig = BOSS_CONFIGS.find(
-    (boss) => boss.id === game.bossConfigId,
-  );
+  const arenaBossConfig = getArenaBossById(game.bossConfigId);
   const arenaBoss = game.enemies.find(
     (enemy) => enemy.arenaBossId === game.bossConfigId,
   );
@@ -5276,136 +4103,21 @@ export function SurvivalGame({
 
   if (isMultiplayerLobby && isLocalMultiplayer) {
     const isHost = multiplayerRole === "host";
-    const displayedPlayers = lobbyPlayers.length
-      ? lobbyPlayers
-      : isHost
-        ? [{ id: "local-host", name: playerName ?? "Host", role: "host" }]
-        : [];
 
     return (
       <SafeAreaView style={styles.safeArea} edges={[]}>
-        <View style={styles.container}>
-          <Image
-            source={arenaBackgrounds[0]}
-            style={styles.arenaBackground}
-            contentFit="cover"
-            pointerEvents="none"
-          />
-          <View style={styles.lobbyScreen}>
-            <Text style={styles.lobbyTitle}>Match Lobby</Text>
-            {isHost ? (
-              <View style={styles.lobbyHostAddress}>
-                <Text style={styles.lobbySubtitle}>
-                  Share this address with Player 2:
-                </Text>
-                {hostAddressesToShare.length > 0 ? (
-                  hostAddressesToShare.map(({ address, interfaceName }) => (
-                    <Text
-                      key={address}
-                      selectable
-                      style={styles.lobbyAddressText}
-                    >
-                      {address}:8765 Ã‚Â· {interfaceName}
-                    </Text>
-                  ))
-                ) : (
-                  <Text style={styles.lobbyAddressText}>
-                    No local IP found Ã¢â‚¬â€ check Wi-Fi or hotspot settings.
-                  </Text>
-                )}
-                {hostAddressesToShare.length > 0 && (
-                  <Text style={styles.lobbyAddressHint}>
-                    Press and hold to copy; share the Wi-Fi or hotspot entry.
-                  </Text>
-                )}
-              </View>
-            ) : (
-              <Text style={styles.lobbySubtitle}>
-                Connected to host. Waiting for the match to start.
-              </Text>
-            )}
-
-            <View style={styles.lobbyPlayerList}>
-              <Text style={styles.lobbySectionTitle}>
-                PLAYERS Ã‚Â· {displayedPlayers.length}/2
-              </Text>
-              {displayedPlayers.length === 0 ? (
-                <Text style={styles.lobbyEmptyText}>
-                  {isMultiplayerConnected
-                    ? "Waiting for lobby details..."
-                    : "Connecting to lobby..."}
-                </Text>
-              ) : (
-                displayedPlayers.map((player) => {
-                  const role = player.role === "host" ? "host" : "guest";
-                  const isLocalProfile =
-                    (multiplayerRole === "host" && role === "host") ||
-                    (multiplayerRole === "join" && role === "guest");
-                  const picture = isProfilePictureId(player.profilePicture)
-                    ? player.profilePicture
-                    : isLocalProfile
-                      ? localProfilePicture
-                      : DEFAULT_PROFILE_PICTURE;
-                  const border = player.profileBorder
-                    ? getProfileBorder(player.profileBorder).id
-                    : isLocalProfile
-                      ? localProfileBorder
-                      : DEFAULT_PROFILE_BORDER;
-
-                  return (
-                    <View key={player.id} style={styles.lobbyPlayerRow}>
-                      <View
-                        style={[
-                          styles.lobbyPlayerAvatar,
-                          getProfileBorderStyle(border),
-                        ]}
-                      >
-                        <Image
-                          source={PROFILE_PICTURES[picture]}
-                          style={styles.lobbyPlayerAvatarImage}
-                          contentFit="cover"
-                        />
-                        <ProfileBorderOverlay borderId={border} />
-                      </View>
-                      <View style={styles.lobbyPlayerDetails}>
-                        <Text style={styles.lobbyPlayerName}>
-                          {player.name ?? "Player"}
-                        </Text>
-                        <Text style={styles.lobbyPlayerRole}>
-                          {role === "host" ? "HOST" : "PLAYER"}
-                        </Text>
-                      </View>
-                      <Text style={styles.lobbyPlayerStatus}>CONNECTED</Text>
-                    </View>
-                  );
-                })
-              )}
-            </View>
-
-            {isHost ? (
-              <Pressable
-                accessibilityRole="button"
-                disabled={!isMultiplayerConnected}
-                onPress={startMultiplayerGame}
-                style={({ pressed }) => [
-                  styles.lobbyStartButton,
-                  !isMultiplayerConnected && styles.lobbyStartButtonDisabled,
-                  pressed &&
-                    isMultiplayerConnected &&
-                    styles.lobbyStartButtonPressed,
-                ]}
-              >
-                <Text style={styles.lobbyStartButtonText}>
-                  {isMultiplayerConnected ? "START GAME" : "CONNECTING..."}
-                </Text>
-              </Pressable>
-            ) : (
-              <Text style={styles.lobbyWaitingText}>
-                The host will start the game when everyone is ready.
-              </Text>
-            )}
-          </View>
-        </View>
+        <SurvivalLobbyScreen
+          styles={styles as unknown as SurvivalUiStyles}
+          isHost={isHost}
+          players={lobbyPlayers}
+          connected={isMultiplayerConnected}
+          name={playerName}
+          role={multiplayerRole === "join" ? "join" : "host"}
+          localProfilePicture={localProfilePicture}
+          localProfileBorder={localProfileBorder}
+          hostAddresses={hostAddressesToShare}
+          onStart={startMultiplayerGame}
+        />
       </SafeAreaView>
     );
   }
@@ -5419,1071 +4131,898 @@ export function SurvivalGame({
           contentFit="cover"
           pointerEvents="none"
         />
-        <View style={styles.arenaStage}>
-          <View style={[styles.arena, { transform: [{ scale: arenaScale }] }]}>
-            {game.bossPhase === "warning" && game.isRunning && (
-              <View
+        <SurvivalArenaFrame
+          styles={styles as unknown as SurvivalUiStyles}
+          scale={arenaScale}
+        >
+          {game.bossPhase === "warning" && game.isRunning && (
+            <View
+              pointerEvents="none"
+              accessibilityLiveRegion="assertive"
+              accessibilityLabel={`${game.bossName} is coming in ${Math.ceil(game.bossPhaseTimer)} seconds`}
+              style={styles.bossWarningOverlay}
+            >
+              <Animated.View
+                style={[
+                  styles.bossEntryMarker,
+                  game.bossEntrySide === "top"
+                    ? styles.bossEntryMarkerTop
+                    : game.bossEntrySide === "right"
+                      ? styles.bossEntryMarkerRight
+                      : game.bossEntrySide === "bottom"
+                        ? styles.bossEntryMarkerBottom
+                        : styles.bossEntryMarkerLeft,
+                  { opacity: bossEntryMarkerOpacity },
+                ]}
+              >
+                <Text style={styles.bossEntryMarkerText}>!</Text>
+              </Animated.View>
+              <Text style={styles.bossWarningEyebrow}>
+                WAVE {game.wave} CLEARED
+              </Text>
+              <Text style={styles.bossWarningTitle}>BOSS INCOMING!</Text>
+              <Text style={styles.bossWarningName}>{game.bossName}</Text>
+              <Text style={styles.bossWarningCountdown}>
+                {Math.ceil(game.bossPhaseTimer)}
+              </Text>
+              <Text style={styles.bossWarningHint}>GET READY TO FIGHT</Text>
+            </View>
+          )}
+
+          {game.bossPhase === "active" &&
+            game.bossAddSpawnSide &&
+            game.bossAddWarningTimer > 0 && (
+              <Animated.View
                 pointerEvents="none"
                 accessibilityLiveRegion="assertive"
-                accessibilityLabel={`${game.bossName} is coming in ${Math.ceil(game.bossPhaseTimer)} seconds`}
-                style={styles.bossWarningOverlay}
+                accessibilityLabel={`10 enemies incoming from the ${game.bossAddSpawnSide}`}
+                style={[
+                  styles.bossAddsWarning,
+                  game.bossAddSpawnSide === "top"
+                    ? styles.bossAddsWarningTop
+                    : game.bossAddSpawnSide === "right"
+                      ? styles.bossAddsWarningRight
+                      : game.bossAddSpawnSide === "bottom"
+                        ? styles.bossAddsWarningBottom
+                        : styles.bossAddsWarningLeft,
+                  { opacity: bossAddWarningOpacity },
+                ]}
               >
-                <Animated.View
-                  style={[
-                    styles.bossEntryMarker,
-                    game.bossEntrySide === "top"
-                      ? styles.bossEntryMarkerTop
-                      : game.bossEntrySide === "right"
-                        ? styles.bossEntryMarkerRight
-                        : game.bossEntrySide === "bottom"
-                          ? styles.bossEntryMarkerBottom
-                          : styles.bossEntryMarkerLeft,
-                    { opacity: bossEntryMarkerOpacity },
-                  ]}
-                >
-                  <Text style={styles.bossEntryMarkerText}>!</Text>
-                </Animated.View>
-                <Text style={styles.bossWarningEyebrow}>
-                  WAVE {game.wave} CLEARED
+                <Text style={styles.bossAddsWarningMark}>!</Text>
+                <Text style={styles.bossAddsWarningLabel}>
+                  MORE ENEMIES INCOMING
                 </Text>
-                <Text style={styles.bossWarningTitle}>BOSS INCOMING!</Text>
-                <Text style={styles.bossWarningName}>{game.bossName}</Text>
-                <Text style={styles.bossWarningCountdown}>
-                  {Math.ceil(game.bossPhaseTimer)}
-                </Text>
-                <Text style={styles.bossWarningHint}>GET READY TO FIGHT</Text>
-              </View>
+              </Animated.View>
             )}
 
-            {game.bossPhase === "active" &&
-              game.bossAddSpawnSide &&
-              game.bossAddWarningTimer > 0 && (
-                <Animated.View
-                  pointerEvents="none"
-                  accessibilityLiveRegion="assertive"
-                  accessibilityLabel={`10 enemies incoming from the ${game.bossAddSpawnSide}`}
-                  style={[
-                    styles.bossAddsWarning,
-                    game.bossAddSpawnSide === "top"
-                      ? styles.bossAddsWarningTop
-                      : game.bossAddSpawnSide === "right"
-                        ? styles.bossAddsWarningRight
-                        : game.bossAddSpawnSide === "bottom"
-                          ? styles.bossAddsWarningBottom
-                          : styles.bossAddsWarningLeft,
-                    { opacity: bossAddWarningOpacity },
-                  ]}
-                >
-                  <Text style={styles.bossAddsWarningMark}>!</Text>
-                  <Text style={styles.bossAddsWarningLabel}>
-                    MORE ENEMIES INCOMING
-                  </Text>
-                </Animated.View>
-              )}
-
-            {game.bossPhase === "active" &&
-              game.bossAttackPhase === "telegraph" &&
-              game.bossTelegraphTarget && (
-                <View pointerEvents="none" style={styles.bossTelegraphLayer}>
-                  {arenaBossConfig?.pattern === "artillery" ? (
+          {game.bossPhase === "active" &&
+            game.bossAttackPhase === "telegraph" &&
+            game.bossTelegraphTarget && (
+              <View pointerEvents="none" style={styles.bossTelegraphLayer}>
+                {arenaBossConfig?.pattern === "artillery" ? (
+                  <View
+                    style={[
+                      styles.bossAreaTelegraph,
+                      {
+                        left: game.bossTelegraphTarget.x - BOSS_AREA_RADIUS,
+                        top: game.bossTelegraphTarget.y - BOSS_AREA_RADIUS,
+                      },
+                    ]}
+                  />
+                ) : arenaBoss ? (
+                  <>
+                    <View
+                      style={[
+                        styles.bossDashTelegraph,
+                        {
+                          left:
+                            (arenaBoss.x + game.bossTelegraphTarget.x) / 2 -
+                            bossTelegraphDistance / 2,
+                          top:
+                            (arenaBoss.y + game.bossTelegraphTarget.y) / 2 - 22,
+                          width: bossTelegraphDistance,
+                          transform: [{ rotate: `${bossTelegraphAngle}rad` }],
+                        },
+                      ]}
+                    />
                     <View
                       style={[
                         styles.bossAreaTelegraph,
                         {
-                          left: game.bossTelegraphTarget.x - BOSS_AREA_RADIUS,
-                          top: game.bossTelegraphTarget.y - BOSS_AREA_RADIUS,
+                          left:
+                            game.bossTelegraphTarget.x - BOSS_AREA_RADIUS / 2,
+                          top:
+                            game.bossTelegraphTarget.y - BOSS_AREA_RADIUS / 2,
+                          width: BOSS_AREA_RADIUS,
+                          height: BOSS_AREA_RADIUS,
+                          borderRadius: BOSS_AREA_RADIUS / 2,
                         },
                       ]}
                     />
-                  ) : arenaBoss ? (
-                    <>
-                      <View
-                        style={[
-                          styles.bossDashTelegraph,
-                          {
-                            left:
-                              (arenaBoss.x + game.bossTelegraphTarget.x) / 2 -
-                              bossTelegraphDistance / 2,
-                            top:
-                              (arenaBoss.y + game.bossTelegraphTarget.y) / 2 -
-                              22,
-                            width: bossTelegraphDistance,
-                            transform: [{ rotate: `${bossTelegraphAngle}rad` }],
-                          },
-                        ]}
-                      />
-                      <View
-                        style={[
-                          styles.bossAreaTelegraph,
-                          {
-                            left:
-                              game.bossTelegraphTarget.x - BOSS_AREA_RADIUS / 2,
-                            top:
-                              game.bossTelegraphTarget.y - BOSS_AREA_RADIUS / 2,
-                            width: BOSS_AREA_RADIUS,
-                            height: BOSS_AREA_RADIUS,
-                            borderRadius: BOSS_AREA_RADIUS / 2,
-                          },
-                        ]}
-                      />
-                    </>
-                  ) : null}
-                  <Text
-                    style={[
-                      styles.bossTelegraphLabel,
-                      {
-                        left: clamp(
-                          game.bossTelegraphTarget.x - 56,
-                          4,
-                          ARENA_WIDTH - 116,
-                        ),
-                        top: clamp(
-                          game.bossTelegraphTarget.y - BOSS_AREA_RADIUS - 22,
-                          4,
-                          ARENA_HEIGHT - 24,
-                        ),
-                      },
-                    ]}
-                  >
-                    MOVE!
-                  </Text>
-                </View>
-              )}
-
-            {game.bossAreaEffects.map((effect) => (
-              <View
-                key={effect.id}
-                pointerEvents="none"
-                style={StyleSheet.absoluteFill}
-              >
-                <Image
-                  source={smokeImage}
+                  </>
+                ) : null}
+                <Text
                   style={[
-                    styles.bossAreaImpactImage,
+                    styles.bossTelegraphLabel,
                     {
-                      left: effect.x - effect.radius,
-                      top: effect.y - effect.radius,
-                      width: effect.radius * 2,
-                      height: effect.radius * 2,
-                      opacity: Math.min(1, effect.life / 2),
-                    },
-                  ]}
-                  contentFit="contain"
-                />
-              </View>
-            ))}
-
-            {game.bossProjectiles.map((projectile) => {
-              const projectileAngle =
-                Math.atan2(projectile.vy, projectile.vx) + Math.PI / 2;
-
-              return (
-                <Image
-                  key={projectile.id}
-                  pointerEvents="none"
-                  source={fireballImage}
-                  style={[
-                    styles.bossProjectileImage,
-                    {
-                      left: projectile.x - projectile.radius,
-                      top: projectile.y - projectile.radius,
-                      width: projectile.radius * 2,
-                      height: projectile.radius * 2,
-                      opacity: clamp(
-                        Math.hypot(
-                          projectile.target.x - projectile.x,
-                          projectile.target.y - projectile.y,
-                        ) / 56,
-                        0,
-                        1,
+                      left: clamp(
+                        game.bossTelegraphTarget.x - 56,
+                        4,
+                        ARENA_WIDTH - 116,
                       ),
-                      transform: [
-                        { rotate: `${projectileAngle}rad` },
-                        { scaleY: -1 },
-                      ],
+                      top: clamp(
+                        game.bossTelegraphTarget.y - BOSS_AREA_RADIUS - 22,
+                        4,
+                        ARENA_HEIGHT - 24,
+                      ),
                     },
                   ]}
-                  contentFit="contain"
-                />
-              );
-            })}
-
-            {game.waveCountdown > 0 &&
-              game.warpTransitionTimer <= 0 &&
-              game.isRunning && (
-                <View
-                  pointerEvents="box-none"
-                  style={styles.waveCountdownGroup}
                 >
-                  <Text
-                    pointerEvents="none"
-                    style={styles.waveCountdownOverlay}
-                  >
-                    WAVE {game.wave} Ã‚Â· STARTS IN{" "}
-                    {Math.ceil(game.waveCountdown)}
-                  </Text>
-
-                  {isBossCountdownWave &&
-                    isLocalMultiplayer &&
-                    multiplayerRole === "join" && (
-                      <GestureDetector gesture={waveReadyGesture}>
-                        <View
-                          accessible
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            disabled:
-                              isLocalPlayerReviving || localPlayer.isDead,
-                          }}
-                          accessibilityLabel={
-                            multiplayerReadiness.join
-                              ? "Cancel ready status"
-                              : "Mark ready for next wave"
-                          }
-                          pointerEvents="auto"
-                          style={[
-                            styles.waveCountdownReadyButton,
-                            (isLocalPlayerReviving || localPlayer.isDead) &&
-                              styles.waveCountdownReadyButtonDisabled,
-                          ]}
-                        >
-                          <Text
-                            pointerEvents="none"
-                            style={styles.waveCountdownReadyText}
-                          >
-                            {multiplayerReadiness.join ? "READY!" : "READY"}
-                          </Text>
-                        </View>
-                      </GestureDetector>
-                    )}
-                  {isBossCountdownWave &&
-                    (!isLocalMultiplayer || multiplayerRole === "host") && (
-                      <GestureDetector gesture={waveSkipGesture}>
-                        <View
-                          accessible
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            disabled:
-                              isLocalPlayerReviving ||
-                              localPlayer.isDead ||
-                              (isLocalMultiplayer && !canHostSkipWave),
-                          }}
-                          accessibilityLabel={
-                            isLocalMultiplayer && !canHostSkipWave
-                              ? "Waiting for player to get ready"
-                              : "Skip boss countdown and start wave"
-                          }
-                          style={[
-                            styles.waveCountdownSkipButton,
-                            (isLocalPlayerReviving ||
-                              localPlayer.isDead ||
-                              (isLocalMultiplayer && !canHostSkipWave)) &&
-                              styles.waveCountdownSkipButtonDisabled,
-                          ]}
-                        >
-                          <Text style={styles.waveCountdownSkipText}>
-                            {isLocalMultiplayer && !canHostSkipWave
-                              ? "WAITING FOR READY"
-                              : "START BOSS"}
-                          </Text>
-                        </View>
-                      </GestureDetector>
-                    )}
-                </View>
-              )}
-
-            {grenadePreview && grenadePreviewPlayer && grenadeLanding && (
-              <View pointerEvents="none">
-                {Array.from({ length: 10 }, (_, index) => {
-                  const step = (index + 0.5) / 10;
-                  const x =
-                    grenadePreviewPlayer.x +
-                    grenadePreview.direction.x * grenadePreview.range * step;
-                  const y =
-                    grenadePreviewPlayer.y +
-                    grenadePreview.direction.y * grenadePreview.range * step;
-                  return (
-                    <View
-                      key={`grenade-aim-${index}`}
-                      style={[
-                        styles.grenadeAimDash,
-                        {
-                          left: x - 5,
-                          top: y - 2,
-                          transform: [
-                            {
-                              rotate: `${Math.atan2(grenadePreview.direction.y, grenadePreview.direction.x)}rad`,
-                            },
-                          ],
-                          backgroundColor: grenadePreview.cancelTargeted
-                            ? "#ef4444"
-                            : "#1e3a8a",
-                        },
-                      ]}
-                    />
-                  );
-                })}
-                <View
-                  style={[
-                    styles.grenadeAimBlastArea,
-                    {
-                      left: grenadeLanding.x - GRENADE_BLAST_RADIUS,
-                      top: grenadeLanding.y - GRENADE_BLAST_RADIUS,
-                      backgroundColor: grenadePreview.cancelTargeted
-                        ? "rgba(239, 68, 68, 0.12)"
-                        : "rgba(30, 58, 138, 0.2)",
-                    },
-                  ]}
-                />
-                {Array.from({ length: 18 }, (_, index) => {
-                  const angle = (index / 18) * Math.PI * 2;
-                  const x =
-                    grenadeLanding.x + Math.cos(angle) * GRENADE_BLAST_RADIUS;
-                  const y =
-                    grenadeLanding.y + Math.sin(angle) * GRENADE_BLAST_RADIUS;
-                  return (
-                    <View
-                      key={`grenade-area-${index}`}
-                      style={[
-                        styles.grenadeAimAreaDash,
-                        {
-                          left: x - 5,
-                          top: y - 1.5,
-                          transform: [{ rotate: `${angle + Math.PI / 2}rad` }],
-                          backgroundColor: grenadePreview.cancelTargeted
-                            ? "#ef4444"
-                            : "#1e3a8a",
-                        },
-                      ]}
-                    />
-                  );
-                })}
+                  MOVE!
+                </Text>
               </View>
             )}
 
-            {game.bullets.map((bullet) => (
+          {game.bossAreaEffects.map((effect) => (
+            <View
+              key={effect.id}
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+            >
               <Image
-                key={bullet.id}
-                pointerEvents="none"
-                source={
-                  bullet.isHighDamage
-                    ? highDamageBulletImage
-                    : bulletProjectileImage
-                }
-                contentFit="contain"
+                source={smokeImage}
                 style={[
-                  styles.bullet,
-                  {
-                    left: bullet.x - 12,
-                    top: bullet.y - 9,
-                    transform: [
-                      { rotate: `${Math.atan2(bullet.vy, bullet.vx)}rad` },
-                    ],
-                  },
-                ]}
-              />
-            ))}
-
-            {game.grenadeExplosions.map((explosion) => (
-              <View
-                key={explosion.id}
-                pointerEvents="none"
-                style={[
-                  styles.grenadeExplosion,
-                  {
-                    left: explosion.x - explosion.radius,
-                    top: explosion.y - explosion.radius,
-                    width: explosion.radius * 2,
-                    height: explosion.radius * 2,
-                    opacity: explosion.life / 0.3,
-                  },
-                ]}
-              />
-            ))}
-
-            {game.grenadeProjectiles.map((projectile) => (
-              <Image
-                key={projectile.id}
-                pointerEvents="none"
-                source={bombImage}
-                contentFit="contain"
-                style={[
-                  styles.grenadeProjectile,
-                  {
-                    left: projectile.x - 12,
-                    top: projectile.y - 12,
-                    transform: [{ rotate: `${projectile.elapsed * 2}rad` }],
-                  },
-                ]}
-              />
-            ))}
-
-            {game.enemies.map((enemy) => {
-              const bossConfig = enemy.arenaBossId
-                ? BOSS_CONFIGS.find((boss) => boss.id === enemy.arenaBossId)
-                : undefined;
-              const isArenaBoss = !!bossConfig;
-              const entranceElapsed =
-                BOSS_ENTRANCE_DURATION - game.bossPhaseTimer;
-              const entranceRotation =
-                game.bossPhase === "entrance" && isArenaBoss
-                  ? Math.sin(entranceElapsed * 22) * 0.1
-                  : 0;
-              const targets = [game.player, game.joinPlayer].filter(
-                (candidate): candidate is PlayerState => !!candidate,
-              );
-              const target = targets.reduce<PlayerState | null>(
-                (closest, candidate) => {
-                  if (!closest) return candidate;
-                  return Math.hypot(
-                    candidate.x - enemy.x,
-                    candidate.y - enemy.y,
-                  ) < Math.hypot(closest.x - enemy.x, closest.y - enemy.y)
-                    ? candidate
-                    : closest;
-                },
-                null,
-              );
-              const enemyFacing = getEnemyFacing(enemy, target);
-              const isElite = enemy.isBoss && !isArenaBoss;
-              const healthBarWidth = isArenaBoss ? 116 : 44;
-              const healthBarHeight = isArenaBoss ? 0 : 10;
-              const healthBarLeft = clamp(
-                enemy.x - healthBarWidth / 2,
-                2,
-                ARENA_WIDTH - healthBarWidth - 2,
-              );
-              const healthBarTop = clamp(
-                enemy.y - enemy.radius - healthBarHeight - 8,
-                2,
-                ARENA_HEIGHT - healthBarHeight - 2,
-              );
-              const isHitFlashOn =
-                (enemy.hitFlashTimer ?? 0) > 0 &&
-                Math.floor((enemy.hitFlashTimer ?? 0) * 24) % 2 === 0;
-
-              return (
-                <View key={enemy.id}>
-                  {/* {!isArenaBoss && enemy.level !== undefined && (
-                    <View
-                      pointerEvents="none"
-                      style={[
-                        styles.enemyLevelBadge,
-                        {
-                          left: Math.max(0, healthBarLeft - 11),
-                          top: healthBarTop + (healthBarHeight - 15) / 2,
-                        },
-                      ]}
-                    >
-                      <View style={styles.shine} />
-                      <Text style={styles.enemyLevelText}>{enemy.level}</Text>
-                    </View>
-                  )} */}
-                  <View
-                    style={[
-                      styles.enemyHealthBarOuter,
-                      {
-                        left: healthBarLeft,
-                        top: healthBarTop,
-                        width: healthBarWidth,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.enemyHealthBarInner,
-                        isArenaBoss && styles.arenaBossHealthFill,
-                        isElite && styles.eliteEnemyHealthFill,
-                        {
-                          width: `${Math.max(
-                            0,
-                            (enemy.health / enemy.maxHealth) * 100,
-                          )}%`,
-                        },
-                      ]}
-                    />
-                    <View style={styles.shine} />
-                    <Text style={[styles.enemyHealthText]}>
-                      {/* {isArenaBoss
-                        ? `${bossConfig.name} Ã‚Â· ${Math.ceil(enemy.health).toLocaleString()}`
-                        : `${Math.ceil(enemy.health)} / ${enemy.maxHealth}`} */}
-                      {isArenaBoss ? `${bossConfig.name}` : ``}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.enemy,
-                      isArenaBoss && styles.arenaBossEnemy,
-                      {
-                        left: enemy.x - enemy.radius,
-                        top: enemy.y - enemy.radius,
-                        width: enemy.radius * 2,
-                        height: enemy.radius * 2,
-                        transform: [{ rotate: `${entranceRotation}rad` }],
-                      },
-                    ]}
-                  >
-                    <AnimatedSprite
-                      source={getEnemySpriteAssetSource(enemy.imageAsset)}
-                      totalFrames={8}
-                      totalRows={3}
-                      frameSize={64}
-                      facing={enemyFacing}
-                      animationSpeed={120}
-                      displaySize={enemy.radius * 2}
-                      style={[isHitFlashOn && styles.enemyHitFlash]}
-                    />
-                    {(enemy.bulletImpactTimer ?? 0) > 0 && (
-                      <Image
-                        pointerEvents="none"
-                        source={bulletImpactImage}
-                        contentFit="contain"
-                        style={[
-                          styles.enemyImpact,
-                          {
-                            opacity: clamp(
-                              (enemy.bulletImpactTimer ?? 0) /
-                                BULLET_IMPACT_DURATION,
-                              0,
-                              1,
-                            ),
-                          },
-                        ]}
-                      />
-                    )}
-                  </View>
-                </View>
-              );
-            })}
-
-            {game.enemyDeathEffects.map((effect) => (
-              <View
-                key={effect.id}
-                style={[
-                  styles.enemyDeathSprite,
+                  styles.bossAreaImpactImage,
                   {
                     left: effect.x - effect.radius,
                     top: effect.y - effect.radius,
                     width: effect.radius * 2,
                     height: effect.radius * 2,
-                    opacity: effect.life / ENEMY_DEATH_FADE_DURATION,
+                    opacity: Math.min(1, effect.life / 2),
                   },
                 ]}
-              >
-                <AnimatedSprite
-                  source={getEnemySpriteAssetSource(effect.imageAsset)}
-                  totalFrames={8}
-                  totalRows={3}
-                  frameSize={64}
-                  facing={2}
-                  animationSpeed={120}
-                  displaySize={effect.radius * 2}
-                />
-              </View>
-            ))}
-
-            {game.itemDrops.map((drop) => {
-              const dropItemConfig = dropConfig[drop.kind];
-              const dropAge = Math.max(
-                0,
-                dropItemConfig.stayDurationSeconds +
-                  dropItemConfig.flickerDurationSeconds -
-                  drop.life,
-              );
-              const bounceOffset =
-                Math.sin(dropAge * 12) * Math.exp(-dropAge * 5) * 10;
-              const isFlickering =
-                drop.life <= dropItemConfig.flickerDurationSeconds;
-              const flickerInterval = Math.max(
-                dropItemConfig.flickerIntervalSeconds,
-                0.01,
-              );
-              const isVisible =
-                !isFlickering ||
-                Math.floor(
-                  (dropItemConfig.flickerDurationSeconds - drop.life) /
-                    flickerInterval,
-                ) %
-                  2 ===
-                  0;
-
-              if (!isVisible) {
-                return null;
-              }
-
-              const isBuffDrop =
-                drop.kind === "boots" ||
-                drop.kind === "rapidFire" ||
-                drop.kind === "highDamage";
-              const dropBorderStyle =
-                drop.kind === "heart"
-                  ? styles.consumableDropBorder
-                  : isBuffDrop
-                    ? styles.buffDropBorder
-                    : styles.consumableDropBorder;
-
-              return (
-                <View
-                  key={drop.id}
-                  pointerEvents="none"
-                  accessibilityLabel={`${drop.kind} pickup`}
-                  style={[
-                    styles.consumableDrop,
-                    dropBorderStyle,
-                    {
-                      left: drop.x - dropItemConfig.iconSize / 2,
-                      top: drop.y - dropItemConfig.iconSize / 2,
-                      width: dropItemConfig.iconSize,
-                      height: dropItemConfig.iconSize,
-                      transform: [{ translateY: -bounceOffset }],
-                    },
-                  ]}
-                >
-                  <View style={styles.imageBorder}>
-                    <Image
-                      source={borderDropImage}
-                      contentFit="fill"
-                      style={[styles.weaponBackground]}
-                    />
-                  </View>
-                  {drop.kind === "grenade" ? (
-                    <Image
-                      source={bombImage}
-                      contentFit="contain"
-                      style={styles.consumableDropImage}
-                    />
-                  ) : drop.kind === "chest" ? (
-                    <Image
-                      source={chestImage}
-                      contentFit="contain"
-                      style={styles.consumableDropImage}
-                    />
-                  ) : drop.kind === "rapidFire" ? (
-                    <Image
-                      source={rapidFireIcon}
-                      contentFit="contain"
-                      style={styles.consumableDropImage}
-                    />
-                  ) : drop.kind === "highDamage" ? (
-                    <Image
-                      source={highDamageIcon}
-                      contentFit="contain"
-                      style={styles.consumableDropImage}
-                    />
-                  ) : drop.kind === "medkit" ? (
-                    <Image
-                      source={medkitIcon}
-                      contentFit="contain"
-                      style={styles.consumableDropImage}
-                    />
-                  ) : drop.kind === "boots" ? (
-                    <Image
-                      source={bootsFastImage}
-                      contentFit="contain"
-                      style={styles.consumableDropImage}
-                    />
-                  ) : (
-                    <Image
-                      source={heartImage}
-                      contentFit="contain"
-                      style={styles.consumableDropImage}
-                    />
-                  )}
-                </View>
-              );
-            })}
-
-            {game.orbBeams.map((beam) => {
-              const distance = Math.hypot(
-                beam.endX - beam.startX,
-                beam.endY - beam.startY,
-              );
-              const angle = Math.atan2(
-                beam.endY - beam.startY,
-                beam.endX - beam.startX,
-              );
-              return (
-                <Image
-                  key={beam.id}
-                  pointerEvents="none"
-                  source={getOrbSkin(beam.orbSkinId).laserImage}
-                  contentFit="fill"
-                  style={[
-                    styles.orbLaser,
-                    {
-                      left: (beam.startX + beam.endX) / 2 - distance / 2,
-                      top: (beam.startY + beam.endY) / 2 - 7,
-                      width: distance,
-                      opacity: beam.life / ORB_BEAM_DURATION,
-                      transform: [{ rotate: `${angle}rad` }],
-                    },
-                  ]}
-                />
-              );
-            })}
-
-            {game.player.orbEquipped && !game.player.isDead && (
-              <Image
-                pointerEvents="none"
-                source={getOrbSkin(game.player.orbSkinId).orbImage}
                 contentFit="contain"
-                style={[
-                  styles.orbCompanion,
-                  {
-                    left:
-                      getOrbPosition(game.player, ghostAnimationTime).x - 10,
-                    top: getOrbPosition(game.player, ghostAnimationTime).y - 10,
-                  },
-                ]}
               />
-            )}
+            </View>
+          ))}
 
-            {game.player.buddyId && !game.player.isDead && (
+          {game.bossProjectiles.map((projectile) => {
+            const projectileAngle =
+              Math.atan2(projectile.vy, projectile.vx) + Math.PI / 2;
+
+            return (
               <Image
+                key={projectile.id}
                 pointerEvents="none"
-                source={getBuddy(game.player.buddyId)?.source}
-                contentFit="contain"
+                source={fireballImage}
                 style={[
-                  styles.buddyCompanion,
+                  styles.bossProjectileImage,
                   {
-                    left:
-                      getBuddyPosition(game.player, ghostAnimationTime).x - 12,
-                    top:
-                      getBuddyPosition(game.player, ghostAnimationTime).y - 12,
+                    left: projectile.x - projectile.radius,
+                    top: projectile.y - projectile.radius,
+                    width: projectile.radius * 2,
+                    height: projectile.radius * 2,
+                    opacity: clamp(
+                      Math.hypot(
+                        projectile.target.x - projectile.x,
+                        projectile.target.y - projectile.y,
+                      ) / 56,
+                      0,
+                      1,
+                    ),
                     transform: [
-                      {
-                        translateY: Math.sin(ghostAnimationTime * 8) * 1.5,
-                      },
+                      { rotate: `${projectileAngle}rad` },
+                      { scaleY: -1 },
                     ],
                   },
                 ]}
+                contentFit="contain"
               />
+            );
+          })}
+
+          {game.waveCountdown > 0 &&
+            game.warpTransitionTimer <= 0 &&
+            game.isRunning && (
+              <View pointerEvents="box-none" style={styles.waveCountdownGroup}>
+                <Text pointerEvents="none" style={styles.waveCountdownOverlay}>
+                  WAVE {game.wave} Ã‚Â· STARTS IN{" "}
+                  {Math.ceil(game.waveCountdown)}
+                </Text>
+
+                {isBossCountdownWave &&
+                  isLocalMultiplayer &&
+                  multiplayerRole === "join" && (
+                    <GestureDetector gesture={waveReadyGesture}>
+                      <View
+                        accessible
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          disabled: isLocalPlayerReviving || localPlayer.isDead,
+                        }}
+                        accessibilityLabel={
+                          multiplayerReadiness.join
+                            ? "Cancel ready status"
+                            : "Mark ready for next wave"
+                        }
+                        pointerEvents="auto"
+                        style={[
+                          styles.waveCountdownReadyButton,
+                          (isLocalPlayerReviving || localPlayer.isDead) &&
+                            styles.waveCountdownReadyButtonDisabled,
+                        ]}
+                      >
+                        <Text
+                          pointerEvents="none"
+                          style={styles.waveCountdownReadyText}
+                        >
+                          {multiplayerReadiness.join ? "READY!" : "READY"}
+                        </Text>
+                      </View>
+                    </GestureDetector>
+                  )}
+                {isBossCountdownWave &&
+                  (!isLocalMultiplayer || multiplayerRole === "host") && (
+                    <GestureDetector gesture={waveSkipGesture}>
+                      <View
+                        accessible
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          disabled:
+                            isLocalPlayerReviving ||
+                            localPlayer.isDead ||
+                            (isLocalMultiplayer && !canHostSkipWave),
+                        }}
+                        accessibilityLabel={
+                          isLocalMultiplayer && !canHostSkipWave
+                            ? "Waiting for player to get ready"
+                            : "Skip boss countdown and start wave"
+                        }
+                        style={[
+                          styles.waveCountdownSkipButton,
+                          (isLocalPlayerReviving ||
+                            localPlayer.isDead ||
+                            (isLocalMultiplayer && !canHostSkipWave)) &&
+                            styles.waveCountdownSkipButtonDisabled,
+                        ]}
+                      >
+                        <Text style={styles.waveCountdownSkipText}>
+                          {isLocalMultiplayer && !canHostSkipWave
+                            ? "WAITING FOR READY"
+                            : "START BOSS"}
+                        </Text>
+                      </View>
+                    </GestureDetector>
+                  )}
+              </View>
             )}
 
-            <View
+          {grenadePreview && grenadePreviewPlayer && grenadeLanding && (
+            <View pointerEvents="none">
+              {Array.from({ length: 10 }, (_, index) => {
+                const step = (index + 0.5) / 10;
+                const x =
+                  grenadePreviewPlayer.x +
+                  grenadePreview.direction.x * grenadePreview.range * step;
+                const y =
+                  grenadePreviewPlayer.y +
+                  grenadePreview.direction.y * grenadePreview.range * step;
+                return (
+                  <View
+                    key={`grenade-aim-${index}`}
+                    style={[
+                      styles.grenadeAimDash,
+                      {
+                        left: x - 5,
+                        top: y - 2,
+                        transform: [
+                          {
+                            rotate: `${Math.atan2(grenadePreview.direction.y, grenadePreview.direction.x)}rad`,
+                          },
+                        ],
+                        backgroundColor: grenadePreview.cancelTargeted
+                          ? "#ef4444"
+                          : "#1e3a8a",
+                      },
+                    ]}
+                  />
+                );
+              })}
+              <View
+                style={[
+                  styles.grenadeAimBlastArea,
+                  {
+                    left: grenadeLanding.x - GRENADE_BLAST_RADIUS,
+                    top: grenadeLanding.y - GRENADE_BLAST_RADIUS,
+                    backgroundColor: grenadePreview.cancelTargeted
+                      ? "rgba(239, 68, 68, 0.12)"
+                      : "rgba(30, 58, 138, 0.2)",
+                  },
+                ]}
+              />
+              {Array.from({ length: 18 }, (_, index) => {
+                const angle = (index / 18) * Math.PI * 2;
+                const x =
+                  grenadeLanding.x + Math.cos(angle) * GRENADE_BLAST_RADIUS;
+                const y =
+                  grenadeLanding.y + Math.sin(angle) * GRENADE_BLAST_RADIUS;
+                return (
+                  <View
+                    key={`grenade-area-${index}`}
+                    style={[
+                      styles.grenadeAimAreaDash,
+                      {
+                        left: x - 5,
+                        top: y - 1.5,
+                        transform: [{ rotate: `${angle + Math.PI / 2}rad` }],
+                        backgroundColor: grenadePreview.cancelTargeted
+                          ? "#ef4444"
+                          : "#1e3a8a",
+                      },
+                    ]}
+                  />
+                );
+              })}
+            </View>
+          )}
+
+          {game.bullets.map((bullet) => (
+            <Image
+              key={bullet.id}
+              pointerEvents="none"
+              source={
+                bullet.isHighDamage
+                  ? highDamageBulletImage
+                  : bulletProjectileImage
+              }
+              contentFit="contain"
               style={[
-                styles.player,
+                styles.bullet,
                 {
-                  left: game.player.x - game.player.radius * 1.3,
-                  top: game.player.y - game.player.radius * 1.3,
-                  width: game.player.radius * 2.6,
-                  height: game.player.radius * 2.6,
-                  shadowColor: game.player.skinColor,
-                  opacity: game.player.isDead ? 0.45 : 1,
+                  left: bullet.x - 12,
+                  top: bullet.y - 9,
+                  transform: [
+                    { rotate: `${Math.atan2(bullet.vy, bullet.vx)}rad` },
+                  ],
+                },
+              ]}
+            />
+          ))}
+
+          {game.grenadeExplosions.map((explosion) => (
+            <View
+              key={explosion.id}
+              pointerEvents="none"
+              style={[
+                styles.grenadeExplosion,
+                {
+                  left: explosion.x - explosion.radius,
+                  top: explosion.y - explosion.radius,
+                  width: explosion.radius * 2,
+                  height: explosion.radius * 2,
+                  opacity: explosion.life / 0.3,
+                },
+              ]}
+            />
+          ))}
+
+          {game.grenadeProjectiles.map((projectile) => (
+            <Image
+              key={projectile.id}
+              pointerEvents="none"
+              source={bombImage}
+              contentFit="contain"
+              style={[
+                styles.grenadeProjectile,
+                {
+                  left: projectile.x - 12,
+                  top: projectile.y - 12,
+                  transform: [{ rotate: `${projectile.elapsed * 2}rad` }],
+                },
+              ]}
+            />
+          ))}
+
+          <SurvivalEnemyLayer
+            styles={styles as unknown as SurvivalUiStyles}
+            game={game}
+            animationTime={ghostAnimationTime}
+          />
+
+          {game.itemDrops.map((drop) => {
+            const dropItemConfig = dropConfig[drop.kind];
+            const dropAge = Math.max(
+              0,
+              dropItemConfig.stayDurationSeconds +
+                dropItemConfig.flickerDurationSeconds -
+                drop.life,
+            );
+            const bounceOffset =
+              Math.sin(dropAge * 12) * Math.exp(-dropAge * 5) * 10;
+            const isFlickering =
+              drop.life <= dropItemConfig.flickerDurationSeconds;
+            const flickerInterval = Math.max(
+              dropItemConfig.flickerIntervalSeconds,
+              0.01,
+            );
+            const isVisible =
+              !isFlickering ||
+              Math.floor(
+                (dropItemConfig.flickerDurationSeconds - drop.life) /
+                  flickerInterval,
+              ) %
+                2 ===
+                0;
+
+            if (!isVisible) {
+              return null;
+            }
+
+            const isBuffDrop =
+              drop.kind === "boots" ||
+              drop.kind === "rapidFire" ||
+              drop.kind === "highDamage";
+            const dropBorderStyle =
+              drop.kind === "heart"
+                ? styles.consumableDropBorder
+                : isBuffDrop
+                  ? styles.buffDropBorder
+                  : styles.consumableDropBorder;
+
+            return (
+              <View
+                key={drop.id}
+                pointerEvents="none"
+                accessibilityLabel={`${drop.kind} pickup`}
+                style={[
+                  styles.consumableDrop,
+                  dropBorderStyle,
+                  {
+                    left: drop.x - dropItemConfig.iconSize / 2,
+                    top: drop.y - dropItemConfig.iconSize / 2,
+                    width: dropItemConfig.iconSize,
+                    height: dropItemConfig.iconSize,
+                    transform: [{ translateY: -bounceOffset }],
+                  },
+                ]}
+              >
+                <View style={styles.imageBorder}>
+                  <Image
+                    source={borderDropImage}
+                    contentFit="fill"
+                    style={[styles.weaponBackground]}
+                  />
+                </View>
+                {drop.kind === "grenade" ? (
+                  <Image
+                    source={bombImage}
+                    contentFit="contain"
+                    style={styles.consumableDropImage}
+                  />
+                ) : drop.kind === "chest" ? (
+                  <Image
+                    source={chestImage}
+                    contentFit="contain"
+                    style={styles.consumableDropImage}
+                  />
+                ) : drop.kind === "rapidFire" ? (
+                  <Image
+                    source={rapidFireIcon}
+                    contentFit="contain"
+                    style={styles.consumableDropImage}
+                  />
+                ) : drop.kind === "highDamage" ? (
+                  <Image
+                    source={highDamageIcon}
+                    contentFit="contain"
+                    style={styles.consumableDropImage}
+                  />
+                ) : drop.kind === "medkit" ? (
+                  <Image
+                    source={medkitIcon}
+                    contentFit="contain"
+                    style={styles.consumableDropImage}
+                  />
+                ) : drop.kind === "boots" ? (
+                  <Image
+                    source={bootsFastImage}
+                    contentFit="contain"
+                    style={styles.consumableDropImage}
+                  />
+                ) : (
+                  <Image
+                    source={heartImage}
+                    contentFit="contain"
+                    style={styles.consumableDropImage}
+                  />
+                )}
+              </View>
+            );
+          })}
+
+          {game.orbBeams.map((beam) => {
+            const distance = Math.hypot(
+              beam.endX - beam.startX,
+              beam.endY - beam.startY,
+            );
+            const angle = Math.atan2(
+              beam.endY - beam.startY,
+              beam.endX - beam.startX,
+            );
+            return (
+              <Image
+                key={beam.id}
+                pointerEvents="none"
+                source={getOrbSkin(beam.orbSkinId).laserImage}
+                contentFit="fill"
+                style={[
+                  styles.orbLaser,
+                  {
+                    left: (beam.startX + beam.endX) / 2 - distance / 2,
+                    top: (beam.startY + beam.endY) / 2 - 7,
+                    width: distance,
+                    opacity: beam.life / ORB_BEAM_DURATION,
+                    transform: [{ rotate: `${angle}rad` }],
+                  },
+                ]}
+              />
+            );
+          })}
+
+          {game.player.orbEquipped && !game.player.isDead && (
+            <Image
+              pointerEvents="none"
+              source={getOrbSkin(game.player.orbSkinId).orbImage}
+              contentFit="contain"
+              style={[
+                styles.orbCompanion,
+                {
+                  left: getOrbPosition(game.player, ghostAnimationTime).x - 10,
+                  top: getOrbPosition(game.player, ghostAnimationTime).y - 10,
+                },
+              ]}
+            />
+          )}
+
+          {game.player.buddyId && !game.player.isDead && (
+            <Image
+              pointerEvents="none"
+              source={getBuddy(game.player.buddyId)?.source}
+              contentFit="contain"
+              style={[
+                styles.buddyCompanion,
+                {
+                  left:
+                    getBuddyPosition(game.player, ghostAnimationTime).x - 12,
+                  top: getBuddyPosition(game.player, ghostAnimationTime).y - 12,
+                  transform: [
+                    {
+                      translateY: Math.sin(ghostAnimationTime * 8) * 1.5,
+                    },
+                  ],
+                },
+              ]}
+            />
+          )}
+
+          <View
+            style={[
+              styles.player,
+              {
+                left: game.player.x - game.player.radius * 1.3,
+                top: game.player.y - game.player.radius * 1.3,
+                width: game.player.radius * 2.6,
+                height: game.player.radius * 2.6,
+                shadowColor: game.player.skinColor,
+                opacity: game.player.isDead ? 0.45 : 1,
+              },
+            ]}
+          >
+            {isLocalMultiplayer && (
+              <PlayerBuffIndicators player={game.player} />
+            )}
+            <Image
+              source={getSkinImage(game.player.hero, game.player.skinId)}
+              style={[
+                styles.playerImage,
+                game.player.hitFlashTimer > 0 &&
+                  Math.floor(game.player.hitFlashTimer * 24) % 2 === 0 &&
+                  styles.playerHitFlash,
+                {
+                  transform: [
+                    { scaleX: game.player.visualFacing > 0 ? -1 : 1 },
+                  ],
+                },
+              ]}
+              contentFit="contain"
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.playerAimArrow,
+                {
+                  left:
+                    game.player.radius * 1.3 +
+                    hostAimDirection.x * game.player.radius * 2 -
+                    5,
+                  top:
+                    game.player.radius * 1.3 +
+                    hostAimDirection.y * game.player.radius * 2 -
+                    6,
+                  transform: [
+                    {
+                      rotate: `${Math.atan2(hostAimDirection.y, hostAimDirection.x)}rad`,
+                    },
+                  ],
+                },
+              ]}
+            />
+          </View>
+
+          {game.player.isDead && (
+            <Image
+              pointerEvents="none"
+              source={ghostImage}
+              contentFit="contain"
+              style={[
+                styles.playerGhost,
+                {
+                  left: game.player.x - GHOST_SIZE / 2,
+                  top: game.player.y - game.player.radius - GHOST_SIZE + 2,
+                  transform: [
+                    {
+                      translateX: Math.sin(ghostAnimationTime * 2.4) * 12,
+                    },
+                    {
+                      translateY: Math.sin(ghostAnimationTime * 4.2) * 3,
+                    },
+                    {
+                      scaleX: Math.cos(ghostAnimationTime * 2.4) >= 0 ? -1 : 1,
+                    },
+                  ],
+                },
+              ]}
+            />
+          )}
+          {game.player.isDead && (
+            <Text
+              style={[
+                styles.playerDownLabel,
+                { left: game.player.x - 24, top: game.player.y + 20 },
+              ]}
+            >
+              DOWN
+            </Text>
+          )}
+
+          {game.joinPlayer && (
+            <>
+              {game.joinPlayer.orbEquipped && !game.joinPlayer.isDead && (
+                <Image
+                  pointerEvents="none"
+                  source={getOrbSkin(game.joinPlayer.orbSkinId).orbImage}
+                  contentFit="contain"
+                  style={[
+                    styles.orbCompanion,
+                    {
+                      left:
+                        getOrbPosition(game.joinPlayer, ghostAnimationTime).x -
+                        10,
+                      top:
+                        getOrbPosition(game.joinPlayer, ghostAnimationTime).y -
+                        10,
+                    },
+                  ]}
+                />
+              )}
+              {game.joinPlayer.buddyId && !game.joinPlayer.isDead && (
+                <Image
+                  pointerEvents="none"
+                  source={getBuddy(game.joinPlayer.buddyId)?.source}
+                  contentFit="contain"
+                  style={[
+                    styles.buddyCompanion,
+                    {
+                      left:
+                        getBuddyPosition(game.joinPlayer, ghostAnimationTime)
+                          .x - 12,
+                      top:
+                        getBuddyPosition(game.joinPlayer, ghostAnimationTime)
+                          .y - 12,
+                      transform: [
+                        {
+                          translateY:
+                            Math.sin(ghostAnimationTime * 8 + 1) * 1.5,
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              )}
+              <View
+                style={[
+                  styles.player,
+                  {
+                    left: game.joinPlayer.x - game.joinPlayer.radius * 1.3,
+                    top: game.joinPlayer.y - game.joinPlayer.radius * 1.3,
+                    width: game.joinPlayer.radius * 2.6,
+                    height: game.joinPlayer.radius * 2.6,
+                    shadowColor: game.joinPlayer.skinColor,
+                    opacity: game.joinPlayer.isDead ? 0.45 : 1,
+                  },
+                ]}
+              >
+                {isLocalMultiplayer && (
+                  <PlayerBuffIndicators player={game.joinPlayer} />
+                )}
+                <Image
+                  source={getSkinImage(
+                    game.joinPlayer.hero,
+                    game.joinPlayer.skinId,
+                  )}
+                  style={[
+                    styles.playerImage,
+                    game.joinPlayer.hitFlashTimer > 0 &&
+                      Math.floor(game.joinPlayer.hitFlashTimer * 24) % 2 ===
+                        0 &&
+                      styles.playerHitFlash,
+                    {
+                      transform: [
+                        {
+                          scaleX: game.joinPlayer.visualFacing > 0 ? -1 : 1,
+                        },
+                      ],
+                    },
+                  ]}
+                  contentFit="contain"
+                />
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.playerAimArrow,
+                    {
+                      left:
+                        game.joinPlayer.radius * 1.3 +
+                        joinAimDirection.x * game.joinPlayer.radius * 1.35 -
+                        5,
+                      top:
+                        game.joinPlayer.radius * 1.3 +
+                        joinAimDirection.y * game.joinPlayer.radius * 1.35 -
+                        6,
+                      transform: [
+                        {
+                          rotate: `${Math.atan2(joinAimDirection.y, joinAimDirection.x)}rad`,
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              </View>
+            </>
+          )}
+          {game.joinPlayer?.isDead && (
+            <Image
+              pointerEvents="none"
+              source={ghostImage}
+              contentFit="contain"
+              style={[
+                styles.playerGhost,
+                {
+                  left: game.joinPlayer.x - GHOST_SIZE / 2,
+                  top:
+                    game.joinPlayer.y - game.joinPlayer.radius - GHOST_SIZE + 2,
+                  transform: [
+                    {
+                      translateX:
+                        Math.sin(ghostAnimationTime * 2.4 + Math.PI) * 12,
+                    },
+                    {
+                      translateY:
+                        Math.sin(ghostAnimationTime * 4.2 + Math.PI) * 3,
+                    },
+                    {
+                      scaleX:
+                        Math.cos(ghostAnimationTime * 2.4 + Math.PI) >= 0
+                          ? -1
+                          : 1,
+                    },
+                  ],
+                },
+              ]}
+            />
+          )}
+          {game.joinPlayer?.isDead && (
+            <Text
+              style={[
+                styles.playerDownLabel,
+                {
+                  left: game.joinPlayer.x - 24,
+                  top: game.joinPlayer.y + 20,
                 },
               ]}
             >
-              {isLocalMultiplayer && (
-                <PlayerBuffIndicators player={game.player} />
-              )}
-              <Image
-                source={getSkinImage(game.player.hero, game.player.skinId)}
-                style={[
-                  styles.playerImage,
-                  game.player.hitFlashTimer > 0 &&
-                    Math.floor(game.player.hitFlashTimer * 24) % 2 === 0 &&
-                    styles.playerHitFlash,
-                  {
-                    transform: [
-                      { scaleX: game.player.visualFacing > 0 ? -1 : 1 },
-                    ],
-                  },
-                ]}
-                contentFit="contain"
-              />
-              <View
-                pointerEvents="none"
-                style={[
-                  styles.playerAimArrow,
-                  {
-                    left:
-                      game.player.radius * 1.3 +
-                      hostAimDirection.x * game.player.radius * 2 -
-                      5,
-                    top:
-                      game.player.radius * 1.3 +
-                      hostAimDirection.y * game.player.radius * 2 -
-                      6,
-                    transform: [
-                      {
-                        rotate: `${Math.atan2(hostAimDirection.y, hostAimDirection.x)}rad`,
-                      },
-                    ],
-                  },
-                ]}
-              />
-            </View>
+              DOWN
+            </Text>
+          )}
+          {game.reviveState && (
+            <Text
+              style={[
+                styles.reviveTimerLabel,
+                {
+                  left:
+                    (game.reviveState.targetId === "host"
+                      ? game.player.x
+                      : (game.joinPlayer?.x ?? 0)) - 30,
+                  top:
+                    (game.reviveState.targetId === "host"
+                      ? game.player.y
+                      : (game.joinPlayer?.y ?? 0)) + 36,
+                },
+              ]}
+            >
+              {reviveCountdown}s
+            </Text>
+          )}
 
-            {game.player.isDead && (
-              <Image
-                pointerEvents="none"
-                source={ghostImage}
-                contentFit="contain"
-                style={[
-                  styles.playerGhost,
-                  {
-                    left: game.player.x - GHOST_SIZE / 2,
-                    top: game.player.y - game.player.radius - GHOST_SIZE + 2,
-                    transform: [
-                      {
-                        translateX: Math.sin(ghostAnimationTime * 2.4) * 12,
-                      },
-                      {
-                        translateY: Math.sin(ghostAnimationTime * 4.2) * 3,
-                      },
-                      {
-                        scaleX:
-                          Math.cos(ghostAnimationTime * 2.4) >= 0 ? -1 : 1,
-                      },
-                    ],
-                  },
-                ]}
-              />
-            )}
-            {game.player.isDead && (
+          {game.damageNumbers.map((damageNumber) => {
+            const isHeal = damageNumber.target === "heal";
+            const isGrenadePickup = damageNumber.target === "grenadePickup";
+            const isMedkitPickup = damageNumber.target === "medkitPickup";
+            const isSpeedPickup = damageNumber.target === "speedPickup";
+            const isRapidFirePickup = damageNumber.target === "rapidFirePickup";
+            const isHighDamagePickup =
+              damageNumber.target === "highDamagePickup";
+            const isConsumablePickup =
+              isGrenadePickup ||
+              isMedkitPickup ||
+              isSpeedPickup ||
+              isRapidFirePickup ||
+              isHighDamagePickup;
+            const lifetime = isHeal
+              ? 1
+              : isConsumablePickup
+                ? 1.2
+                : damageNumber.target === "player"
+                  ? 0.8
+                  : 0.75;
+            const progress = 1 - damageNumber.life / lifetime;
+            return (
               <Text
-                style={[
-                  styles.playerDownLabel,
-                  { left: game.player.x - 24, top: game.player.y + 20 },
-                ]}
-              >
-                DOWN
-              </Text>
-            )}
-
-            {game.joinPlayer && (
-              <>
-                {game.joinPlayer.orbEquipped && !game.joinPlayer.isDead && (
-                  <Image
-                    pointerEvents="none"
-                    source={getOrbSkin(game.joinPlayer.orbSkinId).orbImage}
-                    contentFit="contain"
-                    style={[
-                      styles.orbCompanion,
-                      {
-                        left:
-                          getOrbPosition(game.joinPlayer, ghostAnimationTime)
-                            .x - 10,
-                        top:
-                          getOrbPosition(game.joinPlayer, ghostAnimationTime)
-                            .y - 10,
-                      },
-                    ]}
-                  />
-                )}
-                {game.joinPlayer.buddyId && !game.joinPlayer.isDead && (
-                  <Image
-                    pointerEvents="none"
-                    source={getBuddy(game.joinPlayer.buddyId)?.source}
-                    contentFit="contain"
-                    style={[
-                      styles.buddyCompanion,
-                      {
-                        left:
-                          getBuddyPosition(game.joinPlayer, ghostAnimationTime)
-                            .x - 12,
-                        top:
-                          getBuddyPosition(game.joinPlayer, ghostAnimationTime)
-                            .y - 12,
-                        transform: [
-                          {
-                            translateY:
-                              Math.sin(ghostAnimationTime * 8 + 1) * 1.5,
-                          },
-                        ],
-                      },
-                    ]}
-                  />
-                )}
-                <View
-                  style={[
-                    styles.player,
-                    {
-                      left: game.joinPlayer.x - game.joinPlayer.radius * 1.3,
-                      top: game.joinPlayer.y - game.joinPlayer.radius * 1.3,
-                      width: game.joinPlayer.radius * 2.6,
-                      height: game.joinPlayer.radius * 2.6,
-                      shadowColor: game.joinPlayer.skinColor,
-                      opacity: game.joinPlayer.isDead ? 0.45 : 1,
-                    },
-                  ]}
-                >
-                  {isLocalMultiplayer && (
-                    <PlayerBuffIndicators player={game.joinPlayer} />
-                  )}
-                  <Image
-                    source={getSkinImage(
-                      game.joinPlayer.hero,
-                      game.joinPlayer.skinId,
-                    )}
-                    style={[
-                      styles.playerImage,
-                      game.joinPlayer.hitFlashTimer > 0 &&
-                        Math.floor(game.joinPlayer.hitFlashTimer * 24) % 2 ===
-                          0 &&
-                        styles.playerHitFlash,
-                      {
-                        transform: [
-                          {
-                            scaleX: game.joinPlayer.visualFacing > 0 ? -1 : 1,
-                          },
-                        ],
-                      },
-                    ]}
-                    contentFit="contain"
-                  />
-                  <View
-                    pointerEvents="none"
-                    style={[
-                      styles.playerAimArrow,
-                      {
-                        left:
-                          game.joinPlayer.radius * 1.3 +
-                          joinAimDirection.x * game.joinPlayer.radius * 1.35 -
-                          5,
-                        top:
-                          game.joinPlayer.radius * 1.3 +
-                          joinAimDirection.y * game.joinPlayer.radius * 1.35 -
-                          6,
-                        transform: [
-                          {
-                            rotate: `${Math.atan2(joinAimDirection.y, joinAimDirection.x)}rad`,
-                          },
-                        ],
-                      },
-                    ]}
-                  />
-                </View>
-              </>
-            )}
-            {game.joinPlayer?.isDead && (
-              <Image
+                key={damageNumber.id}
                 pointerEvents="none"
-                source={ghostImage}
-                contentFit="contain"
                 style={[
-                  styles.playerGhost,
+                  styles.damageNumber,
+                  isHeal
+                    ? styles.healNumber
+                    : isConsumablePickup
+                      ? styles.consumablePickupNumber
+                      : damageNumber.target === "player"
+                        ? styles.playerDamageNumber
+                        : styles.enemyDamageNumber,
                   {
-                    left: game.joinPlayer.x - GHOST_SIZE / 2,
-                    top:
-                      game.joinPlayer.y -
-                      game.joinPlayer.radius -
-                      GHOST_SIZE +
-                      2,
-                    transform: [
-                      {
-                        translateX:
-                          Math.sin(ghostAnimationTime * 2.4 + Math.PI) * 12,
-                      },
-                      {
-                        translateY:
-                          Math.sin(ghostAnimationTime * 4.2 + Math.PI) * 3,
-                      },
-                      {
-                        scaleX:
-                          Math.cos(ghostAnimationTime * 2.4 + Math.PI) >= 0
-                            ? -1
-                            : 1,
-                      },
-                    ],
-                  },
-                ]}
-              />
-            )}
-            {game.joinPlayer?.isDead && (
-              <Text
-                style={[
-                  styles.playerDownLabel,
-                  {
-                    left: game.joinPlayer.x - 24,
-                    top: game.joinPlayer.y + 20,
+                    left: damageNumber.x - (isConsumablePickup ? 76 : 36),
+                    top: damageNumber.y - progress * 28,
+                    opacity: Math.min(1, damageNumber.life * 2),
                   },
                 ]}
               >
-                DOWN
+                {isHeal
+                  ? `+${Math.round(damageNumber.amount)}`
+                  : isGrenadePickup
+                    ? `+${damageNumber.amount} grenade`
+                    : isMedkitPickup
+                      ? `+${damageNumber.amount} medkit`
+                      : isSpeedPickup
+                        ? "+speed"
+                        : isRapidFirePickup
+                          ? "+rapid fire"
+                          : isHighDamagePickup
+                            ? "+damage"
+                            : `-${damageNumber.amount}`}
               </Text>
-            )}
-            {game.reviveState && (
-              <Text
-                style={[
-                  styles.reviveTimerLabel,
-                  {
-                    left:
-                      (game.reviveState.targetId === "host"
-                        ? game.player.x
-                        : (game.joinPlayer?.x ?? 0)) - 30,
-                    top:
-                      (game.reviveState.targetId === "host"
-                        ? game.player.y
-                        : (game.joinPlayer?.y ?? 0)) + 36,
-                  },
-                ]}
-              >
-                {reviveCountdown}s
-              </Text>
-            )}
-
-            {game.damageNumbers.map((damageNumber) => {
-              const isHeal = damageNumber.target === "heal";
-              const isGrenadePickup = damageNumber.target === "grenadePickup";
-              const isMedkitPickup = damageNumber.target === "medkitPickup";
-              const isSpeedPickup = damageNumber.target === "speedPickup";
-              const isRapidFirePickup =
-                damageNumber.target === "rapidFirePickup";
-              const isHighDamagePickup =
-                damageNumber.target === "highDamagePickup";
-              const isConsumablePickup =
-                isGrenadePickup ||
-                isMedkitPickup ||
-                isSpeedPickup ||
-                isRapidFirePickup ||
-                isHighDamagePickup;
-              const lifetime = isHeal
-                ? 1
-                : isConsumablePickup
-                  ? 1.2
-                  : damageNumber.target === "player"
-                    ? 0.8
-                    : 0.75;
-              const progress = 1 - damageNumber.life / lifetime;
-              return (
-                <Text
-                  key={damageNumber.id}
-                  pointerEvents="none"
-                  style={[
-                    styles.damageNumber,
-                    isHeal
-                      ? styles.healNumber
-                      : isConsumablePickup
-                        ? styles.consumablePickupNumber
-                        : damageNumber.target === "player"
-                          ? styles.playerDamageNumber
-                          : styles.enemyDamageNumber,
-                    {
-                      left: damageNumber.x - (isConsumablePickup ? 76 : 36),
-                      top: damageNumber.y - progress * 28,
-                      opacity: Math.min(1, damageNumber.life * 2),
-                    },
-                  ]}
-                >
-                  {isHeal
-                    ? `+${Math.round(damageNumber.amount)}`
-                    : isGrenadePickup
-                      ? `+${damageNumber.amount} grenade`
-                      : isMedkitPickup
-                        ? `+${damageNumber.amount} medkit`
-                        : isSpeedPickup
-                          ? "+speed"
-                          : isRapidFirePickup
-                            ? "+rapid fire"
-                            : isHighDamagePickup
-                              ? "+damage"
-                              : `-${damageNumber.amount}`}
-                </Text>
-              );
-            })}
-          </View>
-        </View>
+            );
+          })}
+        </SurvivalArenaFrame>
 
         {showBossChestConversation && bossChest && (
           <Pressable
@@ -6530,368 +5069,45 @@ export function SurvivalGame({
         )}
 
         {(game.isRunning === false || game.isPaused) && (
-          <View style={styles.overlay}>
-            <Text style={styles.overlayTitle}>
-              {game.isPaused ? "Paused" : "Garden Overrun"}
-            </Text>
-            {!game.isPaused && (
-              <View
-                accessible
-                accessibilityLabel={`Final score: ${game.score}`}
-                style={styles.gameOverStat}
-              >
-                <Image
-                  source={trophyImage}
-                  contentFit="contain"
-                  style={styles.gameOverStatIcon}
-                  accessibilityLabel="Final score"
-                />
-                <Text style={styles.overlayText}>{game.score}</Text>
-              </View>
-            )}
-
-            {!game.isPaused && earnedCoins > 0 && (
-              <View
-                accessible
-                accessibilityLabel={`${earnedCoins} coins earned`}
-                style={styles.gameOverStat}
-              >
-                <Image
-                  source={coinImage}
-                  contentFit="contain"
-                  style={styles.gameOverStatIcon}
-                  accessibilityLabel="Coins earned"
-                />
-                <Text style={styles.overlayText}>{earnedCoins}</Text>
-              </View>
-            )}
-
-            {!game.isPaused && earnedXp > 0 && (
-              <View
-                accessible
-                accessibilityLabel={`${earnedXp} XP earned`}
-                style={styles.gameOverStat}
-              >
-                <Image
-                  source={xpImage}
-                  contentFit="contain"
-                  style={styles.gameOverStatIcon}
-                  accessibilityLabel="XP earned"
-                />
-                <Text style={styles.overlayText}>{earnedXp}</Text>
-              </View>
-            )}
-
-            {game.isPaused ? (
-              <View style={styles.overlayActions}>
-                <Pressable
-                  style={styles.restartButton}
-                  onPress={togglePause}
-                  accessibilityRole="button"
-                  accessibilityLabel="Resume"
-                >
-                  <Image
-                    source={playIcon}
-                    style={styles.topActionIcon}
-                    contentFit="contain"
-                  />
-                </Pressable>
-                <Pressable
-                  style={styles.menuButton}
-                  onPress={goToMenu}
-                  accessibilityRole="button"
-                  accessibilityLabel="Menu"
-                >
-                  <Image
-                    source={homeIcon}
-                    style={styles.topActionIcon}
-                    contentFit="contain"
-                  />
-                </Pressable>
-                <Pressable
-                  style={styles.giveUpButton}
-                  onPress={giveUp}
-                  accessibilityRole="button"
-                  accessibilityLabel="Give up and end the game"
-                >
-                  <Text style={styles.giveUpButtonText}>Give Up</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={styles.overlayActions}>
-                {(earnedCoins > 0 || earnedXp > 0) && !hasDoubledRewards && (
-                  <Pressable
-                    style={styles.doubleRewardsButton}
-                    onPress={() => void doubleGameOverRewards()}
-                    disabled={isDoublingRewards}
-                    accessibilityRole="button"
-                    accessibilityLabel="Watch an ad to double Garden Overrun rewards"
-                    accessibilityState={{ disabled: isDoublingRewards }}
-                  >
-                    {isDoublingRewards ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Image
-                        source={watchAdsImage}
-                        style={styles.doubleRewardsIcon}
-                        contentFit="contain"
-                      />
-                    )}
-                    <Text style={styles.doubleRewardsButtonText}>
-                      {isDoublingRewards
-                        ? "Loading adÃ¢â‚¬Â¦"
-                        : "Double rewards"}
-                    </Text>
-                  </Pressable>
-                )}
-                <Pressable style={styles.restartButton} onPress={resetGame}>
-                  <Text style={styles.restartText}>Retry</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.menuButton}
-                  onPress={goToMenu}
-                  accessibilityRole="button"
-                  accessibilityLabel="Menu"
-                >
-                  <Image
-                    source={homeIcon}
-                    style={styles.topActionIcon}
-                    contentFit="contain"
-                  />
-                </Pressable>
-              </View>
-            )}
-            {!game.isPaused && !!doubleRewardsMessage && (
-              <Text
-                style={[
-                  styles.doubleRewardsMessage,
-                  doubleRewardsStatus === "success"
-                    ? styles.doubleRewardsMessageSuccess
-                    : doubleRewardsStatus === "loading"
-                      ? styles.doubleRewardsMessageLoading
-                      : styles.doubleRewardsMessageError,
-                ]}
-              >
-                {doubleRewardsMessage}
-              </Text>
-            )}
-          </View>
+          <SurvivalGameOverOverlay
+            styles={styles as unknown as SurvivalUiStyles}
+            paused={game.isPaused}
+            score={game.score}
+            earnedCoins={earnedCoins}
+            earnedXp={earnedXp}
+            doubled={hasDoubledRewards}
+            doubling={isDoublingRewards}
+            rewardMessage={doubleRewardsMessage}
+            rewardStatus={doubleRewardsStatus}
+            onResume={togglePause}
+            onMenu={goToMenu}
+            onGiveUp={giveUp}
+            onRetry={resetGame}
+            onDoubleRewards={() => void doubleGameOverRewards()}
+          />
         )}
 
-        <View pointerEvents="box-none" style={styles.hud}>
-          <View pointerEvents="box-none" style={styles.playerHudGroup}>
-            {hudPlayers.map(
-              ({ id, badge, role, player, profilePicture, profileBorder }) => (
-                <View
-                  key={id}
-                  pointerEvents="box-none"
-                  style={styles.playerHudPlayer}
-                >
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${player.name}'s stats`}
-                    accessibilityState={{
-                      expanded: statsPopupPlayerId === player.id,
-                    }}
-                    onPress={() =>
-                      setStatsPopupPlayerId((current) =>
-                        current === player.id ? null : player.id,
-                      )
-                    }
-                    hitSlop={4}
-                    style={styles.playerHudTouchable}
-                  >
-                    <View
-                      pointerEvents="none"
-                      style={[
-                        styles.playerHudCard,
-                        styles.playerHudCardCompact,
-                      ]}
-                    >
-                      <Image
-                        source={borderCardImage}
-                        contentFit="fill"
-                        style={[
-                          {
-                            position: "absolute",
-                            width: "125%",
-                            height: "170%",
-                            left: -8,
-                          },
-                        ]}
-                      />
-                      <View
-                        style={[
-                          styles.playerAvatarWrap,
-                          styles.playerAvatarWrapCompact,
-                          getProfileBorderStyle(profileBorder),
-                        ]}
-                      >
-                        <View style={styles.playerAvatarBadge}>
-                          <Text style={styles.playerAvatarBadgeText}>
-                            {badge}
-                          </Text>
-                        </View>
-                        <Image
-                          source={PROFILE_PICTURES[profilePicture]}
-                          style={[
-                            styles.playerAvatarImage,
-                            styles.playerAvatarImageCompact,
-                          ]}
-                          contentFit="cover"
-                        />
-                        <ProfileBorderOverlay borderId={profileBorder} />
-                      </View>
-
-                      <View
-                        style={[
-                          styles.playerHealthColumn,
-                          styles.playerHealthColumnCompact,
-                        ]}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          style={styles.playerHudPlayerName}
-                        >
-                          {player.name}
-                        </Text>
-                        <View style={styles.playerHealthBarRow}>
-                          <View style={styles.playerHealthTrack}>
-                            <View
-                              style={[
-                                styles.playerHealthFill,
-                                {
-                                  width: `${Math.max(
-                                    0,
-                                    (player.health / player.maxHealth) * 100,
-                                  )}%`,
-                                  backgroundColor: "#ef4444",
-                                },
-                              ]}
-                            />
-                            <View style={styles.shine} />
-                            <Text
-                              pointerEvents="none"
-                              style={styles.playerHealthValue}
-                            >
-                              {Math.max(0, Math.round(player.health))}/
-                              {Math.round(player.maxHealth)}
-                            </Text>
-                          </View>
-                        </View>
-                        {getActiveBuffs(player).length > 0 && (
-                          <View style={styles.activeBuffs} pointerEvents="none">
-                            {getActiveBuffs(player).map((buff) => (
-                              <ActiveBuffBadge key={buff.kind} buff={buff} />
-                            ))}
-                          </View>
-                        )}
-                      </View>
-
-                      {isLocalMultiplayer && (
-                        <View
-                          pointerEvents="none"
-                          style={[
-                            styles.playerReadyIndicator,
-                            role === "host"
-                              ? styles.playerReadyIndicatorHost
-                              : multiplayerReadiness.join
-                                ? styles.playerReadyIndicatorReady
-                                : styles.playerReadyIndicatorWaiting,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.playerReadyIndicatorText,
-                              role === "host" && styles.playerHostCrown,
-                            ]}
-                          >
-                            {role === "host"
-                              ? "Ã°Å¸â€˜â€˜"
-                              : multiplayerReadiness.join
-                                ? "READY"
-                                : "NOT READY"}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                  </Pressable>
-                  {statsPopupPlayerId === player.id && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Close ${player.name}'s stat details`}
-                      onPress={() => setStatsPopupPlayerId(null)}
-                      style={styles.playerStatsPopup}
-                    >
-                      <Text style={styles.playerStatsPopupTitle}>
-                        {player.name.toUpperCase()} Ã‚Â· STATS
-                      </Text>
-                      {getPlayerPopupStats(player).map((stat) => (
-                        <View
-                          key={stat.label}
-                          style={styles.playerStatsPopupRow}
-                        >
-                          <Text style={styles.playerStatsPopupLabel}>
-                            {stat.label}
-                          </Text>
-                          <View style={styles.playerStatsPopupValues}>
-                            <Text style={styles.playerStatsPopupValue}>
-                              {stat.value}
-                            </Text>
-                            {!!stat.bonus && (
-                              <Text style={styles.playerStatsPopupBonus}>
-                                {stat.bonus}
-                              </Text>
-                            )}
-                          </View>
-                        </View>
-                      ))}
-                    </Pressable>
-                  )}
-                </View>
-              ),
-            )}
-          </View>
-
-          <View pointerEvents="box-none" style={styles.hudWaveStack}>
-            <View pointerEvents="box-none" style={styles.hudWaveBanner}>
-              <Image
-                source={borderWaveImage}
-                contentFit="fill"
-                style={styles.hudWaveImage}
-              />
-              <Text style={styles.hudWaveText}>WAVE {game.wave}</Text>
-            </View>
-          </View>
-          <View pointerEvents="box-none" style={styles.hudRightStack}>
-            <View pointerEvents="box-none" style={styles.hudRightCardCompact}>
-              <Image
-                source={borderCardImage}
-                contentFit="fill"
-                style={[
-                  {
-                    position: "absolute",
-                    width: 120,
-                    height: "165%",
-                    left: -8,
-                    marginTop: -2,
-                  },
-                ]}
-              />
-              <Text style={styles.hudText}>Score: {game.score}</Text>
-              <Text style={styles.hudText}>
-                Enemies remaining: {getEnemiesRemainingInWave(game)}
-              </Text>
-            </View>
-            {isLocalMultiplayer && (
-              <View style={styles.localMultiplayerBadge}>
-                <Text style={styles.localMultiplayerBadgeText}>
-                  {localRoleLabel}
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
+        <SurvivalHud
+          styles={styles as unknown as SurvivalUiStyles}
+          players={hudPlayers}
+          wave={game.wave}
+          score={game.score}
+          enemiesRemaining={getEnemiesRemainingInWave(game)}
+          localMultiplayer={isLocalMultiplayer}
+          localRoleLabel={localRoleLabel}
+          readiness={multiplayerReadiness}
+          statsPopupPlayerId={statsPopupPlayerId}
+          onToggleStats={(playerId) =>
+            setStatsPopupPlayerId((current) =>
+              current === playerId ? null : playerId,
+            )
+          }
+          onCloseStats={() => setStatsPopupPlayerId(null)}
+          getStats={getPlayerPopupStats}
+          bootsImage={bootsFastImage}
+          rapidFireImage={rapidFireIcon}
+          highDamageImage={highDamageIcon}
+        />
 
         {isLocalMultiplayer &&
           multiplayerRole === "host" &&
@@ -6932,513 +5148,58 @@ export function SurvivalGame({
           </View>
         </View>
 
-        {game.isRunning &&
-          !game.isPaused &&
-          !localPlayer.isDead &&
-          !isLocalPlayerReviving && (
-            <View pointerEvents="box-none" style={styles.controls}>
-              <View
-                style={[
-                  styles.joystickControl,
-                  controlPositionStyle("joystick", 90, 90),
-                ]}
-              >
-                <GestureDetector gesture={joystickGesture}>
-                  <View style={styles.joystickPad}>
-                    <Image
-                      source={joystickImage}
-                      contentFit="fill"
-                      style={[
-                        styles.joystickStick,
-                        {
-                          transform: [
-                            { translateX: joystick.x * 20 },
-                            { translateY: joystick.y * 20 },
-                          ],
-                        },
-                      ]}
-                    />
-                  </View>
-                </GestureDetector>
-              </View>
-
-              <View pointerEvents="box-none" style={styles.actionStack}>
-                <View pointerEvents="box-none" style={styles.actionTopRow}>
-                  <GestureDetector gesture={fireHoldGesture}>
-                    <View
-                      style={[
-                        styles.fireButtonFrame,
-                        controlPositionStyle("fire", 84, 84),
-                      ]}
-                    >
-                      <View style={styles.fireButton}>
-                        <View style={styles.imageBorder}>
-                          <Image
-                            source={actionButton3Image}
-                            contentFit="fill"
-                            style={[styles.weaponBackground]}
-                          />
-                        </View>
-                        {selectedWeapon === "gun" ? (
-                          <Image
-                            pointerEvents="none"
-                            source={currentBulletImage}
-                            contentFit="contain"
-                            style={styles.fireButtonBackgroundIcon}
-                          />
-                        ) : (
-                          <Image
-                            pointerEvents="none"
-                            source={bombImage}
-                            contentFit="contain"
-                            style={styles.fireButtonBackgroundIcon}
-                          />
-                        )}
-                        <Text
-                          pointerEvents="none"
-                          style={[
-                            styles.buttonText,
-                            styles.fireButtonLabel,
-                            selectedWeapon === "grenade" &&
-                              styles.grenadeFireButtonText,
-                          ]}
-                        >
-                          {selectedWeapon === "gun" ? "FIRE" : "HOLD\nTHROW"}
-                        </Text>
-                      </View>
-                    </View>
-                  </GestureDetector>
-                </View>
-                <View pointerEvents="box-none" style={[styles.secondaryRow]}>
-                  <GestureDetector gesture={gunSelectGesture}>
-                    <View
-                      style={[
-                        styles.actionButtonFrame,
-                        controlPositionStyle("gun", 54, 54),
-                      ]}
-                    >
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Select gun"
-                        accessibilityState={{
-                          selected: selectedWeapon === "gun",
-                        }}
-                        onPress={() => selectWeapon("gun")}
-                        style={[
-                          styles.secondaryButton,
-                          styles.actionCircleButton,
-                          selectedWeapon === "gun" &&
-                            styles.weaponButtonSelected,
-                        ]}
-                      >
-                        <View style={styles.imageBorder}>
-                          <Image
-                            source={actionButton1Image}
-                            contentFit="fill"
-                            style={styles.weaponBackground}
-                          />
-                        </View>
-                        <Image
-                          source={currentBulletImage}
-                          contentFit="contain"
-                          style={styles.gunButtonIcon}
-                        />
-                      </Pressable>
-                    </View>
-                  </GestureDetector>
-                  <GestureDetector gesture={grenadeSelectGesture}>
-                    <View
-                      style={[
-                        styles.actionButtonFrame,
-                        controlPositionStyle("grenade", 54, 54),
-                      ]}
-                    >
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Select grenade, ${localPlayer.grenades} remaining`}
-                        accessibilityState={{
-                          selected: selectedWeapon === "grenade",
-                          disabled: localPlayer.grenades <= 0,
-                        }}
-                        disabled={localPlayer.grenades <= 0}
-                        onPress={() => selectWeapon("grenade")}
-                        style={[
-                          styles.secondaryButton,
-                          styles.actionCircleButton,
-                          selectedWeapon === "grenade" &&
-                            styles.weaponButtonSelected,
-                          localPlayer.grenades <= 0 &&
-                            styles.weaponButtonDisabled,
-                        ]}
-                      >
-                        <View style={styles.imageBorder}>
-                          <Image
-                            source={actionButton1Image}
-                            contentFit="fill"
-                            style={styles.weaponBackground}
-                          />
-                        </View>
-                        <Image
-                          source={bombImage}
-                          contentFit="contain"
-                          style={styles.grenadeButtonIcon}
-                        />
-                        <View
-                          pointerEvents="none"
-                          style={styles.itemCountBadge}
-                        >
-                          <Text style={styles.itemCountBadgeText}>
-                            x{localPlayer.grenades}
-                          </Text>
-                        </View>
-                      </Pressable>
-                    </View>
-                  </GestureDetector>
-                  <GestureDetector gesture={healGesture}>
-                    <View
-                      style={[
-                        styles.actionButtonFrame,
-                        controlPositionStyle("heal", 54, 54),
-                      ]}
-                    >
-                      <View
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityLabel={`Use medkit, ${localPlayer.heals} remaining`}
-                        accessibilityState={{
-                          disabled: localPlayer.heals <= 0,
-                        }}
-                        style={[
-                          styles.secondaryButton,
-                          styles.actionCircleButton,
-                          localPlayer.heals <= 0 && styles.weaponButtonDisabled,
-                        ]}
-                      >
-                        <View style={styles.imageBorder}>
-                          <Image
-                            source={actionButton1Image}
-                            contentFit="fill"
-                            style={styles.weaponBackground}
-                          />
-                        </View>
-                        <Image
-                          source={medkitIcon}
-                          contentFit="contain"
-                          style={styles.healButtonIcon}
-                        />
-                        <View
-                          pointerEvents="none"
-                          style={styles.itemCountBadge}
-                        >
-                          <Text style={styles.itemCountBadgeText}>
-                            x{localPlayer.heals}
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-                  </GestureDetector>
-                  <GestureDetector gesture={dashGesture}>
-                    <View
-                      style={[
-                        styles.actionButtonFrame,
-                        controlPositionStyle("dash", 54, 54),
-                      ]}
-                    >
-                      <View
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          localPlayer.dashCooldown > 0
-                            ? `Dash cooling down: ${localPlayer.dashCooldown.toFixed(1)} seconds remaining`
-                            : "Dash ready"
-                        }
-                        accessibilityState={{
-                          disabled: localPlayer.dashCooldown > 0,
-                        }}
-                        style={[
-                          styles.secondaryButton,
-                          styles.actionCircleButton,
-                          styles.dashButton,
-                        ]}
-                      >
-                        <View
-                          pointerEvents="none"
-                          style={styles.dashCooldownFillTrack}
-                        >
-                          <View
-                            style={[
-                              styles.dashCooldownFill,
-                              {
-                                width: `${Math.min(
-                                  100,
-                                  Math.max(
-                                    0,
-                                    (localPlayer.dashCooldown / DASH_COOLDOWN) *
-                                      100,
-                                  ),
-                                )}%`,
-                              },
-                            ]}
-                          />
-                        </View>
-                        <Image
-                          pointerEvents="none"
-                          source={dashImage}
-                          contentFit="contain"
-                          style={[
-                            styles.dashReadyIcon,
-                            localPlayer.dashCooldown > 0 &&
-                              styles.dashButtonDisabled,
-                          ]}
-                        />
-                        {localPlayer.dashCooldown > 0 ? (
-                          <Text
-                            pointerEvents="none"
-                            style={styles.dashCooldownText}
-                          >
-                            {`${localPlayer.dashCooldown.toFixed(1)}s`}
-                          </Text>
-                        ) : (
-                          <View></View>
-                        )}
-                        <View style={styles.imageBorder}>
-                          <Image
-                            source={actionButton1Image}
-                            contentFit="fill"
-                            style={styles.weaponBackground}
-                          />
-                        </View>
-                      </View>
-                    </View>
-                  </GestureDetector>
-                </View>
-              </View>
-            </View>
-          )}
-
-        {game.isRunning &&
-          !game.isPaused &&
-          (localPlayer.isDead ||
-            isLocalPlayerReviving ||
-            nearbyDownedPlayer) && (
-            <View style={styles.reviveActionPanel}>
-              {localPlayer.isDead ? (
-                <Text style={styles.reviveHelpText}>
-                  DOWNED Ã¢â‚¬â€ WAIT FOR YOUR TEAMMATE
-                </Text>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={toggleRevive}
-                  style={[
-                    styles.reviveButton,
-                    isLocalPlayerReviving && styles.stopReviveButton,
-                  ]}
-                >
-                  <Text style={styles.reviveButtonText}>
-                    {isLocalPlayerReviving
-                      ? `STOP REVIVE Ã‚Â· ${reviveCountdown}s`
-                      : `REVIVE ${nearbyDownedPlayer?.name ?? "PLAYER"} Ã‚Â· 5s`}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
+        <SurvivalControlPanel
+          styles={styles as unknown as SurvivalUiStyles}
+          active={
+            game.isRunning &&
+            !game.isPaused &&
+            !localPlayer.isDead &&
+            !isLocalPlayerReviving
+          }
+          revivePanel={
+            game.isRunning &&
+            !game.isPaused &&
+            (localPlayer.isDead ||
+              isLocalPlayerReviving ||
+              !!nearbyDownedPlayer)
+          }
+          player={localPlayer}
+          joystick={joystick}
+          selectedWeapon={selectedWeapon}
+          currentBulletImage={currentBulletImage}
+          gestures={{
+            joystick: joystickGesture,
+            fire: fireHoldGesture,
+            gun: gunSelectGesture,
+            grenade: grenadeSelectGesture,
+            heal: healGesture,
+            dash: dashGesture,
+          }}
+          controlPositionStyle={controlPositionStyle}
+          onSelectWeapon={selectWeapon}
+          onToggleRevive={toggleRevive}
+          isReviving={isLocalPlayerReviving}
+          reviveCountdown={reviveCountdown}
+          nearbyPlayerName={nearbyDownedPlayer?.name}
+        />
         {game.powerUpChoices.length > 0 && game.isRunning && (
-          <View style={styles.powerUpOverlay}>
-            <View style={styles.powerUpBackdrop}>
-              <View
-                style={[
-                  styles.powerUpPanel,
-                  height < 440 && styles.powerUpPanelCompact,
-                ]}
-              >
-                <Text style={styles.powerUpEyebrow}>
-                  CHEST REWARD Ã‚Â· TEAM POWER-UP
-                </Text>
-                <Text style={styles.powerUpTitle}>Choose your upgrade</Text>
-
-                <View style={styles.powerUpCards}>
-                  {game.powerUpChoices.map((choice, index) => {
-                    const isSelected = selectedPowerUp?.id === choice.id;
-                    const currentStats = getPreviewStats(localPlayer, null);
-                    const projectedStats = getPreviewStats(localPlayer, choice);
-                    return (
-                      <Pressable
-                        key={choice.id}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        accessibilityLabel={`${choice.name}, ${choice.description}, ${getPowerUpBonusText(choice)}`}
-                        onPress={() =>
-                          setPowerUpSelection({
-                            choiceKey: powerUpChoiceKey,
-                            id: choice.id,
-                          })
-                        }
-                        style={[
-                          styles.powerUpCard,
-                          height < 440 && styles.powerUpCardCompact,
-                          isSelected && styles.powerUpCardSelected,
-                        ]}
-                      >
-                        <Text style={styles.powerUpCardIndex}>
-                          POWER-UP {index + 1}
-                        </Text>
-                        <Text numberOfLines={1} style={styles.powerUpCardTitle}>
-                          {choice.name}
-                        </Text>
-                        <Text style={styles.powerUpCardBonus}>
-                          {getPowerUpBonusText(choice)}
-                        </Text>
-                        {isSelected && (
-                          <Text style={styles.powerUpPreviewLabel}>
-                            SELECTED
-                          </Text>
-                        )}
-
-                        <View style={styles.powerUpCardStats}>
-                          <View style={styles.powerUpCardStatsHeader}>
-                            <Text
-                              style={[
-                                styles.powerUpCardStatHeading,
-                                styles.powerUpCardStatName,
-                              ]}
-                            >
-                              STAT
-                            </Text>
-                            <Text style={styles.powerUpCardStatHeading}>
-                              CURRENT Ã¢â€ â€™ NEW
-                            </Text>
-                            <Text
-                              style={[
-                                styles.powerUpCardStatHeading,
-                                styles.powerUpCardStatBonus,
-                              ]}
-                            >
-                              BONUS
-                            </Text>
-                          </View>
-                          {[
-                            {
-                              title: "BASE STATS",
-                              labels: ["MAX HEALTH", "DAMAGE", "DEFENSE"],
-                            },
-                            {
-                              title: "ADVANCED STATS",
-                              labels: ["FIRE RATE", "SPEED", "CRIT"],
-                            },
-                          ].map((section) => (
-                            <View key={section.title}>
-                              <Text style={styles.powerUpCardSectionTitle}>
-                                {section.title}
-                              </Text>
-                              {section.labels.map((label, rowIndex) => {
-                                const current = currentStats.find(
-                                  (stat) => stat.label === label,
-                                );
-                                const projected = projectedStats.find(
-                                  (stat) => stat.label === label,
-                                );
-                                if (!current || !projected) return null;
-                                const bonus = getPowerUpStatBonus(
-                                  localPlayer,
-                                  choice,
-                                  label,
-                                );
-                                return (
-                                  <View
-                                    key={label}
-                                    style={[
-                                      styles.powerUpCardStatRow,
-                                      rowIndex % 2 === 0 &&
-                                        styles.powerUpStatRowAlternate,
-                                    ]}
-                                  >
-                                    <Text
-                                      numberOfLines={1}
-                                      style={[
-                                        styles.powerUpCardStatName,
-                                        styles.powerUpStatLabel,
-                                      ]}
-                                    >
-                                      {label}
-                                    </Text>
-                                    <Text
-                                      numberOfLines={1}
-                                      style={styles.powerUpCardStatCurrent}
-                                    >
-                                      {current.value} Ã¢â€ â€™ {projected.value}
-                                    </Text>
-                                    <Text
-                                      style={[
-                                        styles.powerUpStatBonus,
-                                        styles.powerUpCardStatBonus,
-                                        bonus === "Ã¢â‚¬â€" &&
-                                          styles.powerUpStatBonusEmpty,
-                                      ]}
-                                    >
-                                      {bonus}
-                                    </Text>
-                                  </View>
-                                );
-                              })}
-                            </View>
-                          ))}
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <Text style={styles.powerUpTeamNote}>
-                  The selected upgrade applies to both players in co-op.
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !selectedPowerUp }}
-                  disabled={!selectedPowerUp}
-                  onPress={() =>
-                    selectedPowerUp && confirmPowerUpSelection(selectedPowerUp)
-                  }
-                  style={[
-                    styles.powerUpConfirmButton,
-                    !selectedPowerUp && styles.powerUpConfirmButtonDisabled,
-                  ]}
-                >
-                  <Text style={styles.powerUpConfirmText}>
-                    {multiplayerRole === "join"
-                      ? "CHOOSE FOR TEAM"
-                      : "CHOOSE POWER-UP"}
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        )}
-        {game.warpTransitionTimer > 0 && game.isRunning && !game.isPaused && (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.warpTransitionOverlay,
-              { opacity: getWarpFadeOpacity(game.warpTransitionTimer) },
-            ]}
+          <SurvivalPowerUpOverlay
+            styles={styles as unknown as SurvivalUiStyles}
+            height={height}
+            game={game}
+            localPlayer={localPlayer}
+            multiplayerRole={multiplayerRole}
+            selectedPowerUpId={selectedPowerUp?.id ?? null}
+            choiceKey={powerUpChoiceKey}
+            onSelect={setPowerUpSelection}
+            onConfirm={confirmPowerUpSelection}
           />
         )}
-        {game.warpTransitionTimer > 0 && game.isRunning && !game.isPaused && (
-          <View
-            pointerEvents="none"
-            accessibilityLiveRegion="polite"
-            accessibilityLabel={`Warping to another location, ${Math.ceil(game.warpTransitionTimer)} seconds`}
-            style={styles.warpTransitionMessage}
-          >
-            <Text style={styles.warpTransitionTitle}>
-              WARPING TO ANOTHER LOCATION
-            </Text>
-            <Text style={styles.warpTransitionCountdown}>
-              {Math.ceil(game.warpTransitionTimer)}
-            </Text>
-          </View>
-        )}
+        <SurvivalWarpOverlay
+          styles={styles as unknown as SurvivalUiStyles}
+          game={game}
+          opacity={getWarpFadeOpacity(game.warpTransitionTimer)}
+        />
       </View>
     </SafeAreaView>
   );

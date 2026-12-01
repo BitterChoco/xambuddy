@@ -1,4 +1,4 @@
-import type { ArenaBossConfig } from "@/game/character/enemy/enemy";
+import type { ArenaBossConfig } from "@/game/character/enemy/enemy-system";
 
 /**
  * Compact enemy presentation card that resolves enemy metadata and artwork for UI displays.

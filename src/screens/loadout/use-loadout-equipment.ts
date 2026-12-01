@@ -1,0 +1,146 @@
+import { DEFAULT_HERO_ID } from "@/constants/game-catalog";
+import {
+    DEFAULT_PLAYER_INVENTORY,
+    loadPlayerInventory,
+    subscribeToPlayerInventory,
+    type PlayerInventory,
+} from "@/constants/player-inventory";
+import {
+    getEquippedBuddyName,
+    getEquippedOrbSkinName,
+    equipBuddy as persistBuddyEquipment,
+    equipOrb as persistOrbEquipment,
+    equipOrbSkin as persistOrbSkinEquipment,
+    selectSkin as toggleSkinSelection,
+} from "@/screens/loadout/loadout-controller";
+import { useCallback, useEffect, useState } from "react";
+
+export function useLoadoutEquipment() {
+  const [inventory, setInventory] = useState<PlayerInventory>(
+    DEFAULT_PLAYER_INVENTORY,
+  );
+  const [inventoryLoaded, setInventoryLoaded] = useState(false);
+  const [selectedHero, setSelectedHero] = useState(DEFAULT_HERO_ID);
+  const [selectedSkins, setSelectedSkins] = useState<Record<string, string>>(
+    {},
+  );
+  const [orbMessage, setOrbMessage] = useState("");
+  const [buddyMessage, setBuddyMessage] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    const unsubscribe = subscribeToPlayerInventory(setInventory);
+    void loadPlayerInventory()
+      .then((loadedInventory) => {
+        if (!mounted) return;
+        setInventory(loadedInventory);
+        setSelectedHero((currentHero) =>
+          loadedInventory.heroes.includes(currentHero)
+            ? currentHero
+            : DEFAULT_HERO_ID,
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (mounted) setInventoryLoaded(true);
+      });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const toggleOrbEquipment = useCallback(
+    async (playerLevel: number) => {
+      try {
+        const result = await persistOrbEquipment(
+          inventory,
+          inventoryLoaded,
+          playerLevel,
+        );
+        if (!result.ok) return;
+        setInventory(result.inventory);
+        setOrbMessage(
+          result.inventory.equippedOrb
+            ? "Orb equipped. It will protect you in your next game."
+            : "Orb unequipped.",
+        );
+      } catch {
+        setOrbMessage("Could not save your orb equipment. Please try again.");
+      }
+    },
+    [inventory, inventoryLoaded],
+  );
+
+  const equipOrbSkin = useCallback(
+    async (orbSkinId: string, playerLevel: number) => {
+      try {
+        const result = await persistOrbSkinEquipment(
+          inventory,
+          inventoryLoaded,
+          playerLevel,
+          orbSkinId,
+        );
+        if (!result.ok) return;
+        setInventory(result.inventory);
+        setOrbMessage(`${getEquippedOrbSkinName(orbSkinId)} equipped.`);
+      } catch {
+        setOrbMessage("Could not save your orb skin. Please try again.");
+      }
+    },
+    [inventory, inventoryLoaded],
+  );
+
+  const equipBuddy = useCallback(
+    async (buddyId: string, playerLevel: number) => {
+      try {
+        const result = await persistBuddyEquipment(
+          inventory,
+          inventoryLoaded,
+          playerLevel,
+          buddyId,
+        );
+        if (!result.ok) return;
+        setInventory(result.inventory);
+        setBuddyMessage(
+          result.inventory.equippedBuddy
+            ? `${getEquippedBuddyName(result.inventory.equippedBuddy)} equipped.`
+            : "Buddy unequipped.",
+        );
+      } catch {
+        setBuddyMessage(
+          "Could not save your buddy equipment. Please try again.",
+        );
+      }
+    },
+    [inventory, inventoryLoaded],
+  );
+
+  const selectSkin = useCallback(
+    (heroId: string, skinId: string) => {
+      const next = toggleSkinSelection(
+        inventory,
+        heroId,
+        selectedSkins,
+        skinId,
+      );
+      if (next) setSelectedSkins(next);
+    },
+    [inventory, selectedSkins],
+  );
+
+  return {
+    inventory,
+    inventoryLoaded,
+    selectedHero,
+    setSelectedHero,
+    selectedSkins,
+    orbMessage,
+    buddyMessage,
+    toggleOrbEquipment,
+    equipOrbSkin,
+    equipBuddy,
+    selectSkin,
+  };
+}

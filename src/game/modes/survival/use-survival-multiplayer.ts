@@ -1,0 +1,62 @@
+import type { GameState } from "@/game/modes/survival/survival-types";
+import type { MultiplayerSocket } from "@/services/local-multiplayer.types";
+import { useEffect, useRef, useState } from "react";
+
+export type MultiplayerReadiness = { host: boolean; join: boolean };
+export type LobbyPlayer = {
+  id: string;
+  name?: string;
+  role?: string;
+  hero?: string;
+  profilePicture?: string;
+  profileBorder?: string;
+  orbSkinId?: string;
+  buddyId?: string;
+};
+
+/** Keeps multiplayer connection, room, readiness, and latest-game references together. */
+export function useSurvivalMultiplayer(
+  game: GameState,
+  startsInLobby: boolean,
+) {
+  const [readiness, setReadiness] = useState<MultiplayerReadiness>({
+    host: true,
+    join: false,
+  });
+  const [isLobby, setIsLobby] = useState(startsInLobby);
+  const [isConnected, setIsConnected] = useState(false);
+  const [players, setPlayers] = useState<LobbyPlayer[]>([]);
+  const readinessRef = useRef(readiness);
+  const socketRef = useRef<MultiplayerSocket | null>(null);
+  const gameRef = useRef(game);
+
+  useEffect(() => {
+    readinessRef.current = readiness;
+  }, [readiness]);
+
+  useEffect(() => {
+    gameRef.current = game;
+  }, [game]);
+
+  useEffect(
+    () => () => {
+      socketRef.current?.close();
+      socketRef.current = null;
+    },
+    [],
+  );
+
+  return {
+    readiness,
+    setReadiness,
+    readinessRef,
+    isLobby,
+    setIsLobby,
+    isConnected,
+    setIsConnected,
+    players,
+    setPlayers,
+    socketRef,
+    gameRef,
+  };
+}

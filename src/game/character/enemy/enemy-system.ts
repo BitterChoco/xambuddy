@@ -182,7 +182,7 @@ export const BOSS_CONFIGS: ArenaBossConfig[] = [
   },
 ];
 
-const ENEMY_HEALTH_PER_LEVEL = 0.25;
+export const ENEMY_HEALTH_PER_LEVEL = 0.25;
 export const ENEMY_DEATH_FADE_DURATION = 2.5;
 
 export function clampEnemyValue(value: number, min: number, max: number) {
@@ -413,6 +413,10 @@ export function advanceEnemyPositions({
   bossDashDirection,
   bossDashHasHit,
   bossEntrancePoint,
+  bossEntranceRestPoint,
+  entranceWiggleAmplitude,
+  timestamp,
+  artilleryWiggleAmplitude,
   getDefenseMultiplier,
 }: {
   enemies: Enemy[];
@@ -425,6 +429,10 @@ export function advanceEnemyPositions({
   bossDashDirection: Vector | null;
   bossDashHasHit: boolean;
   bossEntrancePoint: Vector | null;
+  bossEntranceRestPoint?: Vector;
+  entranceWiggleAmplitude?: number;
+  timestamp?: number;
+  artilleryWiggleAmplitude?: number;
   getDefenseMultiplier: (buddyId: string) => number;
 }) {
   let dashHasHit = bossDashHasHit;
@@ -439,6 +447,7 @@ export function advanceEnemyPositions({
       knockbackX: knockbackX * knockbackDecay,
       knockbackY: knockbackY * knockbackDecay,
       hitFlashTimer: Math.max(0, (enemy.hitFlashTimer ?? 0) - delta),
+      bulletImpactTimer: Math.max(0, (enemy.bulletImpactTimer ?? 0) - delta),
     };
     const applyHitMotion = (
       nextEnemy: Enemy,
@@ -466,21 +475,24 @@ export function advanceEnemyPositions({
           0,
           1,
         );
-        const entranceY = arenaBossConfig?.pattern === "artillery" ? 132 : 58;
+        const restPoint = bossEntranceRestPoint ?? {
+          x: ARENA_WIDTH / 2,
+          y: arenaBossConfig?.pattern === "artillery" ? 132 : 58,
+        };
         const wiggle =
           Math.sin((BOSS_ENTRANCE_DURATION - bossPhaseTimer) * 22) *
-          22 *
+          (entranceWiggleAmplitude ?? 22) *
           (1 - progress);
         return applyHitMotion(
           {
             ...enemy,
             x:
               bossEntrancePoint.x +
-              (ARENA_WIDTH / 2 - bossEntrancePoint.x) * progress +
+              (restPoint.x - bossEntrancePoint.x) * progress +
               wiggle,
             y:
               bossEntrancePoint.y +
-              (entranceY - bossEntrancePoint.y) * progress,
+              (restPoint.y - bossEntrancePoint.y) * progress,
           },
           false,
         );
@@ -545,9 +557,15 @@ export function advanceEnemyPositions({
             x = repositionTarget.x;
             y = repositionTarget.y;
             repositionTarget = null;
+            repositionTimer = BOSS_REPOSITION_INTERVAL;
           } else {
-            x += (dx / distance) * step;
-            y += (dy / distance) * step;
+            const directionX = dx / distance;
+            const directionY = dy / distance;
+            const wiggle =
+              Math.sin((timestamp ?? 0) * 0.018) *
+              (artilleryWiggleAmplitude ?? 0);
+            x += directionX * step - directionY * wiggle * delta;
+            y += directionY * step + directionX * wiggle * delta;
           }
         }
         return applyHitMotion({

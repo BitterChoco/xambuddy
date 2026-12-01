@@ -3,33 +3,33 @@
 import { dropConfig } from "@/constants/game-configuration";
 import { getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
 import {
-    applyEnemyHit,
-    getEnemyScoreReward,
-    makeEnemyDeathEffect,
+  applyEnemyHit,
+  getEnemyScoreReward,
+  makeEnemyDeathEffect,
 } from "@/game/character/enemy/enemy-system";
 import {
-    GRENADE_BLAST_RADIUS,
-    GRENADE_DAMAGE,
-    GRENADE_SPEED,
-    HIGH_DAMAGE_DURATION,
-    NORMAL_FIRE_COOLDOWN,
-    RAPID_FIRE_COOLDOWN,
-    RAPID_FIRE_DURATION,
-    SPEED_BOOST_DURATION,
-    SPEED_BOOST_MULTIPLIER
+  GRENADE_BLAST_RADIUS,
+  GRENADE_DAMAGE,
+  GRENADE_SPEED,
+  HIGH_DAMAGE_DURATION,
+  NORMAL_FIRE_COOLDOWN,
+  RAPID_FIRE_COOLDOWN,
+  RAPID_FIRE_DURATION,
+  SPEED_BOOST_DURATION,
+  SPEED_BOOST_MULTIPLIER,
 } from "@/game/modes/survival/survival-config";
 import { makeEnemyDrops } from "@/game/modes/survival/survival-spawner";
 import type {
-    ConsumableDrop,
-    DamageNumber,
-    Enemy,
-    EnemyDeathEffect,
-    GrenadeExplosion,
-    GrenadeProjectile,
-    PlayerState,
-    PowerUpChoice,
-    PowerUpId,
-    Vector,
+  ConsumableDrop,
+  DamageNumber,
+  Enemy,
+  EnemyDeathEffect,
+  GrenadeExplosion,
+  GrenadeProjectile,
+  PlayerState,
+  PowerUpChoice,
+  PowerUpId,
+  Vector,
 } from "@/game/modes/survival/survival-types";
 
 export function clamp(value: number, min: number, max: number) {
@@ -405,22 +405,21 @@ export function getPreviewStats(
       getBuddyBonus(previewPlayer.buddyId, "criticalChance"),
     100,
   );
-  return {
-    health: previewPlayer.maxHealth,
-    damage:
-      20 *
-      (1 + getBuddyBonus(previewPlayer.buddyId, "attack") / 100) *
-      (1 + previewPlayer.upgrades.damagePercent / 100),
-    fireRate:
-      60 *
-      (1 +
-        getBuddyBonus(previewPlayer.buddyId, "attackSpeed") / 100 +
-        previewPlayer.upgrades.fireRatePercent / 100),
-    speed:
-      previewPlayer.speed *
-      (1 + getBuddyBonus(previewPlayer.buddyId, "moveSpeed") / 100) *
-      (1 + previewPlayer.upgrades.moveSpeedPercent / 100),
-    defense: defensePercent,
-    critical: criticalChancePercent,
-  };
+  return [
+    { label: "MAX HEALTH", value: `${Math.round(previewPlayer.maxHealth)}` },
+    {
+      label: "DAMAGE",
+      value: `${Math.round(20 * (1 + getBuddyBonus(previewPlayer.buddyId, "attack") / 100) * (1 + previewPlayer.upgrades.damagePercent / 100))}`,
+    },
+    {
+      label: "FIRE RATE",
+      value: `${(1 / getEffectiveFireCooldown(previewPlayer)).toFixed(1)}/s`,
+    },
+    {
+      label: "SPEED",
+      value: `${Math.round(getEffectivePlayerSpeed(previewPlayer))}`,
+    },
+    { label: "DEFENSE", value: `${Math.round(defensePercent)}` },
+    { label: "CRIT", value: `${Math.round(criticalChancePercent)}%` },
+  ];
 }
