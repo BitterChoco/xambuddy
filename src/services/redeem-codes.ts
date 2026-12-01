@@ -1,7 +1,6 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
+import { fetchRemoteAssetJson } from "@/services/assets";
 import { addMail, isRewardId } from "@/services/mailbox";
-import { fetchRemoteAssetJson } from "@/services/remote-assets";
+import { storage } from "@/services/storage";
 
 const REDEEM_CODES_PATH = "game/constants/redeem-codes.json";
 const REDEEMED_CODES_KEY = "wild-paw.redeemed-codes";
@@ -101,7 +100,7 @@ async function redeemCodeNow(
   }
 
   const redeemedCodes = readRedeemedCodes(
-    await AsyncStorage.getItem(REDEEMED_CODES_KEY),
+    await storage.getItem(REDEEMED_CODES_KEY),
   );
   if (redeemedCodes.includes(code)) {
     return { success: false, message: "You have already redeemed that code." };
@@ -115,7 +114,7 @@ async function redeemCodeNow(
         "Thank you for redeeming your code! Here are your rewards.",
       rewards: redeemCode.rewards,
     });
-    await AsyncStorage.setItem(
+    await storage.setItem(
       REDEEMED_CODES_KEY,
       JSON.stringify([...redeemedCodes, code]),
     );

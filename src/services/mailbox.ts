@@ -1,5 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useState } from "react";
+import { storage } from "@/services/storage";
 
 import { awardCoins } from "@/constants/coin-wallet";
 import { awardDiamonds } from "@/constants/diamond-wallet";
@@ -68,7 +67,7 @@ function parseMails(value: string | null): MailMessage[] {
 
 export async function loadMails() {
   if (cache) return cache;
-  cache = parseMails(await AsyncStorage.getItem(MAILBOX_KEY));
+  cache = parseMails(await storage.getItem(MAILBOX_KEY));
   return cache;
 }
 
@@ -78,7 +77,7 @@ function updateMails(
 ): Promise<MailMessage[]> {
   const run = queue.then(async () => {
     const next = update(await loadMails());
-    await AsyncStorage.setItem(MAILBOX_KEY, JSON.stringify(next));
+    await storage.setItem(MAILBOX_KEY, JSON.stringify(next));
     cache = next;
     for (const listener of listeners) listener(next);
     return next;

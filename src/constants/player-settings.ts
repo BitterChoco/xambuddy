@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 
 const VIBRATION_ENABLED_KEY = "wild-paw.settings.vibration-enabled";
 const SOUND_EFFECTS_ENABLED_KEY = "wild-paw.settings.sound-effects-enabled";
@@ -225,7 +225,7 @@ export function normalizeBattleControlSettings(
 
 export async function getBattleControlSettings(): Promise<BattleControlSettings> {
   try {
-    const stored = await AsyncStorage.getItem(BATTLE_CONTROLS_KEY);
+    const stored = await storage.getItem(BATTLE_CONTROLS_KEY);
     return stored
       ? normalizeBattleControlSettings(JSON.parse(stored) as unknown)
       : DEFAULT_BATTLE_CONTROLS;
@@ -238,7 +238,7 @@ export async function saveBattleControlSettings(
   settings: BattleControlSettings,
 ) {
   const normalized = normalizeBattleControlSettings(settings);
-  await AsyncStorage.setItem(BATTLE_CONTROLS_KEY, JSON.stringify(normalized));
+  await storage.setItem(BATTLE_CONTROLS_KEY, JSON.stringify(normalized));
 }
 
 function normalizeMusicVolume(value: unknown) {
@@ -250,26 +250,24 @@ function normalizeMusicVolume(value: unknown) {
 
 export async function getVibrationEnabled() {
   try {
-    return (await AsyncStorage.getItem(VIBRATION_ENABLED_KEY)) !== "false";
+    return (await storage.getItem(VIBRATION_ENABLED_KEY)) !== "false";
   } catch {
     return true;
   }
 }
 
 export async function saveVibrationEnabled(enabled: boolean) {
-  await AsyncStorage.setItem(VIBRATION_ENABLED_KEY, String(enabled));
+  await storage.setItem(VIBRATION_ENABLED_KEY, String(enabled));
 }
 
 export async function getSoundEffectsVolume() {
   if (hasLoadedSoundEffectsVolume) return cachedSoundEffectsVolume;
   try {
-    const storedVolume = await AsyncStorage.getItem(SOUND_EFFECTS_VOLUME_KEY);
+    const storedVolume = await storage.getItem(SOUND_EFFECTS_VOLUME_KEY);
     if (storedVolume !== null) {
       cachedSoundEffectsVolume = normalizeMusicVolume(storedVolume);
     } else {
-      const legacyEnabled = await AsyncStorage.getItem(
-        SOUND_EFFECTS_ENABLED_KEY,
-      );
+      const legacyEnabled = await storage.getItem(SOUND_EFFECTS_ENABLED_KEY);
       cachedSoundEffectsVolume =
         legacyEnabled === "false" ? 0 : DEFAULT_SOUND_EFFECTS_VOLUME;
     }
@@ -298,16 +296,13 @@ export function updateSoundEffectsVolume(volume: number) {
 export async function saveSoundEffectsVolume(volume: number) {
   const normalizedVolume = normalizeMusicVolume(volume);
   updateSoundEffectsVolume(normalizedVolume);
-  await AsyncStorage.setItem(
-    SOUND_EFFECTS_VOLUME_KEY,
-    String(normalizedVolume),
-  );
+  await storage.setItem(SOUND_EFFECTS_VOLUME_KEY, String(normalizedVolume));
 }
 
 export async function getMusicVolume() {
   if (hasLoadedMusicVolume) return cachedMusicVolume;
   try {
-    const storedVolume = await AsyncStorage.getItem(MUSIC_VOLUME_KEY);
+    const storedVolume = await storage.getItem(MUSIC_VOLUME_KEY);
     cachedMusicVolume =
       storedVolume === null
         ? DEFAULT_MUSIC_VOLUME
@@ -333,7 +328,7 @@ export function updateMusicVolume(volume: number) {
 export async function saveMusicVolume(volume: number) {
   const normalizedVolume = normalizeMusicVolume(volume);
   updateMusicVolume(normalizedVolume);
-  await AsyncStorage.setItem(MUSIC_VOLUME_KEY, String(normalizedVolume));
+  await storage.setItem(MUSIC_VOLUME_KEY, String(normalizedVolume));
 }
 
 /** Persistent audio, vibration, control-layout, and gameplay preference settings with subscriptions. */

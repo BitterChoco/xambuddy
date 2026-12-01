@@ -1,6 +1,6 @@
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import type { LocalHost } from "@/screens/loadout/loadout-controller";
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 import { Image } from "expo-image";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 

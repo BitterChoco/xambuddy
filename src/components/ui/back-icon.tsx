@@ -1,4 +1,4 @@
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 import { Image } from "expo-image";
 
 const backIcon = getRemoteAssetSource("game/icons/back_1.png");

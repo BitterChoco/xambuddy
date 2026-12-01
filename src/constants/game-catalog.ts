@@ -1,8 +1,8 @@
 import {
     getRemoteAssetSource,
     hasRemoteAsset,
-    readRemoteAssetJson,
-} from "@/services/remote-assets";
+    readRemoteAssetJson
+} from "@/services/assets";
 
 /**
  * Remote catalog for heroes, skins, profile pictures, borders, and rarity presentation.

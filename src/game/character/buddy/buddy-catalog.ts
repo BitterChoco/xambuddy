@@ -1,12 +1,12 @@
 import {
-  ITEM_RARITIES,
-  type BundledImage,
-  type ItemRarity,
+    ITEM_RARITIES,
+    type BundledImage,
+    type ItemRarity,
 } from "@/constants/game-catalog";
 import {
-  getRemoteAssetSource,
-  readRemoteAssetJson,
-} from "@/services/remote-assets";
+    getRemoteAssetSource,
+    readRemoteAssetJson
+} from "@/services/assets";
 
 type BuddyBonuses = {
   moveSpeed?: number;

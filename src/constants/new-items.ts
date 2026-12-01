@@ -1,7 +1,7 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { PlayerInventory } from "@/constants/player-inventory";
+import { storage } from "@/services/storage";
 
 const SEEN_ITEMS_STORAGE_KEY = "wild-paw.seen-items";
 
@@ -43,7 +43,8 @@ export function useNewItems(inventory: PlayerInventory, enabled: boolean) {
   useEffect(() => {
     if (!enabled || seen) return;
     let isMounted = true;
-    void AsyncStorage.getItem(SEEN_ITEMS_STORAGE_KEY)
+    void storage
+      .getItem(SEEN_ITEMS_STORAGE_KEY)
       .then((stored) => {
         if (!isMounted || seenCache) return;
         let parsed: string[] | null = null;
@@ -57,7 +58,7 @@ export function useNewItems(inventory: PlayerInventory, enabled: boolean) {
         }
         const initial = new Set(parsed ?? getOwnedKeys(inventory));
         if (!parsed) {
-          void AsyncStorage.setItem(
+          void storage.setItem(
             SEEN_ITEMS_STORAGE_KEY,
             JSON.stringify([...initial]),
           );
@@ -79,10 +80,7 @@ export function useNewItems(inventory: PlayerInventory, enabled: boolean) {
     const key = itemKey(kind, id);
     if (!seenCache || seenCache.has(key)) return;
     const next = new Set(seenCache).add(key);
-    void AsyncStorage.setItem(
-      SEEN_ITEMS_STORAGE_KEY,
-      JSON.stringify([...next]),
-    );
+    void storage.setItem(SEEN_ITEMS_STORAGE_KEY, JSON.stringify([...next]));
     setSeenCache(next);
   }, []);
 

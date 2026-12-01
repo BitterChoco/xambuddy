@@ -8,68 +8,68 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
+    ScrollView,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
-  awardCoins,
-  getCoinBalance,
-  spendCoins,
-  subscribeToCoinBalance,
+    awardCoins,
+    getCoinBalance,
+    spendCoins,
+    subscribeToCoinBalance,
 } from "@/constants/coin-wallet";
 import {
-  awardDiamonds,
-  getDiamondBalance,
-  spendDiamonds,
-  subscribeToDiamondBalance,
+    awardDiamonds,
+    getDiamondBalance,
+    spendDiamonds,
+    subscribeToDiamondBalance,
 } from "@/constants/diamond-wallet";
 import {
-  DEFAULT_HERO_ID,
-  getHeroImage,
-  getRarityCardImage,
-  getSkinImage,
-  HEROES,
-  ITEM_RARITIES,
-  PROFILE_BORDERS,
-  PROFILE_PICTURE_CHOICES,
-  type BundledImage,
-  type ItemRarity,
+    DEFAULT_HERO_ID,
+    getHeroImage,
+    getRarityCardImage,
+    getSkinImage,
+    HEROES,
+    ITEM_RARITIES,
+    PROFILE_BORDERS,
+    PROFILE_PICTURE_CHOICES,
+    type BundledImage,
+    type ItemRarity,
 } from "@/constants/game-catalog";
 import {
-  getPlayerLevelProgress,
-  getPlayerXp,
-  subscribeToPlayerXp,
+    getPlayerLevelProgress,
+    getPlayerXp,
+    subscribeToPlayerXp,
 } from "@/constants/player-experience";
 import {
-  DEFAULT_PLAYER_INVENTORY,
-  loadPlayerInventory,
-  savePlayerInventory,
-  type PlayerInventory,
+    DEFAULT_PLAYER_INVENTORY,
+    loadPlayerInventory,
+    savePlayerInventory,
+    type PlayerInventory,
 } from "@/constants/player-inventory";
 import {
-  getBuddyPricing,
-  getHeroPricing,
-  getOrbPricing,
-  getProfileBorderPricing,
-  getProfilePicturePricing,
-  getSkinPricing,
-  type StoreCurrency,
+    getBuddyPricing,
+    getHeroPricing,
+    getOrbPricing,
+    getProfileBorderPricing,
+    getProfilePicturePricing,
+    getSkinPricing,
+    type StoreCurrency,
 } from "@/constants/store-pricing";
 import {
-  BUDDIES,
-  getBuddyBonusSummary,
+    BUDDIES,
+    getBuddyBonusSummary,
 } from "@/game/character/buddy/buddy-catalog";
 import {
-  DEFAULT_ORB_SKIN_ID,
-  getOrbRarityColor,
-  ORB_SKINS,
+    DEFAULT_ORB_SKIN_ID,
+    getOrbRarityColor,
+    ORB_SKINS,
 } from "@/game/character/orb/orb-catalog";
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 
 const backdrop = require("@/assets/images/background_1.png");
 const storeIcon = getRemoteAssetSource("game/icons/shop_1.png");

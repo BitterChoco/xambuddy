@@ -139,10 +139,10 @@ import {
   createMultiplayerSocket,
   startLocalHostServer,
   stopLocalHostServer,
-} from "@/services/local-multiplayer-network";
-import { getRemoteAssetSource } from "@/services/remote-assets";
-import { showRewardedAd } from "@/services/rewarded-ad";
-import { createAudioPlayer } from "expo-audio";
+} from "@/services/network";
+import { getRemoteAssetSource } from "@/services/assets";
+import { showRewardedAd } from "@/services/ads";
+import { createAppAudioPlayer, type AppAudioPlayer } from "@/services/audio";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -228,7 +228,7 @@ function getEnemiesRemainingInWave(game: GameState) {
 }
 
 function replaySoundEffect(
-  player: ReturnType<typeof createAudioPlayer> | null,
+  player: ReturnType<typeof createAppAudioPlayer> | null,
 ) {
   if (!player) return;
   void player
@@ -238,7 +238,7 @@ function replaySoundEffect(
 }
 
 function replayExplosionWithVibration(
-  player: ReturnType<typeof createAudioPlayer> | null,
+  player: ReturnType<typeof createAppAudioPlayer> | null,
   vibrationEnabled: boolean,
   vibrationTimerRef: { current: ReturnType<typeof setInterval> | null },
 ) {
@@ -2143,6 +2143,10 @@ export function SurvivalGame({
           return;
         }
 
+        }
+
+       
+
         if (
           message.type === "room-command" &&
           message.action === "pause-toggle"
@@ -2790,8 +2794,8 @@ export function SurvivalGame({
               cancelTargeted: grenadeAimRef.current.cancelTargeted,
             }
           : joinPlayer &&
-              remoteInputRef.current.weapon === "grenade" &&
-              remoteInputRef.current.grenadeAiming
+            remoteInputRef.current.weapon === "grenade" &&
+            remoteInputRef.current.grenadeAiming
             ? {
                 playerId: "join" as const,
                 direction: remoteInputRef.current.aim,
@@ -2861,10 +2865,7 @@ export function SurvivalGame({
           remoteInputRef.current.weapon === "gun" &&
           remoteInputRef.current.firing
         ) {
-          joinPlayer.fireCooldown = Math.max(
-            0,
-            joinPlayer.fireCooldown - delta,
-          );
+          joinPlayer.fireCooldown = Math.max(0, joinPlayer.fireCooldown - delta);
           if (joinPlayer.fireCooldown <= 0) {
             const direction = normalize(remoteInputRef.current.aim);
             bullets = [
@@ -2885,10 +2886,7 @@ export function SurvivalGame({
             joinPlayer.fireCooldown = getEffectiveFireCooldown(joinPlayer);
           }
         } else if (joinPlayer) {
-          joinPlayer.fireCooldown = Math.max(
-            0,
-            joinPlayer.fireCooldown - delta,
-          );
+          joinPlayer.fireCooldown = Math.max(0, joinPlayer.fireCooldown - delta);
         }
 
         const grenadeUpdate = advanceGrenadeProjectiles(
@@ -3534,10 +3532,10 @@ export function SurvivalGame({
             (closest, enemy) =>
               !closest ||
               Math.hypot(enemy.x - currentPlayer.x, enemy.y - currentPlayer.y) <
-                Math.hypot(
-                  closest.x - currentPlayer.x,
-                  closest.y - currentPlayer.y,
-                )
+              Math.hypot(
+                closest.x - currentPlayer.x,
+                closest.y - currentPlayer.y,
+              )
                 ? enemy
                 : closest,
             null,
@@ -4693,8 +4691,11 @@ export function SurvivalGame({
                 styles.buddyCompanion,
                 {
                   left:
-                    getBuddyPosition(game.player, ghostAnimationTime).x - 12,
-                  top: getBuddyPosition(game.player, ghostAnimationTime).y - 12,
+                    getBuddyPosition(game.player, ghostAnimationTime)
+                      .x - 12,
+                  top:
+                    getBuddyPosition(game.player, ghostAnimationTime)
+                      .y - 12,
                   transform: [
                     {
                       translateY: Math.sin(ghostAnimationTime * 8) * 1.5,
@@ -4782,7 +4783,6 @@ export function SurvivalGame({
                   ],
                 },
               ]}
-            />
           )}
           {game.player.isDead && (
             <Text
@@ -4929,7 +4929,6 @@ export function SurvivalGame({
                   ],
                 },
               ]}
-            />
           )}
           {game.joinPlayer?.isDead && (
             <Text
@@ -5316,6 +5315,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1,
     marginTop: 2,
+    textTransform: "uppercase",
   },
   lobbyPlayerStatus: {
     color: "#86efac",
@@ -5420,6 +5420,7 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
   reviveTimerLabel: {
     position: "absolute",
@@ -5838,7 +5839,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     letterSpacing: 1.2,
     textTransform: "uppercase",
-    textShadowColor: "rgba(0,0,0,0.9)",
+    textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 4,
   },
@@ -5860,7 +5861,7 @@ const styles = StyleSheet.create({
     color: "#ffe4e6",
     fontSize: 8,
     fontWeight: "900",
-    textShadowColor: "rgba(0,0,0,0.9)",
+    textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowRadius: 3,
   },
   bossWarningOverlay: {
@@ -6289,7 +6290,7 @@ const styles = StyleSheet.create({
     color: "#9db6a5",
     fontSize: 7,
     fontWeight: "900",
-    letterSpacing: 1,
+    textAlign: "center",
   },
   powerUpCardTitle: {
     marginTop: 1,
@@ -6701,7 +6702,7 @@ const styles = StyleSheet.create({
   doubleRewardsMessage: {
     marginTop: 8,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "700,
     textAlign: "center",
   },
   doubleRewardsMessageSuccess: {

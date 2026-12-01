@@ -3,28 +3,28 @@ import { NewBadge } from "@/components/ui/new-badge";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
+    ScrollView,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
 } from "react-native";
 
 import {
-  getHeroImage,
-  getSkinImage,
-  type HeroRecord,
-  type SkinRecord,
+    getHeroImage,
+    getSkinImage,
+    type HeroRecord,
+    type SkinRecord,
 } from "@/constants/game-catalog";
 import type { ItemKind } from "@/constants/new-items";
 import type { PlayerInventory } from "@/constants/player-inventory";
 import {
-  getBuddy,
-  getBuddyBonusSummary,
-  getBuddyRarityColor,
+    getBuddy,
+    getBuddyBonusSummary,
+    getBuddyRarityColor,
 } from "@/game/character/buddy/buddy-catalog";
 import { getOrbRarityColor, ORB_SKINS } from "@/game/character/orb/orb-catalog";
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 
 export type HeroSelectionTab = "hero" | "orb" | "buddy";
 

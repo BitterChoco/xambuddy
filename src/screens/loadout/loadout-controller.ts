@@ -1,15 +1,16 @@
 import {
-    savePlayerInventory,
-    type PlayerInventory,
+  savePlayerInventory,
+  type PlayerInventory,
 } from "@/constants/player-inventory";
 import { getBuddy } from "@/game/character/buddy/buddy-catalog";
 import { getOrbSkin } from "@/game/character/orb/orb-catalog";
-import { getLocalHostAddresses } from "@/services/local-host-address";
 import {
-    getLastProbeError,
-    probeLocalServer,
-    startLocalHostServer,
-} from "@/services/local-multiplayer-network";
+  getLastProbeError,
+  getLocalHostAddresses,
+  probeLocalServer,
+  startLocalHostServer,
+} from "@/services/network";
+
 import type { Href } from "expo-router";
 import type { LocalHostAddress } from "../../../modules/local-network-address";
 

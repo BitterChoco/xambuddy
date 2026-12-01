@@ -23,12 +23,12 @@ import {
     loadPlayerInventory,
     type PlayerInventory,
 } from "@/constants/player-inventory";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { storage } from "@/services/storage";
 
 const PROFILE_STORAGE_KEY = "wild-paw.player-profile";
 const profileBackdrop = require("@/assets/images/background_1.png");
@@ -60,7 +60,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     let isMounted = true;
     void Promise.all([
-      AsyncStorage.getItem(PROFILE_STORAGE_KEY),
+      storage.getItem(PROFILE_STORAGE_KEY),
       loadPlayerInventory(),
       getPlayerXp(),
     ])
@@ -125,7 +125,7 @@ export default function ProfileScreen() {
         picture: profilePicture,
         border: profileBorder,
       };
-      void AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile))
+      void storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile))
         .then(() => setSaveMessage("Profile saved on this device."))
         .catch(() => setSaveMessage("Could not save your profile. Try again."));
     }, 250);

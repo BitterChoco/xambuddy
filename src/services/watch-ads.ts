@@ -1,8 +1,7 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
+import { showRewardedAd } from "@/services/ads";
+import { fetchRemoteAssetJson } from "@/services/assets";
 import { addMail, isRewardId, type MailReward } from "@/services/mailbox";
-import { fetchRemoteAssetJson } from "@/services/remote-assets";
-import { showRewardedAd } from "@/services/rewarded-ad";
+import { storage } from "@/services/storage";
 
 const AD_REWARDS_PATH = "game/constants/watch-ads-rewards.json";
 const AD_STATE_KEY = "wild-paw.watch-ads";
@@ -72,7 +71,7 @@ export async function loadAdRewards(): Promise<AdReward[]> {
 
 async function readClaimedCount(): Promise<number> {
   try {
-    const raw = await AsyncStorage.getItem(AD_STATE_KEY);
+    const raw = await storage.getItem(AD_STATE_KEY);
     const parsed = raw ? (JSON.parse(raw) as Partial<StoredAdState>) : null;
     // A new day starts with nothing claimed.
     if (parsed?.date === todayKey() && Number.isInteger(parsed.claimedCount)) {
@@ -109,7 +108,7 @@ export function claimAdReward(rewards: AdReward[]): Promise<AdClaimResult> {
 
     // Saved before the mail is sent so a failure can't allow a double claim.
     const next = claimedCount + 1;
-    await AsyncStorage.setItem(
+    await storage.setItem(
       AD_STATE_KEY,
       JSON.stringify({
         date: todayKey(),

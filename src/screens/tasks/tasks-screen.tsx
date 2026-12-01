@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 
 const tasksBackdrop = require("@/assets/images/background_1.png");
 const tasksIcon = getRemoteAssetSource("game/icons/task_1.png");

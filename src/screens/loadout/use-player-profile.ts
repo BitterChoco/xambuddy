@@ -5,7 +5,7 @@ import {
     type ProfilePictureId,
 } from "@/constants/game-catalog";
 import { loadPlayerInventory } from "@/constants/player-inventory";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 
@@ -31,7 +31,8 @@ export function usePlayerProfile() {
       let mounted = true;
       setProfileLoaded(false);
 
-      void AsyncStorage.getItem(PROFILE_STORAGE_KEY)
+      void storage
+        .load(PROFILE_STORAGE_KEY)
         .then(async (storedProfile) => {
           if (!mounted || !storedProfile) return;
           const ownedInventory = await loadPlayerInventory();
@@ -68,14 +69,13 @@ export function usePlayerProfile() {
 
   useEffect(() => {
     if (!profileLoaded) return;
-    void AsyncStorage.setItem(
-      PROFILE_STORAGE_KEY,
-      JSON.stringify({
+    void storage
+      .save(PROFILE_STORAGE_KEY, {
         name: profileName,
         picture: profilePicture,
         border: profileBorder,
-      }),
-    ).catch(() => undefined);
+      })
+      .catch(() => undefined);
   }, [profileBorder, profileLoaded, profileName, profilePicture]);
 
   const commitProfileName = useCallback(() => {

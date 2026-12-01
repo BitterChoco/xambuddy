@@ -24,7 +24,7 @@ import {
     type MultiplayerView,
 } from "@/screens/loadout/loadout-mode-screens";
 import { MainMenuScreen } from "@/screens/menu/main-menu-screen";
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 import { useHasClaimableLoginReward } from "@/services/weekly-login";
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";

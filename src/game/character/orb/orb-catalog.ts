@@ -1,5 +1,5 @@
 import type { BundledImage } from "@/constants/game-catalog";
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 
 export type OrbSkin = {
   id: string;

@@ -1,5 +1,5 @@
 import type { GameState } from "@/game/modes/survival/survival-types";
-import type { MultiplayerSocket } from "@/services/local-multiplayer.types";
+import type { MultiplayerSocket } from "@/services/network";
 import { useEffect, useRef, useState } from "react";
 
 export type MultiplayerReadiness = { host: boolean; join: boolean };

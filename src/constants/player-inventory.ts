@@ -1,15 +1,15 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 
 import {
-  DEFAULT_HERO_ID,
-  HEROES,
-  PROFILE_BORDERS,
-  PROFILE_PICTURE_CHOICES,
+    DEFAULT_HERO_ID,
+    HEROES,
+    PROFILE_BORDERS,
+    PROFILE_PICTURE_CHOICES,
 } from "@/constants/game-catalog";
 import { BUDDIES } from "@/game/character/buddy/buddy-catalog";
 import {
-  DEFAULT_ORB_SKIN_ID,
-  ORB_SKINS,
+    DEFAULT_ORB_SKIN_ID,
+    ORB_SKINS,
 } from "@/game/character/orb/orb-catalog";
 
 const INVENTORY_STORAGE_KEY = "wild-paw.player-inventory";
@@ -156,7 +156,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
 
 /** Persistent ownership of heroes, skins, orbs, buddies, borders, and profile pictures. */
 export async function loadPlayerInventory() {
-  const storedInventory = await AsyncStorage.getItem(INVENTORY_STORAGE_KEY);
+  const storedInventory = await storage.getItem(INVENTORY_STORAGE_KEY);
   if (!storedInventory) {
     return DEFAULT_PLAYER_INVENTORY;
   }
@@ -170,7 +170,7 @@ export async function loadPlayerInventory() {
 
 export async function savePlayerInventory(inventory: PlayerInventory) {
   const normalizedInventory = normalizeInventory(inventory);
-  await AsyncStorage.setItem(
+  await storage.setItem(
     INVENTORY_STORAGE_KEY,
     JSON.stringify(normalizedInventory),
   );

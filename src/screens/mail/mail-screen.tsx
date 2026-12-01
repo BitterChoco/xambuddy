@@ -6,17 +6,17 @@ import { useState } from "react";
 import { Alert, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { getRemoteAssetSource } from "@/services/assets";
 import {
-  claimMail,
-  deleteMail,
-  deleteReadMails,
-  markAllMailRead,
-  markMailRead,
-  useMailbox,
-  type ClaimedTotals,
-  type MailMessage,
+    claimMail,
+    deleteMail,
+    deleteReadMails,
+    markAllMailRead,
+    markMailRead,
+    useMailbox,
+    type ClaimedTotals,
+    type MailMessage,
 } from "@/services/mailbox";
-import { getRemoteAssetSource } from "@/services/remote-assets";
 
 const mailBackdrop = require("@/assets/images/background_1.png");
 const mailIcon = getRemoteAssetSource("game/icons/email_1.png");

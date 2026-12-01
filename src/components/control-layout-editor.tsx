@@ -14,7 +14,7 @@ import {
   type BattleControlSettings,
   type ControlSide,
 } from "@/constants/player-settings";
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 
 /**
  * Battle-control layout editor UI for selecting and positioning mobile input controls.

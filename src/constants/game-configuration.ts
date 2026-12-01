@@ -1,5 +1,5 @@
 /** Shared gameplay tuning, drop, reward, and remote-configuration values used by battle UI and logic. */
-import { readRemoteAssetJson } from "@/services/remote-assets";
+import { readRemoteAssetJson } from "@/services/assets";
 
 type DropCommonConfig = {
   enabled: boolean;

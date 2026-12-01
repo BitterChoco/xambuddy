@@ -3,7 +3,7 @@
  * It supplies enemy configuration and runtime helpers to the main game component.
  */
 
-import { getRemoteAssetSource, hasRemoteAsset } from "@/services/remote-assets";
+import { getRemoteAssetSource, hasRemoteAsset } from "@/services/assets";
 
 export type Vector = { x: number; y: number };
 

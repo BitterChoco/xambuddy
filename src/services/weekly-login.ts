@@ -1,9 +1,9 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { fetchRemoteAssetJson } from "@/services/assets";
 import { addMail, isRewardId, type MailReward } from "@/services/mailbox";
-import { fetchRemoteAssetJson } from "@/services/remote-assets";
 
 const LOGIN_REWARDS_PATH = "game/constants/weekly-login-rewards.json";
 const LOGIN_STREAK_KEY = "wild-paw.login-streak";
@@ -68,7 +68,7 @@ export async function loadLoginRewards(): Promise<LoginReward[]> {
 
 async function readStreak(): Promise<StoredStreak | null> {
   try {
-    const raw = await AsyncStorage.getItem(LOGIN_STREAK_KEY);
+    const raw = await storage.getItem(LOGIN_STREAK_KEY);
     const parsed = raw ? (JSON.parse(raw) as Partial<StoredStreak>) : null;
     if (
       parsed &&
@@ -123,7 +123,7 @@ export function claimLoginReward(
     if (!reward) return state;
 
     // Saved before the mail is sent so a failure can't allow a double claim.
-    await AsyncStorage.setItem(
+    await storage.setItem(
       LOGIN_STREAK_KEY,
       JSON.stringify({
         lastClaimDate: getDateKeys().today,

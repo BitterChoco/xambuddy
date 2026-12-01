@@ -1,6 +1,6 @@
 import { BackIcon } from "@/components/ui/back-icon";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 
 const FRIENDS_STORAGE_KEY = "wild-paw.player-friends";
 const friendsBackdrop = require("@/assets/images/background_1.png");
@@ -62,7 +62,8 @@ export default function FriendsScreen() {
 
   useEffect(() => {
     let isMounted = true;
-    void AsyncStorage.getItem(FRIENDS_STORAGE_KEY)
+    void storage
+      .load(FRIENDS_STORAGE_KEY)
       .then((storedFriends) => {
         if (isMounted) setFriends(parseFriends(storedFriends));
       })
@@ -90,10 +91,7 @@ export default function FriendsScreen() {
     setIsSaving(true);
     setMessage("");
     try {
-      await AsyncStorage.setItem(
-        FRIENDS_STORAGE_KEY,
-        JSON.stringify(nextFriends),
-      );
+      await storage.save(FRIENDS_STORAGE_KEY, JSON.stringify(nextFriends));
       setFriends(nextFriends);
       return true;
     } catch {

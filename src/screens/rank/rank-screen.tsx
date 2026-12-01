@@ -10,8 +10,8 @@ import {
     getPlayerXp,
 } from "@/constants/player-experience";
 import { getPlayerHighScore } from "@/constants/player-high-score";
-import { getRemoteAssetSource } from "@/services/remote-assets";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getRemoteAssetSource } from "@/services/assets";
+import { storage } from "@/services/storage";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -55,7 +55,7 @@ export default function RankScreen() {
   useEffect(() => {
     let mounted = true;
     void Promise.all([
-      AsyncStorage.getItem(PROFILE_STORAGE_KEY),
+      storage.getItem(PROFILE_STORAGE_KEY),
       getPlayerHighScore(),
       getPlayerXp(),
     ])

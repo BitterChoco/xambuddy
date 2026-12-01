@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 
 const PLAYER_HIGH_SCORE_KEY = "wild-paw.player-high-score";
 
@@ -27,7 +27,7 @@ function normalizeHighScore(value: unknown): PlayerHighScore {
 /** Persistent survival high-score and player-name storage used by the ranking screen and game rewards. */
 export async function getPlayerHighScore(): Promise<PlayerHighScore> {
   try {
-    const stored = await AsyncStorage.getItem(PLAYER_HIGH_SCORE_KEY);
+    const stored = await storage.getItem(PLAYER_HIGH_SCORE_KEY);
     if (!stored) return { score: 0, playerName: "Player 1" };
     return normalizeHighScore(JSON.parse(stored) as unknown);
   } catch {
@@ -46,6 +46,6 @@ export async function recordPlayerHighScore(
     safeScore > current.score
       ? { score: safeScore, playerName: safeName }
       : current;
-  await AsyncStorage.setItem(PLAYER_HIGH_SCORE_KEY, JSON.stringify(next));
+  await storage.setItem(PLAYER_HIGH_SCORE_KEY, JSON.stringify(next));
   return next;
 }

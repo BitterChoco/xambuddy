@@ -18,10 +18,10 @@ import {
     createInitialAssetLoadingState,
     getRemoteAssetSource,
     loadRemoteAssets,
-    type AssetLoadingState,
-} from "@/services/remote-assets";
+    type AssetLoadingState
+} from "@/services/assets";
+import { configureAppAudio, createAppAudioPlayer } from "@/services/audio";
 import * as Application from "expo-application";
-import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { Image } from "expo-image";
 import { useNetworkState } from "expo-network";
 import { DarkTheme, Stack, ThemeProvider, usePathname } from "expo-router";
@@ -88,7 +88,7 @@ function formatBytes(bytes: number) {
 export default function RootLayout() {
   const pathname = usePathname();
   const networkState = useNetworkState();
-  const musicPlayerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(
+  const musicPlayerRef = useRef<ReturnType<typeof createAppAudioPlayer> | null>(
     null,
   );
   const [isAppLayoutReady, setIsAppLayoutReady] = useState(false);
@@ -246,14 +246,14 @@ export default function RootLayout() {
 
   useEffect(() => {
     let isMounted = true;
-    void setAudioModeAsync({
+    void configureAppAudio({
       playsInSilentMode: true,
       interruptionMode: "mixWithOthers",
     })
       .catch(() => undefined)
       .then(() => {
         if (!isMounted) return;
-        const player = createAudioPlayer(loadingMusic);
+        const player = createAppAudioPlayer(loadingMusic);
         player.loop = true;
         player.volume = musicVolumeRef.current;
         musicPlayerRef.current = player;

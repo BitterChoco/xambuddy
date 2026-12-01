@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 
 const COIN_BALANCE_KEY = "wild-paw.coin-balance";
 
@@ -16,7 +16,8 @@ export async function getCoinBalance() {
   }
 
   if (!balanceLoad) {
-    balanceLoad = AsyncStorage.getItem(COIN_BALANCE_KEY)
+    balanceLoad = storage
+      .getItem(COIN_BALANCE_KEY)
       .then((storedBalance) => {
         const parsedBalance = Number(storedBalance ?? 0);
         cachedBalance =
@@ -47,7 +48,7 @@ export function awardCoins(amount: number) {
   const update = updateQueue.then(async () => {
     const currentBalance = await getCoinBalance();
     const nextBalance = currentBalance + reward;
-    await AsyncStorage.setItem(COIN_BALANCE_KEY, String(nextBalance));
+    await storage.setItem(COIN_BALANCE_KEY, String(nextBalance));
     cachedBalance = nextBalance;
     for (const listener of listeners) {
       listener(nextBalance);
@@ -75,7 +76,7 @@ export function spendCoins(amount: number) {
     }
 
     const nextBalance = currentBalance - cost;
-    await AsyncStorage.setItem(COIN_BALANCE_KEY, String(nextBalance));
+    await storage.setItem(COIN_BALANCE_KEY, String(nextBalance));
     cachedBalance = nextBalance;
     for (const listener of listeners) {
       listener(nextBalance);

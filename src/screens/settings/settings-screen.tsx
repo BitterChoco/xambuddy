@@ -22,7 +22,7 @@ import {
     updateSoundEffectsVolume,
     type BattleControlSettings,
 } from "@/constants/player-settings";
-import { getRemoteAssetSource } from "@/services/remote-assets";
+import { getRemoteAssetSource } from "@/services/assets";
 
 const settingsBackdrop = require("@/assets/images/background_1.png");
 const settingsIcon = getRemoteAssetSource("game/icons/settings_1.png");

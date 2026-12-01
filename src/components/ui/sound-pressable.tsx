@@ -1,14 +1,14 @@
 import {
-    getSoundEffectsVolume,
-    subscribeToSoundEffectsVolume,
+  getSoundEffectsVolume,
+  subscribeToSoundEffectsVolume,
 } from "@/constants/player-settings";
-import { getRemoteAssetSource } from "@/services/remote-assets";
-import { createAudioPlayer } from "expo-audio";
+import { getRemoteAssetSource } from "@/services/assets";
+import { createAppAudioPlayer, type AppAudioPlayer } from "@/services/audio";
 import { useCallback, type ComponentProps } from "react";
 import { Pressable as NativePressable } from "react-native";
 
 const buttonClickSound = getRemoteAssetSource("game/sound/button_click_1.mp3");
-let clickPlayer: ReturnType<typeof createAudioPlayer> | null = null;
+let clickPlayer: AppAudioPlayer | null = null;
 let clickVolume = 0.75;
 let hasInitializedVolume = false;
 
@@ -30,7 +30,7 @@ function playButtonClickSound() {
   if (clickVolume <= 0) return;
 
   try {
-    clickPlayer ??= createAudioPlayer(buttonClickSound);
+    clickPlayer ??= createAppAudioPlayer(buttonClickSound);
     clickPlayer.volume = clickVolume;
     void clickPlayer
       .seekTo(0)

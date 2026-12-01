@@ -35,8 +35,8 @@ import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import type { LobbyPlayer } from "@/game/modes/survival/use-survival-multiplayer";
 import {
     getEnemySpriteAssetSource,
-    getRemoteAssetSource,
-} from "@/services/remote-assets";
+    getRemoteAssetSource
+} from "@/services/assets";
 import { Image } from "expo-image";
 import { ActivityIndicator, Text, View } from "react-native";
 import {
@@ -831,7 +831,7 @@ export function SurvivalEnemyLayer({
             totalRows={3}
             frameSize={64}
             facing={2}
-            animationSpeed={120}
+            animationSpeed={120 }
             displaySize={effect.radius * 2}
           />
         </View>

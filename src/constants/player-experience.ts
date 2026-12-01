@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 
 const PLAYER_XP_KEY = "wild-paw.player-experience";
 export const XP_PER_LEVEL = 1000;
@@ -23,7 +23,8 @@ export async function getPlayerXp() {
   }
 
   if (!experienceLoad) {
-    experienceLoad = AsyncStorage.getItem(PLAYER_XP_KEY)
+    experienceLoad = storage
+      .getItem(PLAYER_XP_KEY)
       .then((storedXp) => {
         cachedTotalXp = normalizeTotalXp(storedXp);
         return cachedTotalXp;
@@ -50,7 +51,7 @@ export function awardPlayerXp(amount: number) {
   const update = updateQueue.then(async () => {
     const currentXp = await getPlayerXp();
     const nextXp = normalizeTotalXp(currentXp + reward);
-    await AsyncStorage.setItem(PLAYER_XP_KEY, String(nextXp));
+    await storage.setItem(PLAYER_XP_KEY, String(nextXp));
     cachedTotalXp = nextXp;
     for (const listener of listeners) {
       listener(nextXp);

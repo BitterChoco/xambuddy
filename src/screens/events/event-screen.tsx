@@ -4,34 +4,34 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    ActivityIndicator,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { getRemoteAssetSource } from "@/services/assets";
 import {
-  loadRedeemCodes,
-  redeemCode,
-  type RedeemCode,
+    loadRedeemCodes,
+    redeemCode,
+    type RedeemCode,
 } from "@/services/redeem-codes";
-import { getRemoteAssetSource } from "@/services/remote-assets";
 import {
-  claimAdReward,
-  getAdState,
-  loadAdRewards,
-  type AdReward,
-  type AdState,
+    claimAdReward,
+    getAdState,
+    loadAdRewards,
+    type AdReward,
+    type AdState,
 } from "@/services/watch-ads";
 import {
-  claimLoginReward,
-  getLoginRoadmapState,
-  loadLoginRewards,
-  type LoginReward,
-  type LoginRoadmapState,
+    claimLoginReward,
+    getLoginRoadmapState,
+    loadLoginRewards,
+    type LoginReward,
+    type LoginRoadmapState,
 } from "@/services/weekly-login";
 
 const eventBackdrop = require("@/assets/images/background_1.png");

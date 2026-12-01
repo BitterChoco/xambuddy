@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "@/services/storage";
 
 const DIAMOND_BALANCE_KEY = "wild-paw.diamond-balance";
 
@@ -14,7 +14,8 @@ export async function getDiamondBalance() {
   if (cachedBalance !== null) return cachedBalance;
 
   if (!balanceLoad) {
-    balanceLoad = AsyncStorage.getItem(DIAMOND_BALANCE_KEY)
+    balanceLoad = storage
+      .getItem(DIAMOND_BALANCE_KEY)
       .then((storedBalance) => {
         const parsedBalance = Number(storedBalance ?? 0);
         cachedBalance =
@@ -42,7 +43,7 @@ export function awardDiamonds(amount: number) {
 
   const update = updateQueue.then(async () => {
     const nextBalance = (await getDiamondBalance()) + reward;
-    await AsyncStorage.setItem(DIAMOND_BALANCE_KEY, String(nextBalance));
+    await storage.setItem(DIAMOND_BALANCE_KEY, String(nextBalance));
     cachedBalance = nextBalance;
     for (const listener of listeners) listener(nextBalance);
     return nextBalance;
@@ -64,7 +65,7 @@ export function spendDiamonds(amount: number) {
     if (currentBalance < cost) return false;
 
     const nextBalance = currentBalance - cost;
-    await AsyncStorage.setItem(DIAMOND_BALANCE_KEY, String(nextBalance));
+    await storage.setItem(DIAMOND_BALANCE_KEY, String(nextBalance));
     cachedBalance = nextBalance;
     for (const listener of listeners) listener(nextBalance);
     return true;
