@@ -1,0 +1,228 @@
+/** Item drop creation, pickup, and reward handling for survival mode. */
+
+import { dropConfig, type DropKind } from "@/constants/game-configuration";
+import { getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
+import {
+    ARENA_HEIGHT,
+    ARENA_WIDTH,
+    BOSS_CHEST_PICKUP_DELAY_MS,
+    HIGH_DAMAGE_DURATION,
+    RAPID_FIRE_DURATION,
+    SPEED_BOOST_DURATION,
+} from "@/game/modes/survival/survival-config";
+import { clamp } from "@/game/modes/survival/survival-math";
+import type {
+    ConsumableDrop,
+    DamageNumber,
+    Enemy,
+    PlayerState,
+} from "@/game/modes/survival/survival-types";
+
+export function makeEnemyDrops(
+  enemy: Enemy,
+  existingDrops: ConsumableDrop[] = [],
+): ConsumableDrop[] {
+  const placedDrops: ConsumableDrop[] = [...existingDrops];
+  const spawnedKinds = (Object.keys(dropConfig) as DropKind[]).filter(
+    (kind) =>
+      kind !== "chest" &&
+      dropConfig[kind].enabled &&
+      Math.random() < dropConfig[kind].dropChance,
+  );
+  const newDrops: ConsumableDrop[] = [];
+
+  for (const kind of spawnedKinds) {
+    const config = dropConfig[kind];
+    let x = enemy.x;
+    let y = enemy.y;
+    let attempts = 0;
+    while (
+      attempts < 24 &&
+      placedDrops.some(
+        (drop) =>
+          Math.hypot(drop.x - x, drop.y - y) <=
+          (dropConfig[drop.kind].iconSize + config.iconSize) / 2 + 4,
+      )
+    ) {
+      attempts += 1;
+      const angle = ((attempts - 1) * Math.PI) / 4;
+      const radius = 18 + Math.floor((attempts - 1) / 8) * 8;
+      x = clamp(enemy.x + Math.cos(angle) * radius, 0, ARENA_WIDTH);
+      y = clamp(enemy.y + Math.sin(angle) * radius, 0, ARENA_HEIGHT);
+    }
+    const nextDrop: ConsumableDrop = {
+      id: Date.now() + Math.random(),
+      kind,
+      x,
+      y,
+      life: config.stayDurationSeconds + config.flickerDurationSeconds,
+    };
+    placedDrops.push(nextDrop);
+    newDrops.push(nextDrop);
+  }
+
+  if (enemy.arenaBossId) {
+    const chestConfig = dropConfig.chest;
+    let x = enemy.x;
+    let y = enemy.y;
+    let attempts = 0;
+    while (
+      attempts < 24 &&
+      placedDrops.some(
+        (drop) =>
+          Math.hypot(drop.x - x, drop.y - y) <=
+          (dropConfig[drop.kind].iconSize + chestConfig.iconSize) / 2 + 4,
+      )
+    ) {
+      attempts += 1;
+      const angle = ((attempts - 1) * Math.PI) / 4;
+      const radius = 18 + Math.floor((attempts - 1) / 8) * 8;
+      x = clamp(enemy.x + Math.cos(angle) * radius, 0, ARENA_WIDTH);
+      y = clamp(enemy.y + Math.sin(angle) * radius, 0, ARENA_HEIGHT);
+    }
+    newDrops.push({
+      id: Date.now() + Math.random(),
+      kind: "chest",
+      x,
+      y,
+      life: chestConfig.stayDurationSeconds + chestConfig.flickerDurationSeconds,
+      pickupAvailableAt: Date.now() + BOSS_CHEST_PICKUP_DELAY_MS,
+    });
+  }
+  return newDrops;
+}
+
+export function advanceItemDrops(
+  drops: ConsumableDrop[],
+  player: PlayerState,
+  delta: number,
+) {
+  const remainingDrops: ConsumableDrop[] = [];
+  const damageNumbers: DamageNumber[] = [];
+  let nextPlayer = { ...player };
+  let rewardPopupTriggered = false;
+
+  for (const drop of drops) {
+    const config = dropConfig[drop.kind];
+    const life = drop.kind === "chest" ? drop.life : drop.life - delta;
+    if (life <= 0) continue;
+
+    const touchingPlayer =
+      !player.isDead &&
+      Math.hypot(drop.x - player.x, drop.y - player.y) <= config.pickupRadius;
+    if (
+      touchingPlayer &&
+      drop.kind === "chest" &&
+      Date.now() >= (drop.pickupAvailableAt ?? 0)
+    ) {
+      rewardPopupTriggered = true;
+      continue;
+    }
+    if (touchingPlayer && drop.kind === "heart") {
+      const heartConfig = dropConfig.heart;
+      if (nextPlayer.health < player.maxHealth) {
+        const buddyHealAmount = Math.round(
+          heartConfig.healAmount *
+            (1 + getBuddyBonus(player.buddyId, "healingReceived") / 100),
+        );
+        const healedAmount = Math.min(
+          buddyHealAmount,
+          player.maxHealth - nextPlayer.health,
+        );
+        nextPlayer.health += healedAmount;
+        damageNumbers.push({
+          id: Date.now() + Math.random(),
+          x: player.x,
+          y: player.y - player.radius - 16,
+          amount: healedAmount,
+          life: heartConfig.healPopupDurationSeconds,
+          target: "heal",
+        });
+      }
+      continue;
+    }
+    if (touchingPlayer && drop.kind === "grenade") {
+      const grenadeConfig = dropConfig.grenade;
+      const gained = Math.min(
+        grenadeConfig.amount,
+        grenadeConfig.inventoryCap - nextPlayer.grenades,
+      );
+      nextPlayer.grenades = Math.min(
+        grenadeConfig.inventoryCap,
+        nextPlayer.grenades + gained,
+      );
+      damageNumbers.push({
+        id: Date.now() + Math.random(),
+        x: player.x,
+        y: player.y - player.radius - 16,
+        amount: gained,
+        life: 1.2,
+        target: "grenadePickup",
+      });
+      continue;
+    }
+    if (touchingPlayer && drop.kind === "medkit") {
+      const medkitConfig = dropConfig.medkit;
+      const gained = Math.min(
+        medkitConfig.amount,
+        medkitConfig.inventoryCap - nextPlayer.heals,
+      );
+      nextPlayer.heals = Math.min(
+        medkitConfig.inventoryCap,
+        nextPlayer.heals + gained,
+      );
+      damageNumbers.push({
+        id: Date.now() + Math.random(),
+        x: player.x,
+        y: player.y - player.radius - 16,
+        amount: gained,
+        life: 1.2,
+        target: "medkitPickup",
+      });
+      continue;
+    }
+    if (touchingPlayer && drop.kind === "boots") {
+      nextPlayer.speedBoostTimer = SPEED_BOOST_DURATION;
+      damageNumbers.push({
+        id: Date.now() + Math.random(),
+        x: player.x,
+        y: player.y - player.radius - 16,
+        amount: 1,
+        life: 1.2,
+        target: "speedPickup",
+      });
+      continue;
+    }
+    if (touchingPlayer && drop.kind === "rapidFire") {
+      nextPlayer.rapidFireTimer = RAPID_FIRE_DURATION;
+      damageNumbers.push({
+        id: Date.now() + Math.random(),
+        x: player.x,
+        y: player.y - player.radius - 16,
+        amount: 1,
+        life: 1.2,
+        target: "rapidFirePickup",
+      });
+      continue;
+    }
+    if (touchingPlayer && drop.kind === "highDamage") {
+      nextPlayer.highDamageTimer = HIGH_DAMAGE_DURATION;
+      damageNumbers.push({
+        id: Date.now() + Math.random(),
+        x: player.x,
+        y: player.y - player.radius - 16,
+        amount: 1,
+        life: 1.2,
+        target: "highDamagePickup",
+      });
+      continue;
+    }
+    remainingDrops.push({ ...drop, life });
+  }
+  return {
+    drops: remainingDrops,
+    player: nextPlayer,
+    damageNumbers,
+    rewardPopupTriggered,
+  };
+}

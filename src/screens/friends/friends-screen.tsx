@@ -63,7 +63,7 @@ export default function FriendsScreen() {
   useEffect(() => {
     let isMounted = true;
     void storage
-      .load(FRIENDS_STORAGE_KEY)
+      .getItem(FRIENDS_STORAGE_KEY)
       .then((storedFriends) => {
         if (isMounted) setFriends(parseFriends(storedFriends));
       })
@@ -91,7 +91,7 @@ export default function FriendsScreen() {
     setIsSaving(true);
     setMessage("");
     try {
-      await storage.save(FRIENDS_STORAGE_KEY, JSON.stringify(nextFriends));
+      await storage.setItem(FRIENDS_STORAGE_KEY, JSON.stringify(nextFriends));
       setFriends(nextFriends);
       return true;
     } catch {

@@ -32,7 +32,7 @@ export function usePlayerProfile() {
       setProfileLoaded(false);
 
       void storage
-        .load(PROFILE_STORAGE_KEY)
+        .getItem(PROFILE_STORAGE_KEY)
         .then(async (storedProfile) => {
           if (!mounted || !storedProfile) return;
           const ownedInventory = await loadPlayerInventory();
@@ -70,11 +70,14 @@ export function usePlayerProfile() {
   useEffect(() => {
     if (!profileLoaded) return;
     void storage
-      .save(PROFILE_STORAGE_KEY, {
-        name: profileName,
-        picture: profilePicture,
-        border: profileBorder,
-      })
+      .setItem(
+        PROFILE_STORAGE_KEY,
+        JSON.stringify({
+          name: profileName,
+          picture: profilePicture,
+          border: profileBorder,
+        }),
+      )
       .catch(() => undefined);
   }, [profileBorder, profileLoaded, profileName, profilePicture]);
 

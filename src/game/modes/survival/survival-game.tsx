@@ -62,9 +62,7 @@ import {
 import { SurvivalArenaFrame } from "@/game/modes/survival/survival-arena-frame";
 import {
   advanceGrenadeProjectiles,
-  advanceItemDrops,
   applyPowerUp,
-  clamp,
   createPowerUpChoices,
   getActiveBuffs,
   getEffectiveFireCooldown,
@@ -111,6 +109,11 @@ import {
   WARP_TRANSITION_DURATION,
 } from "@/game/modes/survival/survival-config";
 import {
+  advanceItemDrops,
+  makeEnemyDrops,
+} from "@/game/modes/survival/survival-drops";
+import { clamp } from "@/game/modes/survival/survival-math";
+import {
   SurvivalPowerUpOverlay,
   SurvivalWarpOverlay,
 } from "@/game/modes/survival/survival-overlays";
@@ -121,7 +124,6 @@ import {
   SurvivalHud,
   SurvivalLobbyScreen,
 } from "@/game/modes/survival/survival-shared-ui";
-import { makeEnemyDrops } from "@/game/modes/survival/survival-spawner";
 import type {
   ConsumableDrop,
   DamageNumber,
@@ -135,14 +137,14 @@ import type {
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import { useSurvivalLoop } from "@/game/modes/survival/use-survival-loop";
 import { useSurvivalMultiplayer } from "@/game/modes/survival/use-survival-multiplayer";
+import { showRewardedAd } from "@/services/ads";
+import { getRemoteAssetSource } from "@/services/assets";
+import { createAppAudioPlayer } from "@/services/audio";
 import {
   createMultiplayerSocket,
   startLocalHostServer,
   stopLocalHostServer,
 } from "@/services/network";
-import { getRemoteAssetSource } from "@/services/assets";
-import { showRewardedAd } from "@/services/ads";
-import { createAppAudioPlayer, type AppAudioPlayer } from "@/services/audio";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -313,7 +315,7 @@ function getArenaBackground(wave: number) {
       ];
 }
 
-// clamp, getEffectivePlayerSpeed, getEffectiveFireCooldown are now imported from survival-combat.
+// Shared simulation math and combat helpers live in separate modules.
 
 function getEffectiveBulletDamage(player: PlayerState) {
   const attackDamage =
@@ -339,7 +341,7 @@ function getPlayerPopupStats(player: PlayerState) {
   const defenseBonus = getBuddyBonus(player.buddyId, "defense");
   const criticalBonus = getBuddyBonus(player.buddyId, "criticalChance");
   const combineBonuses = (...bonuses: string[]) =>
-    bonuses.filter(Boolean).join(" Ã‚Â· ");
+    bonuses.filter(Boolean).join(" · ");
 
   return [
     {
@@ -1081,7 +1083,7 @@ export function SurvivalGame({
   const knownBossPhaseRef = useRef<BossPhase>("idle");
   const knownBossHitIdRef = useRef(0);
   const bossLaughPlayerRef = useRef<ReturnType<
-    typeof createAudioPlayer
+    typeof createAppAudioPlayer
   > | null>(null);
   const hasDownedPlayer = game.player.isDead || !!game.joinPlayer?.isDead;
   const hasEquippedOrb =
@@ -1184,18 +1186,18 @@ export function SurvivalGame({
   }, []);
 
   useEffect(() => {
-    const playerShotPlayer = createAudioPlayer(playerShotSound);
-    const orbLaserPlayer = createAudioPlayer(orbLaserSound);
-    const grenadeExplosionPlayer = createAudioPlayer(grenadeExplosionSound);
+    const playerShotPlayer = createAppAudioPlayer(playerShotSound);
+    const orbLaserPlayer = createAppAudioPlayer(orbLaserSound);
+    const grenadeExplosionPlayer = createAppAudioPlayer(grenadeExplosionSound);
     const enemyHurtPlayers = enemyHurtSounds.map((sound) =>
-      createAudioPlayer(sound),
+      createAppAudioPlayer(sound),
     );
-    const enemyBossHurtPlayer = createAudioPlayer(enemyBossHurtSound);
-    const bossLaughPlayer = createAudioPlayer(bossLaughSound);
+    const enemyBossHurtPlayer = createAppAudioPlayer(enemyBossHurtSound);
+    const bossLaughPlayer = createAppAudioPlayer(bossLaughSound);
     bossLaughPlayer.volume = soundEffectsVolumeRef.current;
     bossLaughPlayerRef.current = bossLaughPlayer;
     const playerHurtPlayers = playerHurtSounds.map((sound) =>
-      createAudioPlayer(sound),
+      createAppAudioPlayer(sound),
     );
     playerShotPlayer.volume = soundEffectsVolumeRef.current;
     orbLaserPlayer.volume = soundEffectsVolumeRef.current * 0.7;
@@ -1610,23 +1612,25 @@ export function SurvivalGame({
     typeof setInterval
   > | null>(null);
   const playerShotPlayerRef = useRef<ReturnType<
-    typeof createAudioPlayer
+    typeof createAppAudioPlayer
   > | null>(null);
-  const orbLaserPlayerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(
+  const orbLaserPlayerRef = useRef<
+    ReturnType<typeof createAppAudioPlayer> | null
+  >(
     null,
   );
   const grenadeExplosionPlayerRef = useRef<ReturnType<
-    typeof createAudioPlayer
+    typeof createAppAudioPlayer
   > | null>(null);
-  const enemyHurtPlayersRef = useRef<ReturnType<typeof createAudioPlayer>[]>(
-    [],
-  );
+  const enemyHurtPlayersRef = useRef<
+    ReturnType<typeof createAppAudioPlayer>[]
+  >([]);
   const enemyBossHurtPlayerRef = useRef<ReturnType<
-    typeof createAudioPlayer
+    typeof createAppAudioPlayer
   > | null>(null);
-  const playerHurtPlayersRef = useRef<ReturnType<typeof createAudioPlayer>[]>(
-    [],
-  );
+  const playerHurtPlayersRef = useRef<
+    ReturnType<typeof createAppAudioPlayer>[]
+  >([]);
 
   useEffect(() => () => {
     if (explosionVibrationTimerRef.current) {
@@ -2143,12 +2147,8 @@ export function SurvivalGame({
           return;
         }
 
-        }
-
-       
-
         if (
-          message.type === "room-command" &&
+ message.type === "room-command" &&
           message.action === "pause-toggle"
         ) {
           setGame((previous) => ({
@@ -2976,7 +2976,7 @@ export function SurvivalGame({
             powerUpChoices.length > 0
               ? message
               : warpTransitionTimer > 0
-                ? `Warping to another location Ã‚Â· ${Math.ceil(warpTransitionTimer)}`
+                ? `Warping to another location · ${Math.ceil(warpTransitionTimer)}`
                 : waveCountdown > 0
                   ? `Wave ${previous.wave} starts in ${Math.ceil(waveCountdown)}`
                   : `Wave ${previous.wave} started!`,
@@ -3384,7 +3384,9 @@ export function SurvivalGame({
         delta,
       );
       enemies = grenadeUpdate.enemies;
-      itemDrops.push(...grenadeUpdate.itemDrops);
+      for (const defeatedEnemy of grenadeUpdate.defeatedEnemies) {
+        itemDrops.push(...makeEnemyDrops(defeatedEnemy, itemDrops));
+      }
       enemyDeathEffects.push(...grenadeUpdate.enemyDeathEffects);
       grenadeExplosions = [...grenadeExplosions, ...grenadeUpdate.explosions];
       damageNumbers.push(...grenadeUpdate.damageNumbers);
@@ -4324,7 +4326,7 @@ export function SurvivalGame({
             game.isRunning && (
               <View pointerEvents="box-none" style={styles.waveCountdownGroup}>
                 <Text pointerEvents="none" style={styles.waveCountdownOverlay}>
-                  WAVE {game.wave} Ã‚Â· STARTS IN{" "}
+                  WAVE {game.wave} · STARTS IN{" "}
                   {Math.ceil(game.waveCountdown)}
                 </Text>
 
@@ -4783,6 +4785,7 @@ export function SurvivalGame({
                   ],
                 },
               ]}
+            />
           )}
           {game.player.isDead && (
             <Text
@@ -4929,6 +4932,7 @@ export function SurvivalGame({
                   ],
                 },
               ]}
+            />
           )}
           {game.joinPlayer?.isDead && (
             <Text
@@ -5113,7 +5117,7 @@ export function SurvivalGame({
           !isMultiplayerLobby && (
             <View pointerEvents="none" style={styles.hostInfoFooter}>
               <Text style={styles.hostInfoFooterText}>
-                HOST Ã‚Â·{" "}
+                HOST ·{" "}
                 {hostAddressesToShare[0]?.address ??
                   hostIpAddress ??
                   "IP unavailable"}
@@ -6702,7 +6706,7 @@ const styles = StyleSheet.create({
   doubleRewardsMessage: {
     marginTop: 8,
     fontSize: 13,
-    fontWeight: "700,
+    fontWeight: "700",
     textAlign: "center",
   },
   doubleRewardsMessageSuccess: {

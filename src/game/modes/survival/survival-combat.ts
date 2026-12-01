@@ -1,6 +1,5 @@
 /** Pure combat helpers and power-up operations for the survival mode. */
 
-import { dropConfig } from "@/constants/game-configuration";
 import { getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
 import {
   applyEnemyHit,
@@ -11,16 +10,11 @@ import {
   GRENADE_BLAST_RADIUS,
   GRENADE_DAMAGE,
   GRENADE_SPEED,
-  HIGH_DAMAGE_DURATION,
   NORMAL_FIRE_COOLDOWN,
   RAPID_FIRE_COOLDOWN,
-  RAPID_FIRE_DURATION,
-  SPEED_BOOST_DURATION,
   SPEED_BOOST_MULTIPLIER,
 } from "@/game/modes/survival/survival-config";
-import { makeEnemyDrops } from "@/game/modes/survival/survival-spawner";
 import type {
-  ConsumableDrop,
   DamageNumber,
   Enemy,
   EnemyDeathEffect,
@@ -31,10 +25,6 @@ import type {
   PowerUpId,
   Vector,
 } from "@/game/modes/survival/survival-types";
-
-export function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
 
 export function normalize(vector: Vector): Vector {
   const length = Math.hypot(vector.x, vector.y) || 1;
@@ -164,141 +154,6 @@ export function getEffectiveFireCooldown(player: PlayerState) {
   );
 }
 
-export function advanceItemDrops(
-  drops: ConsumableDrop[],
-  player: PlayerState,
-  delta: number,
-) {
-  const remainingDrops: ConsumableDrop[] = [];
-  const damageNumbers: DamageNumber[] = [];
-  let nextPlayer = { ...player };
-  let rewardPopupTriggered = false;
-
-  for (const drop of drops) {
-    const config = dropConfig[drop.kind];
-    const life = drop.kind === "chest" ? drop.life : drop.life - delta;
-    if (life <= 0) continue;
-
-    const touchingPlayer =
-      !player.isDead &&
-      Math.hypot(drop.x - player.x, drop.y - player.y) <= config.pickupRadius;
-    if (
-      touchingPlayer &&
-      drop.kind === "chest" &&
-      Date.now() >= (drop.pickupAvailableAt ?? 0)
-    ) {
-      rewardPopupTriggered = true;
-      continue;
-    }
-    if (touchingPlayer && drop.kind === "heart") {
-      const heartConfig = dropConfig.heart;
-      if (nextPlayer.health < player.maxHealth) {
-        const buddyHealAmount = Math.round(
-          heartConfig.healAmount *
-            (1 + getBuddyBonus(player.buddyId, "healingReceived") / 100),
-        );
-        const healedAmount = Math.min(
-          buddyHealAmount,
-          player.maxHealth - nextPlayer.health,
-        );
-        nextPlayer.health += healedAmount;
-        damageNumbers.push({
-          id: Date.now() + Math.random(),
-          x: player.x,
-          y: player.y - player.radius - 16,
-          amount: healedAmount,
-          life: heartConfig.healPopupDurationSeconds,
-          target: "heal",
-        });
-      }
-      continue;
-    }
-    if (touchingPlayer && drop.kind === "grenade") {
-      const grenadeConfig = dropConfig.grenade;
-      const gained = Math.min(
-        grenadeConfig.amount,
-        grenadeConfig.inventoryCap - nextPlayer.grenades,
-      );
-      nextPlayer.grenades = Math.min(
-        grenadeConfig.inventoryCap,
-        nextPlayer.grenades + gained,
-      );
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: player.x,
-        y: player.y - player.radius - 16,
-        amount: gained,
-        life: 1.2,
-        target: "grenadePickup",
-      });
-      continue;
-    }
-    if (touchingPlayer && drop.kind === "medkit") {
-      const medkitConfig = dropConfig.medkit;
-      const gained = Math.min(
-        medkitConfig.amount,
-        medkitConfig.inventoryCap - nextPlayer.heals,
-      );
-      nextPlayer.heals = Math.min(
-        medkitConfig.inventoryCap,
-        nextPlayer.heals + gained,
-      );
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: player.x,
-        y: player.y - player.radius - 16,
-        amount: gained,
-        life: 1.2,
-        target: "medkitPickup",
-      });
-      continue;
-    }
-    if (touchingPlayer && drop.kind === "boots") {
-      nextPlayer.speedBoostTimer = SPEED_BOOST_DURATION;
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: player.x,
-        y: player.y - player.radius - 16,
-        amount: 1,
-        life: 1.2,
-        target: "speedPickup",
-      });
-      continue;
-    }
-    if (touchingPlayer && drop.kind === "rapidFire") {
-      nextPlayer.rapidFireTimer = RAPID_FIRE_DURATION;
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: player.x,
-        y: player.y - player.radius - 16,
-        amount: 1,
-        life: 1.2,
-        target: "rapidFirePickup",
-      });
-      continue;
-    }
-    if (touchingPlayer && drop.kind === "highDamage") {
-      nextPlayer.highDamageTimer = HIGH_DAMAGE_DURATION;
-      damageNumbers.push({
-        id: Date.now() + Math.random(),
-        x: player.x,
-        y: player.y - player.radius - 16,
-        amount: 1,
-        life: 1.2,
-        target: "highDamagePickup",
-      });
-      continue;
-    }
-    remainingDrops.push({ ...drop, life });
-  }
-  return {
-    drops: remainingDrops,
-    player: nextPlayer,
-    damageNumbers,
-    rewardPopupTriggered,
-  };
-}
-
 export function advanceGrenadeProjectiles(
   projectiles: GrenadeProjectile[],
   enemies: Enemy[],
@@ -307,7 +162,7 @@ export function advanceGrenadeProjectiles(
   const remainingProjectiles: GrenadeProjectile[] = [];
   const explosions: GrenadeExplosion[] = [];
   const enemyDeathEffects: EnemyDeathEffect[] = [];
-  const itemDrops: ConsumableDrop[] = [];
+  const defeatedEnemies: Enemy[] = [];
   const damageNumbers: DamageNumber[] = [];
   const nextEnemies = enemies.map((enemy) => ({ ...enemy }));
   let score = 0;
@@ -355,16 +210,16 @@ export function advanceGrenadeProjectiles(
       if (enemy.health <= 0) {
         score += getEnemyScoreReward(enemy);
         enemyDeathEffects.push(makeEnemyDeathEffect(enemy));
-        itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+        defeatedEnemies.push(enemy);
       }
     }
   }
   return {
     projectiles: remainingProjectiles,
     enemies: nextEnemies.filter((enemy) => enemy.health > 0),
+    defeatedEnemies,
     explosions,
     enemyDeathEffects,
-    itemDrops,
     damageNumbers,
     score,
   };

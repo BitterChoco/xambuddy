@@ -1,4 +1,5 @@
 import { storage } from "@/services/storage";
+import { useEffect, useState } from "react";
 
 import { awardCoins } from "@/constants/coin-wallet";
 import { awardDiamonds } from "@/constants/diamond-wallet";

@@ -52,12 +52,16 @@ export default function EventScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRedeeming, setIsRedeeming] = useState(false);
   const [weeklyRewards, setWeeklyRewards] = useState<LoginReward[]>([]);
+  const [isLoadingWeekly, setIsLoadingWeekly] = useState(true);
+  const [weeklyLoadError, setWeeklyLoadError] = useState("");
   const [weeklyState, setWeeklyState] = useState<LoginRoadmapState | null>(
     null,
   );
   const [weeklyMessage, setWeeklyMessage] = useState("");
   const [isClaimingWeekly, setIsClaimingWeekly] = useState(false);
   const [adRewards, setAdRewards] = useState<AdReward[]>([]);
+  const [isLoadingAdRewards, setIsLoadingAdRewards] = useState(true);
+  const [adRewardsLoadError, setAdRewardsLoadError] = useState("");
   const [adState, setAdState] = useState<AdState | null>(null);
   const [adMessage, setAdMessage] = useState("");
   const [adMessageStatus, setAdMessageStatus] = useState<
@@ -74,7 +78,14 @@ export default function EventScreen() {
         setAdRewards(rewards);
         setAdState(state);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (isMounted) {
+          setAdRewardsLoadError("Could not load watch ads rewards.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingAdRewards(false);
+      });
     return () => {
       isMounted = false;
     };
@@ -117,7 +128,14 @@ export default function EventScreen() {
         setWeeklyRewards(rewards);
         setWeeklyState(state);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (isMounted) {
+          setWeeklyLoadError("Could not load daily login rewards.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingWeekly(false);
+      });
     return () => {
       isMounted = false;
     };
@@ -271,11 +289,16 @@ export default function EventScreen() {
           >
             {activeTab === "events" ? (
               <View style={styles.eventsColumn}>
-                {weeklyRewards.length > 0 && weeklyState && (
-                  <View style={styles.weeklyPanel}>
-                    <Text style={styles.eventBadgeText}>
-                      DAILY LOGIN REWARDS
-                    </Text>
+                <View style={styles.weeklyPanel}>
+                  <Text style={styles.eventBadgeText}>DAILY LOGIN REWARDS</Text>
+                  {isLoadingWeekly ? (
+                    <View style={styles.panelLoading}>
+                      <ActivityIndicator color="#d9f99d" />
+                      <Text style={styles.panelLoadingText}>
+                        Loading daily rewards…
+                      </Text>
+                    </View>
+                  ) : weeklyRewards.length > 0 && weeklyState ? (
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -343,19 +366,31 @@ export default function EventScreen() {
                         );
                       })}
                     </ScrollView>
-                    {!!weeklyMessage && (
-                      <Text style={[styles.feedback, styles.successMessage]}>
-                        {weeklyMessage}
-                      </Text>
-                    )}
-                  </View>
-                )}
-                {adRewards.length > 0 && adState && (
-                  <View style={styles.weeklyPanel}>
-                    <Text style={styles.eventBadgeText}>WATCH ADS REWARDS</Text>
-                    <Text style={styles.adHint}>
-                      Claim in order. Resets every day.
+                  ) : (
+                    <Text style={styles.panelEmptyText}>
+                      {weeklyLoadError ||
+                        "No daily login rewards are available right now."}
                     </Text>
+                  )}
+                  {!!weeklyMessage && (
+                    <Text style={[styles.feedback, styles.successMessage]}>
+                      {weeklyMessage}
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.weeklyPanel}>
+                  <Text style={styles.eventBadgeText}>WATCH ADS REWARDS</Text>
+                  <Text style={styles.adHint}>
+                    Claim in order. Resets every day.
+                  </Text>
+                  {isLoadingAdRewards ? (
+                    <View style={styles.panelLoading}>
+                      <ActivityIndicator color="#d9f99d" />
+                      <Text style={styles.panelLoadingText}>
+                        Loading ad rewards…
+                      </Text>
+                    </View>
+                  ) : adRewards.length > 0 && adState ? (
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -440,22 +475,27 @@ export default function EventScreen() {
                         );
                       })}
                     </ScrollView>
-                    {!!adMessage && (
-                      <Text
-                        style={[
-                          styles.feedback,
-                          adMessageStatus === "error"
-                            ? styles.errorMessage
-                            : adMessageStatus === "loading"
-                              ? styles.loadingMessage
-                              : styles.successMessage,
-                        ]}
-                      >
-                        {adMessage}
-                      </Text>
-                    )}
-                  </View>
-                )}
+                  ) : (
+                    <Text style={styles.panelEmptyText}>
+                      {adRewardsLoadError ||
+                        "No watch ads rewards are available right now."}
+                    </Text>
+                  )}
+                  {!!adMessage && (
+                    <Text
+                      style={[
+                        styles.feedback,
+                        adMessageStatus === "error"
+                          ? styles.errorMessage
+                          : adMessageStatus === "loading"
+                            ? styles.loadingMessage
+                            : styles.successMessage,
+                      ]}
+                    >
+                      {adMessage}
+                    </Text>
+                  )}
+                </View>
                 <View style={styles.featuredEvent}>
                   <View style={styles.eventBadge}>
                     <Text style={styles.eventBadgeText}>
@@ -674,6 +714,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(163, 230, 53, 0.35)",
     backgroundColor: "rgba(15, 35, 25, 0.94)",
+  },
+  panelLoading: {
+    minHeight: 68,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  panelLoadingText: {
+    color: "#cbd5e1",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  panelEmptyText: {
+    marginTop: 12,
+    color: "#94a3b8",
+    fontSize: 11,
+    textAlign: "center",
   },
   adHint: { marginTop: 4, color: "#94a3b8", fontSize: 10 },
   roadmapRow: {

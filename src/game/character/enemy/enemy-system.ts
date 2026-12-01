@@ -131,6 +131,7 @@ export const BOSS_ATTACK_TELEGRAPH_DURATION = 1.35;
 export const BOSS_DASH_DURATION = 0.72;
 export const BOSS_DASH_SPEED = 520;
 export const BOSS_AREA_RADIUS = 74;
+const ARENA_BOSS_RADIUS = 54;
 
 export const BOSS_CHEST_CONFIG: ConsumableDropConfig = {
   stayDurationSeconds: BOSS_CHEST_LIFETIME,
@@ -278,7 +279,7 @@ export function makeEnemy(wave: number, id: number): Enemy {
   const bossBonus = isBoss ? 2.8 : 1;
   const level = getEnemyLevel(wave);
   const levelHealthMultiplier = 1 + (level - 1) * ENEMY_HEALTH_PER_LEVEL;
-  const radius = isBoss ? 28 : 15 + Math.random() * 7;
+  const radius = isBoss ? 34 : 15 + Math.random() * 7;
   const side = Math.floor(Math.random() * 4);
   let x = 0;
   let y = 0;
@@ -360,7 +361,7 @@ export function makeArenaBoss(
 ): Enemy {
   const entrancePoint =
     typeof sideOrEntrance === "string"
-      ? getBossEntryStart(sideOrEntrance, 42)
+      ? getBossEntryStart(sideOrEntrance, ARENA_BOSS_RADIUS)
       : sideOrEntrance;
   const encounterNumber = Math.max(1, Math.floor(wave / WAVES_PER_ARENA));
   const health = config.health + (encounterNumber - 1) * 250;
@@ -369,7 +370,7 @@ export function makeArenaBoss(
     imageAsset: getRandomEnemyImageAsset("boss"),
     x: entrancePoint.x,
     y: entrancePoint.y,
-    radius: 42,
+    radius: ARENA_BOSS_RADIUS,
     health,
     maxHealth: health,
     speed: 0,

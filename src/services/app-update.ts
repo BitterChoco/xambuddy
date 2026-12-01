@@ -4,10 +4,10 @@
  */
 
 import {
-  DownloadTask,
-  File,
-  Paths,
-  type DownloadPauseState,
+    DownloadTask,
+    File,
+    Paths,
+    type DownloadPauseState,
 } from "expo-file-system";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Network from "expo-network";
@@ -79,6 +79,22 @@ function compareVersions(first: string, second: string) {
   }
 
   return 0;
+}
+
+function cleanupInstalledApkDownloads(installedVersion: string) {
+  try {
+    for (const entry of Paths.document.list()) {
+      if (!(entry instanceof File)) continue;
+      const match = entry.name.match(
+        /^wild-paw-update-(\d+(?:\.\d+){1,3})(?:\.apk|\.part|\.json|-download\.json)$/,
+      );
+      if (match && compareVersions(match[1], installedVersion) <= 0) {
+        entry.delete();
+      }
+    }
+  } catch {
+    // Cleanup is best-effort and must not block app startup.
+  }
 }
 
 async function getManifest(onProgress: (progress: AppUpdateProgress) => void) {
@@ -291,6 +307,10 @@ export async function checkAndInstallAndroidUpdate(
   | { status: "install-required"; apkUri: string; version: string }
 > {
   if (Platform.OS !== "android") return { status: "current" };
+
+  // The installer hands off to Android; confirm success by comparing the installed
+  // version on the next launch, then remove that version's APK and sidecar files.
+  cleanupInstalledApkDownloads(installedVersion);
 
   const manifest = await getManifest(onProgress);
   if (compareVersions(manifest.version, installedVersion) <= 0) {

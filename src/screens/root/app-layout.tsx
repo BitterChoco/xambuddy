@@ -545,6 +545,19 @@ export default function RootLayout() {
                       ? "Calculating download size…"
                       : `${formatBytes(assetLoadingState.downloadedBytes)} / ${formatBytes(assetLoadingState.totalDownloadBytes)} downloaded`}
               </Text>
+              <Text
+                style={{
+                  color: "rgba(255,255,255,0.82)",
+                  marginTop: 4,
+                  fontSize: 10,
+                  textAlign: "right",
+                  textShadowColor: "rgba(0,0,0,0.95)",
+                  textShadowOffset: { width: 1, height: 1 },
+                  textShadowRadius: 3,
+                }}
+              >
+                App version {Application.nativeApplicationVersion ?? "Unavailable"}
+              </Text>
               {!isAppUpdateBlocking &&
                 Platform.OS !== "web" &&
                 assetLoadingState.totalDownloadBytes > 0 &&

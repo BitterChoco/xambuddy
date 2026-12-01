@@ -2,6 +2,7 @@ import { ControlLayoutEditor } from "@/components/control-layout-editor";
 import { BackIcon } from "@/components/ui/back-icon";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import Slider from "@react-native-community/slider";
+import * as Application from "expo-application";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -9,18 +10,18 @@ import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
-    createBattleControlPreset,
-    getBattleControlSettings,
-    getMusicVolume,
-    getSoundEffectsVolume,
-    getVibrationEnabled,
-    saveBattleControlSettings,
-    saveMusicVolume,
-    saveSoundEffectsVolume,
-    saveVibrationEnabled,
-    updateMusicVolume,
-    updateSoundEffectsVolume,
-    type BattleControlSettings,
+  createBattleControlPreset,
+  getBattleControlSettings,
+  getMusicVolume,
+  getSoundEffectsVolume,
+  getVibrationEnabled,
+  saveBattleControlSettings,
+  saveMusicVolume,
+  saveSoundEffectsVolume,
+  saveVibrationEnabled,
+  updateMusicVolume,
+  updateSoundEffectsVolume,
+  type BattleControlSettings,
 } from "@/constants/player-settings";
 import { getRemoteAssetSource } from "@/services/assets";
 
@@ -206,6 +207,17 @@ export default function SettingsScreen() {
                     trackColor={{ false: "#475569", true: "#16a34a" }}
                     thumbColor={vibrationEnabled ? "#dcfce7" : "#e2e8f0"}
                   />
+                </View>
+                <View style={styles.versionRow}>
+                  <View style={styles.optionCopy}>
+                    <Text style={styles.optionTitle}>App version</Text>
+                    <Text style={styles.optionDescription}>
+                      Installed version
+                    </Text>
+                  </View>
+                  <Text style={styles.versionValue}>
+                    {Application.nativeApplicationVersion ?? "Unavailable"}
+                  </Text>
                 </View>
               </View>
             ) : activeTab === "audio" ? (
@@ -504,6 +516,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+  },
+  versionRow: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(217, 249, 157, 0.14)",
+  },
+  versionValue: {
+    color: "#bef264",
+    fontSize: 12,
+    fontWeight: "900",
   },
   vibrationIcon: { width: 32, height: 32 },
   optionCopy: {

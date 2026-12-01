@@ -36,7 +36,25 @@ export type AssetLoadingState = {
 
 type ProgressCallback = (state: AssetLoadingState) => void;
 let availableAssetPaths = new Set<string>();
+let availableAssetEntries = new Map<string, ManifestFile>();
+let availableAssetManifestVersion = "";
 let hasLoadedAssetManifest = false;
+
+function setAvailableManifest(manifest: AssetManifest) {
+  availableAssetPaths = new Set(manifest.files.map((entry) => entry.path));
+  availableAssetEntries = new Map(
+    manifest.files.map((entry) => [entry.path, entry]),
+  );
+  availableAssetManifestVersion = manifest.version;
+  hasLoadedAssetManifest = true;
+}
+
+function getAssetRevision(path: string) {
+  const entry = availableAssetEntries.get(path);
+  return entry
+    ? (entry.sha256 ?? `${availableAssetManifestVersion}:${entry.size}`)
+    : "unversioned";
+}
 
 export function hasRemoteAsset(path: string) {
   return !hasLoadedAssetManifest || availableAssetPaths.has(path);
@@ -195,12 +213,24 @@ export function getEnemySpriteAssetSource(enemyPath: string) {
 
 export function getRemoteAssetSource(path: string) {
   const safePath = path.replace(/^\/+/, "");
-  const uri =
+  const localFile =
     Platform.OS === "web"
-      ? `${REMOTE_ASSET_BASE_URL}/${encodePath(safePath)}`
-      : new File(getAssetDirectory(), ...safePath.split("/")).uri;
+      ? null
+      : new File(getAssetDirectory(), ...safePath.split("/"));
 
-  return { uri };
+  return {
+    get uri() {
+      if (Platform.OS !== "web") return localFile!.uri;
+      const baseUri = `${REMOTE_ASSET_BASE_URL}/${encodePath(safePath)}`;
+      const revision = getAssetRevision(safePath);
+      return revision === "unversioned"
+        ? baseUri
+        : `${baseUri}?v=${encodeURIComponent(revision)}`;
+    },
+    get cacheKey() {
+      return `${safePath}:${getAssetRevision(safePath)}`;
+    },
+  };
 }
 
 export async function fetchRemoteAssetJson<T>(path: string): Promise<T> {
@@ -240,8 +270,7 @@ export async function loadRemoteAssets(onProgress: ProgressCallback) {
       throw new Error(`Manifest request failed with HTTP ${response.status}.`);
     }
     const manifest = validateManifest(await response.json());
-    availableAssetPaths = new Set(manifest.files.map((entry) => entry.path));
-    hasLoadedAssetManifest = true;
+    setAvailableManifest(manifest);
     onProgress({
       progress: 100,
       detail: `Release ${manifest.version} is ready; web images load on demand.`,
@@ -257,8 +286,7 @@ export async function loadRemoteAssets(onProgress: ProgressCallback) {
   }
 
   const manifest = await getManifest(onProgress);
-  availableAssetPaths = new Set(manifest.files.map((entry) => entry.path));
-  hasLoadedAssetManifest = true;
+  setAvailableManifest(manifest);
   const dataDirectory = getDataDirectory();
   const assetDirectory = getAssetDirectory();
   assetDirectory.create({ idempotent: true, intermediates: true });
