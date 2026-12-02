@@ -1,3 +1,4 @@
+import { ARENA_HEIGHT, ARENA_WIDTH } from "@/game/modes/survival/survival-config";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -6,15 +7,30 @@ import { View } from "react-native";
 export function SurvivalArenaFrame({
   styles,
   scale,
+  cameraX,
+  cameraY,
   children,
 }: {
   styles: SurvivalUiStyles;
   scale: number;
+  cameraX: number;
+  cameraY: number;
   children: ReactNode;
 }) {
   return (
     <View style={styles.arenaStage}>
-      <View style={[styles.arena, { transform: [{ scale }] }]}>{children}</View>
+      <View
+        style={[
+          styles.arena,
+          {
+            left: cameraX + (ARENA_WIDTH * (scale - 1)) / 2,
+            top: cameraY + (ARENA_HEIGHT * (scale - 1)) / 2,
+            transform: [{ scale }],
+          },
+        ]}
+      >
+        {children}
+      </View>
     </View>
   );
 }

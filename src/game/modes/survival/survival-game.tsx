@@ -23,6 +23,7 @@ import {
 } from "@/constants/player-settings";
 import { getBuddy, getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
 import {
+  ARENA_FENCE_PADDING,
   ARENA_HEIGHT,
   ARENA_WIDTH,
   BOSS_AREA_RADIUS,
@@ -40,6 +41,7 @@ import {
   getWaveEnemyCount as getBaseWaveEnemyCount,
   getBossEntryStart,
   getEnemyScoreReward,
+  isInsideArenaFence,
   makeArenaBoss,
   makeBossAddEnemy,
   makeEnemy,
@@ -71,6 +73,7 @@ import {
   type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
 import {
+  AUTO_AIM_RANGE,
   BOSS_ADD_COUNT,
   BOSS_ADD_FIRST_WARNING_DELAY,
   BOSS_ADD_WARNING_DURATION,
@@ -81,6 +84,7 @@ import {
   BULLET_SPEED,
   DASH_COOLDOWN,
   DEFAULT_GRENADE_RANGE,
+  ENTITY_VISUAL_SCALE,
   GHOST_SIZE,
   GRENADE_BLAST_RADIUS,
   GRENADE_MAX_RANGE,
@@ -319,7 +323,7 @@ function getArenaBackground(wave: number) {
 
 function getEffectiveBulletDamage(player: PlayerState) {
   const attackDamage =
-    20 *
+    10 *
     (1 + getBuddyBonus(player.buddyId, "attack") / 100) *
     (1 + player.upgrades.damagePercent / 100) *
     (player.highDamageTimer > 0 ? HIGH_DAMAGE_MULTIPLIER : 1);
@@ -546,12 +550,19 @@ function getOrbSideAfterDelta(player: PlayerState, delta: number) {
 }
 
 function getOrbPosition(player: PlayerState, animationTime = 0) {
-  const horizontalFloat = Math.sin(animationTime * 0.65) * 7;
-  const verticalFloat = Math.sin(animationTime * 1.15) * 4;
+  const horizontalFloat =
+    Math.sin(animationTime * 0.65) * 7 * ENTITY_VISUAL_SCALE;
+  const verticalFloat =
+    Math.sin(animationTime * 1.15) * 4 * ENTITY_VISUAL_SCALE;
 
   return {
-    x: player.x + player.orbSide * (27 + horizontalFloat),
-    y: player.y - player.radius - 25 + verticalFloat,
+    x:
+      player.x +
+      player.orbSide * (27 * ENTITY_VISUAL_SCALE + horizontalFloat),
+    y:
+      player.y -
+      (player.radius + 25) * ENTITY_VISUAL_SCALE +
+      verticalFloat,
   };
 }
 
@@ -565,10 +576,10 @@ function getBuddyPosition(player: PlayerState, animationTime = 0) {
     const seed = Math.sin((index + seedOffset) * 127.1) * 43758.5453;
     const random = seed - Math.floor(seed);
     const angle = random * Math.PI * 2;
-    const radius = 18 + random * 14;
+    const radius = (18 + random * 14) * ENTITY_VISUAL_SCALE;
     return {
       x: Math.cos(angle) * radius,
-      y: 22 + Math.sin(angle) * radius * 0.25,
+      y: 22 * ENTITY_VISUAL_SCALE + Math.sin(angle) * radius * 0.25,
     };
   };
   const current = waypoint(step);
@@ -601,6 +612,7 @@ function fireOrbAtNearestEnemy(
     .filter(
       (enemy) =>
         enemy.health > 0 &&
+        isInsideArenaFence(enemy, enemy.radius) &&
         Math.hypot(enemy.x - orbPosition.x, enemy.y - orbPosition.y) <=
           ORB_ATTACK_RANGE,
     )
@@ -686,7 +698,7 @@ function createInitialGame(
     player: createPlayer(
       "host",
       selectedHero,
-      ARENA_WIDTH / 2 - 20,
+      ARENA_WIDTH / 2,
       ARENA_HEIGHT / 2,
       undefined,
       selectedSkinColor,
@@ -770,13 +782,13 @@ function applyPlayerAction(
       ...player,
       x: clamp(
         player.x + dashDirection.x * 70,
-        player.radius,
-        ARENA_WIDTH - player.radius,
+        ARENA_FENCE_PADDING + player.radius,
+        ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
       ),
       y: clamp(
         player.y + dashDirection.y * 70,
-        player.radius,
-        ARENA_HEIGHT - player.radius,
+        ARENA_FENCE_PADDING + player.radius,
+        ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
       ),
       facing: dashDirection,
       visualFacing: getPlayerVisualFacing(player.visualFacing, dashDirection.x),
@@ -940,6 +952,7 @@ export function SurvivalGame({
     "loading" | "success" | "error" | null
   >(null);
   const [isFireHeld, setIsFireHeld] = useState(false);
+  const [autoFireEnabled, setAutoFireEnabled] = useState(true);
   const [ghostAnimationTime, setGhostAnimationTime] = useState(0);
   const [selectedWeapon, setSelectedWeapon] = useState<"gun" | "grenade">(
     "gun",
@@ -978,7 +991,14 @@ export function SurvivalGame({
   } = multiplayer;
   const { width, height } = useWindowDimensions();
   const controlPositionStyle = (
-    controlId: "joystick" | "fire" | "gun" | "grenade" | "heal" | "dash",
+    controlId:
+      | "joystick"
+      | "fire"
+      | "gun"
+      | "grenade"
+      | "heal"
+      | "dash"
+      | "autoFire",
     controlWidth: number,
     controlHeight: number,
   ) => {
@@ -1569,11 +1589,44 @@ export function SurvivalGame({
       ? REVIVE_DURATION
       : 0;
   const arenaScale = useMemo(() => {
-    return Math.max(0.1, Math.min(width / ARENA_WIDTH, height / ARENA_HEIGHT));
+    return Math.max(width / ARENA_WIDTH, height / ARENA_HEIGHT) * 1.55;
   }, [width, height]);
+  const fenceGlow = {
+    top:
+      localPlayer.y <=
+      ARENA_FENCE_PADDING + localPlayer.radius + 24,
+    right:
+      localPlayer.x >=
+      ARENA_WIDTH - ARENA_FENCE_PADDING - localPlayer.radius - 24,
+    bottom:
+      localPlayer.y >=
+      ARENA_HEIGHT - ARENA_FENCE_PADDING - localPlayer.radius - 24,
+    left:
+      localPlayer.x <=
+      ARENA_FENCE_PADDING + localPlayer.radius + 24,
+  };
+  const fencePulseOpacity =
+    0.45 + (Math.sin(ghostAnimationTime * 6) + 1) * 0.25;
+  const arenaCamera = useMemo(() => {
+    const scaledArenaWidth = ARENA_WIDTH * arenaScale;
+    const scaledArenaHeight = ARENA_HEIGHT * arenaScale;
+    return {
+      x: clamp(
+        width / 2 - localPlayer.x * arenaScale,
+        width - scaledArenaWidth,
+        0,
+      ),
+      y: clamp(
+        height / 2 - localPlayer.y * arenaScale,
+        height - scaledArenaHeight,
+        0,
+      ),
+    };
+  }, [arenaScale, height, localPlayer.x, localPlayer.y, width]);
   const movementRef = useRef<Vector>({ x: 0, y: 0 });
   const lastJoystickVisualUpdateRef = useRef(0);
   const aimRef = useRef<Vector>({ x: 1, y: 0 });
+  const autoFireTargetRef = useRef<Vector | null>(null);
   const selectedWeaponRef = useRef<"gun" | "grenade">("gun");
   const grenadeAimRef = useRef<{
     active: boolean;
@@ -2245,7 +2298,10 @@ export function SurvivalGame({
           input: {
             movement: movementRef.current,
             aim: aimRef.current,
-            firing: isFireHeld && selectedWeaponRef.current === "gun",
+            firing:
+              selectedWeaponRef.current === "gun" &&
+              (isFireHeld ||
+                (autoFireEnabled && autoFireTargetRef.current !== null)),
             weapon: selectedWeaponRef.current,
             grenadeAiming: grenadeAimRef.current.active,
             grenadeRange: grenadeAimRef.current.range,
@@ -2259,6 +2315,7 @@ export function SurvivalGame({
     return () => clearInterval(interval);
   }, [
     isFireHeld,
+    autoFireEnabled,
     isLocalMultiplayer,
     multiplayerRole,
     multiplayerSocketRef,
@@ -2544,6 +2601,14 @@ export function SurvivalGame({
     selectedWeaponRef.current = weapon;
     setSelectedWeapon(weapon);
     setIsFireHeld(false);
+    if (weapon === "gun" && autoFireEnabled && autoFireTargetRef.current) {
+      const direction = normalize({
+        x: autoFireTargetRef.current.x - localPlayer.x,
+        y: autoFireTargetRef.current.y - localPlayer.y,
+      });
+      aimRef.current = direction;
+      setAimDirection(direction);
+    }
     if (grenadeAimRef.current.active) {
       grenadeAimRef.current.active = false;
       setGrenadeAim(null);
@@ -2602,6 +2667,55 @@ export function SurvivalGame({
     const delta = Math.min((timestamp - lastFrame) / 1000 || 0.016, 0.033);
     lastSimulationFrameRef.current = timestamp;
 
+    const canAutoFire =
+      autoFireEnabled &&
+      game.isRunning &&
+      !game.isPaused &&
+      game.powerUpChoices.length === 0 &&
+      !localPlayer.isDead &&
+      !isLocalPlayerReviving;
+    const autoAimRangeSquared = AUTO_AIM_RANGE * AUTO_AIM_RANGE;
+    const autoAimTarget = canAutoFire
+      ? game.enemies.reduce<Enemy | null>((nearest, enemy) => {
+          if (
+            enemy.health <= 0 ||
+            !isInsideArenaFence(enemy, enemy.radius)
+          ) {
+            return nearest;
+          }
+          const dx = enemy.x - localPlayer.x;
+          const dy = enemy.y - localPlayer.y;
+          const distanceSquared = dx * dx + dy * dy;
+          if (distanceSquared > autoAimRangeSquared) return nearest;
+          if (!nearest) return enemy;
+          const nearestX = nearest.x - localPlayer.x;
+          const nearestY = nearest.y - localPlayer.y;
+          return distanceSquared < nearestX * nearestX + nearestY * nearestY
+            ? enemy
+            : nearest;
+        }, null)
+      : null;
+    autoFireTargetRef.current = autoAimTarget
+      ? { x: autoAimTarget.x, y: autoAimTarget.y }
+      : null;
+    if (autoAimTarget && selectedWeaponRef.current === "gun") {
+      const direction = normalize({
+        x: autoAimTarget.x - localPlayer.x,
+        y: autoAimTarget.y - localPlayer.y,
+      });
+      aimRef.current = direction;
+      setAimDirection((current) =>
+        Math.abs(current.x - direction.x) > 0.01 ||
+        Math.abs(current.y - direction.y) > 0.01
+          ? direction
+          : current,
+      );
+    }
+    const shouldAutoFire =
+      autoFireEnabled &&
+      selectedWeaponRef.current === "gun" &&
+      autoFireTargetRef.current !== null;
+
     if (isLocalMultiplayer && multiplayerRole === "join") {
       setGame((previous) => {
         const player = previous.joinPlayer;
@@ -2651,15 +2765,15 @@ export function SurvivalGame({
               player.x +
                 movement.x * effectiveSpeed * delta +
                 knockbackX * delta,
-              player.radius,
-              ARENA_WIDTH - player.radius,
+              ARENA_FENCE_PADDING + player.radius,
+              ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
             ),
             y: clamp(
               player.y +
                 movement.y * effectiveSpeed * delta +
                 knockbackY * delta,
-              player.radius,
-              ARENA_HEIGHT - player.radius,
+              ARENA_FENCE_PADDING + player.radius,
+              ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
             ),
             facing,
             visualFacing: getPlayerVisualFacing(
@@ -2737,15 +2851,15 @@ export function SurvivalGame({
           player.x +
             moveVector.x * effectiveSpeed * delta +
             (player.knockbackX ?? 0) * delta,
-          player.radius,
-          ARENA_WIDTH - player.radius,
+          ARENA_FENCE_PADDING + player.radius,
+          ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
         );
         player.y = clamp(
           player.y +
             moveVector.y * effectiveSpeed * delta +
             (player.knockbackY ?? 0) * delta,
-          player.radius,
-          ARENA_HEIGHT - player.radius,
+          ARENA_FENCE_PADDING + player.radius,
+          ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
         );
         player.facing = normalize(aimRef.current);
         player.visualFacing = getPlayerVisualFacing(
@@ -2763,15 +2877,15 @@ export function SurvivalGame({
           joinPlayer.x +
             guestMove.x * guestEffectiveSpeed * delta +
             (joinPlayer.knockbackX ?? 0) * delta,
-          joinPlayer.radius,
-          ARENA_WIDTH - joinPlayer.radius,
+          ARENA_FENCE_PADDING + joinPlayer.radius,
+          ARENA_WIDTH - ARENA_FENCE_PADDING - joinPlayer.radius,
         );
         joinPlayer.y = clamp(
           joinPlayer.y +
             guestMove.y * guestEffectiveSpeed * delta +
             (joinPlayer.knockbackY ?? 0) * delta,
-          joinPlayer.radius,
-          ARENA_HEIGHT - joinPlayer.radius,
+          ARENA_FENCE_PADDING + joinPlayer.radius,
+          ARENA_HEIGHT - ARENA_FENCE_PADDING - joinPlayer.radius,
         );
         joinPlayer.facing = normalize(remoteInputRef.current.aim);
         joinPlayer.visualFacing = getPlayerVisualFacing(
@@ -2834,7 +2948,7 @@ export function SurvivalGame({
         let fireCooldown = Math.max(0, previous.fireCooldown - delta);
 
         if (
-          isFireHeld &&
+          (isFireHeld || shouldAutoFire) &&
           selectedWeaponRef.current === "gun" &&
           !player.isDead &&
           !hostIsReviving &&
@@ -3103,7 +3217,8 @@ export function SurvivalGame({
               for (const candidate of livingPlayers) {
                 if (
                   Math.hypot(candidate.x - target.x, candidate.y - target.y) <=
-                  BOSS_AREA_RADIUS + candidate.radius
+                  BOSS_AREA_RADIUS +
+                    candidate.radius * 1.3 * ENTITY_VISUAL_SCALE
                 ) {
                   const damage =
                     config.areaDamage *
@@ -3171,6 +3286,7 @@ export function SurvivalGame({
         enemies: previous.enemies,
         livingPlayers,
         delta,
+        collisionScale: ENTITY_VISUAL_SCALE,
         bossPhase,
         previousBossPhase: previous.bossPhase,
         bossPhaseTimer,
@@ -3208,6 +3324,7 @@ export function SurvivalGame({
         projectiles: bossProjectiles,
         livingPlayers,
         delta,
+        collisionScale: ENTITY_VISUAL_SCALE,
         getDefenseMultiplier: (buddyId) =>
           1 - getBuddyBonus(buddyId, "defense") / 100,
       });
@@ -3231,7 +3348,7 @@ export function SurvivalGame({
 
       let fireCooldown = Math.max(0, player.fireCooldown - delta);
       if (
-        isFireHeld &&
+        (isFireHeld || shouldAutoFire) &&
         selectedWeaponRef.current === "gun" &&
         previous.isRunning &&
         !previous.isPaused &&
@@ -3328,14 +3445,18 @@ export function SurvivalGame({
           if (bulletHitIds.has(bullet.id)) {
             continue;
           }
+          if (!isInsideArenaFence(enemy, enemy.radius)) {
+            continue;
+          }
 
           const dx = bullet.x - enemy.x;
           const dy = bullet.y - enemy.y;
           const hitDistanceSquared = dx * dx + dy * dy;
-          const radiusSum = bullet.radius + enemy.radius;
+          const radiusSum =
+            (bullet.radius + enemy.radius) * ENTITY_VISUAL_SCALE;
 
           if (hitDistanceSquared <= radiusSum * radiusSum) {
-            enemy = applyEnemyHit(enemy, bullet, enemy.isBoss ? 40 : 260);
+            enemy = applyEnemyHit(enemy, bullet, enemy.isBoss ? 20 : 130);
             enemy.health -= bullet.damage;
             enemy.bulletImpactTimer = BULLET_IMPACT_DURATION;
             bulletHitIds.add(bullet.id);
@@ -3489,7 +3610,9 @@ export function SurvivalGame({
         for (const enemy of enemies) {
           const dx = currentPlayer.x - enemy.x;
           const dy = currentPlayer.y - enemy.y;
-          const hitRange = currentPlayer.radius + enemy.radius + 4;
+          const hitRange =
+            (currentPlayer.radius * 1.3 + enemy.radius) *
+            ENTITY_VISUAL_SCALE;
           if (dx * dx + dy * dy < hitRange * hitRange) {
             if (
               Math.random() * 100 >=
@@ -4081,6 +4204,11 @@ export function SurvivalGame({
     simultaneousWith: joystickGesture,
     onActivate: triggerDash,
   });
+  const autoFireGesture = useTapGesture({
+    runOnJS: true,
+    simultaneousWith: joystickGesture,
+    onActivate: () => setAutoFireEnabled((enabled) => !enabled),
+  });
 
   const arenaBossConfig = getArenaBossById(game.bossConfigId);
   const arenaBoss = game.enemies.find(
@@ -4125,16 +4253,50 @@ export function SurvivalGame({
   return (
     <SafeAreaView style={styles.safeArea} edges={[]}>
       <View style={styles.container}>
-        <Image
-          source={getArenaBackground(game.arenaBackgroundWave)}
-          style={styles.arenaBackground}
-          contentFit="cover"
-          pointerEvents="none"
-        />
         <SurvivalArenaFrame
           styles={styles as unknown as SurvivalUiStyles}
           scale={arenaScale}
+          cameraX={arenaCamera.x}
+          cameraY={arenaCamera.y}
         >
+          <Image
+            source={getArenaBackground(game.arenaBackgroundWave)}
+            style={styles.arenaBackground}
+            contentFit="cover"
+            pointerEvents="none"
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.arenaFenceEdge,
+              styles.arenaFenceTop,
+              { opacity: fenceGlow.top ? fencePulseOpacity : 0 },
+            ]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.arenaFenceEdge,
+              styles.arenaFenceRight,
+              { opacity: fenceGlow.right ? fencePulseOpacity : 0 },
+            ]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.arenaFenceEdge,
+              styles.arenaFenceBottom,
+              { opacity: fenceGlow.bottom ? fencePulseOpacity : 0 },
+            ]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.arenaFenceEdge,
+              styles.arenaFenceLeft,
+              { opacity: fenceGlow.left ? fencePulseOpacity : 0 },
+            ]}
+          />
           {game.bossPhase === "warning" && game.isRunning && (
             <View
               pointerEvents="none"
@@ -4313,6 +4475,7 @@ export function SurvivalGame({
                     transform: [
                       { rotate: `${projectileAngle}rad` },
                       { scaleY: -1 },
+                      { scale: ENTITY_VISUAL_SCALE },
                     ],
                   },
                 ]}
@@ -4325,11 +4488,6 @@ export function SurvivalGame({
             game.warpTransitionTimer <= 0 &&
             game.isRunning && (
               <View pointerEvents="box-none" style={styles.waveCountdownGroup}>
-                <Text pointerEvents="none" style={styles.waveCountdownOverlay}>
-                  WAVE {game.wave} · STARTS IN{" "}
-                  {Math.ceil(game.waveCountdown)}
-                </Text>
-
                 {isBossCountdownWave &&
                   isLocalMultiplayer &&
                   multiplayerRole === "join" && (
@@ -4414,7 +4572,7 @@ export function SurvivalGame({
                       styles.grenadeAimDash,
                       {
                         left: x - 5,
-                        top: y - 2,
+                        top: y - 0.75,
                         transform: [
                           {
                             rotate: `${Math.atan2(grenadePreview.direction.y, grenadePreview.direction.x)}rad`,
@@ -4453,7 +4611,7 @@ export function SurvivalGame({
                       styles.grenadeAimAreaDash,
                       {
                         left: x - 5,
-                        top: y - 1.5,
+                        top: y - 0.75,
                         transform: [{ rotate: `${angle + Math.PI / 2}rad` }],
                         backgroundColor: grenadePreview.cancelTargeted
                           ? "#ef4444"
@@ -4483,6 +4641,7 @@ export function SurvivalGame({
                   top: bullet.y - 9,
                   transform: [
                     { rotate: `${Math.atan2(bullet.vy, bullet.vx)}rad` },
+                    { scale: ENTITY_VISUAL_SCALE },
                   ],
                 },
               ]}
@@ -4493,17 +4652,35 @@ export function SurvivalGame({
             <View
               key={explosion.id}
               pointerEvents="none"
-              style={[
-                styles.grenadeExplosion,
-                {
-                  left: explosion.x - explosion.radius,
-                  top: explosion.y - explosion.radius,
-                  width: explosion.radius * 2,
-                  height: explosion.radius * 2,
-                  opacity: explosion.life / 0.3,
-                },
-              ]}
-            />
+              style={StyleSheet.absoluteFill}
+            >
+              <View
+                style={[
+                  styles.grenadeExplosion,
+                  {
+                    left: explosion.x - explosion.radius,
+                    top: explosion.y - explosion.radius,
+                    width: explosion.radius * 2,
+                    height: explosion.radius * 2,
+                    opacity: explosion.life / 0.3,
+                  },
+                ]}
+              />
+              <Image
+                source={smokeImage}
+                contentFit="contain"
+                style={[
+                  styles.grenadeSmokeImage,
+                  {
+                    left: explosion.x - explosion.radius,
+                    top: explosion.y - explosion.radius,
+                    width: explosion.radius * 2,
+                    height: explosion.radius * 2,
+                    opacity: Math.min(0.9, explosion.life / 0.3),
+                  },
+                ]}
+              />
+            </View>
           ))}
 
           {game.grenadeProjectiles.map((projectile) => (
@@ -4517,7 +4694,10 @@ export function SurvivalGame({
                 {
                   left: projectile.x - 12,
                   top: projectile.y - 12,
-                  transform: [{ rotate: `${projectile.elapsed * 2}rad` }],
+                  transform: [
+                    { rotate: `${projectile.elapsed * 2}rad` },
+                    { scale: ENTITY_VISUAL_SCALE },
+                  ],
                 },
               ]}
             />
@@ -4538,7 +4718,10 @@ export function SurvivalGame({
                 drop.life,
             );
             const bounceOffset =
-              Math.sin(dropAge * 12) * Math.exp(-dropAge * 5) * 10;
+              Math.sin(dropAge * 12) *
+              Math.exp(-dropAge * 5) *
+              10 *
+              ENTITY_VISUAL_SCALE;
             const isFlickering =
               drop.life <= dropItemConfig.flickerDurationSeconds;
             const flickerInterval = Math.max(
@@ -4582,7 +4765,10 @@ export function SurvivalGame({
                     top: drop.y - dropItemConfig.iconSize / 2,
                     width: dropItemConfig.iconSize,
                     height: dropItemConfig.iconSize,
-                    transform: [{ translateY: -bounceOffset }],
+                    transform: [
+                      { translateY: -bounceOffset },
+                      { scale: ENTITY_VISUAL_SCALE },
+                    ],
                   },
                 ]}
               >
@@ -4662,7 +4848,10 @@ export function SurvivalGame({
                     top: (beam.startY + beam.endY) / 2 - 7,
                     width: distance,
                     opacity: beam.life / ORB_BEAM_DURATION,
-                    transform: [{ rotate: `${angle}rad` }],
+                    transform: [
+                      { rotate: `${angle}rad` },
+                      { scaleY: ENTITY_VISUAL_SCALE },
+                    ],
                   },
                 ]}
               />
@@ -4700,8 +4889,12 @@ export function SurvivalGame({
                       .y - 12,
                   transform: [
                     {
-                      translateY: Math.sin(ghostAnimationTime * 8) * 1.5,
+                      translateY:
+                        Math.sin(ghostAnimationTime * 8) *
+                        1.5 *
+                        ENTITY_VISUAL_SCALE,
                     },
+                    { scale: ENTITY_VISUAL_SCALE },
                   ],
                 },
               ]}
@@ -4771,17 +4964,27 @@ export function SurvivalGame({
                 styles.playerGhost,
                 {
                   left: game.player.x - GHOST_SIZE / 2,
-                  top: game.player.y - game.player.radius - GHOST_SIZE + 2,
+                  top:
+                    game.player.y -
+                    (game.player.radius + GHOST_SIZE - 2) *
+                      ENTITY_VISUAL_SCALE,
                   transform: [
                     {
-                      translateX: Math.sin(ghostAnimationTime * 2.4) * 12,
+                      translateX:
+                        Math.sin(ghostAnimationTime * 2.4) *
+                        12 *
+                        ENTITY_VISUAL_SCALE,
                     },
                     {
-                      translateY: Math.sin(ghostAnimationTime * 4.2) * 3,
+                      translateY:
+                        Math.sin(ghostAnimationTime * 4.2) *
+                        3 *
+                        ENTITY_VISUAL_SCALE,
                     },
                     {
                       scaleX: Math.cos(ghostAnimationTime * 2.4) >= 0 ? -1 : 1,
                     },
+                    { scale: ENTITY_VISUAL_SCALE },
                   ],
                 },
               ]}
@@ -4791,7 +4994,10 @@ export function SurvivalGame({
             <Text
               style={[
                 styles.playerDownLabel,
-                { left: game.player.x - 24, top: game.player.y + 20 },
+                {
+                  left: game.player.x - 24,
+                  top: game.player.y + 20 * ENTITY_VISUAL_SCALE,
+                },
               ]}
             >
               DOWN
@@ -4835,8 +5041,11 @@ export function SurvivalGame({
                       transform: [
                         {
                           translateY:
-                            Math.sin(ghostAnimationTime * 8 + 1) * 1.5,
+                            Math.sin(ghostAnimationTime * 8 + 1) *
+                            1.5 *
+                            ENTITY_VISUAL_SCALE,
                         },
+                        { scale: ENTITY_VISUAL_SCALE },
                       ],
                     },
                   ]}
@@ -4913,15 +5122,21 @@ export function SurvivalGame({
                 {
                   left: game.joinPlayer.x - GHOST_SIZE / 2,
                   top:
-                    game.joinPlayer.y - game.joinPlayer.radius - GHOST_SIZE + 2,
+                    game.joinPlayer.y -
+                    (game.joinPlayer.radius + GHOST_SIZE - 2) *
+                      ENTITY_VISUAL_SCALE,
                   transform: [
                     {
                       translateX:
-                        Math.sin(ghostAnimationTime * 2.4 + Math.PI) * 12,
+                        Math.sin(ghostAnimationTime * 2.4 + Math.PI) *
+                        12 *
+                        ENTITY_VISUAL_SCALE,
                     },
                     {
                       translateY:
-                        Math.sin(ghostAnimationTime * 4.2 + Math.PI) * 3,
+                        Math.sin(ghostAnimationTime * 4.2 + Math.PI) *
+                        3 *
+                        ENTITY_VISUAL_SCALE,
                     },
                     {
                       scaleX:
@@ -4929,6 +5144,7 @@ export function SurvivalGame({
                           ? -1
                           : 1,
                     },
+                    { scale: ENTITY_VISUAL_SCALE },
                   ],
                 },
               ]}
@@ -4940,7 +5156,8 @@ export function SurvivalGame({
                 styles.playerDownLabel,
                 {
                   left: game.joinPlayer.x - 24,
-                  top: game.joinPlayer.y + 20,
+                  top:
+                    game.joinPlayer.y + 20 * ENTITY_VISUAL_SCALE,
                 },
               ]}
             >
@@ -4959,7 +5176,8 @@ export function SurvivalGame({
                   top:
                     (game.reviveState.targetId === "host"
                       ? game.player.y
-                      : (game.joinPlayer?.y ?? 0)) + 36,
+                      : (game.joinPlayer?.y ?? 0)) +
+                    36 * ENTITY_VISUAL_SCALE,
                 },
               ]}
             >
@@ -5004,7 +5222,8 @@ export function SurvivalGame({
                         : styles.enemyDamageNumber,
                   {
                     left: damageNumber.x - (isConsumablePickup ? 76 : 36),
-                    top: damageNumber.y - progress * 28,
+                    top:
+                      damageNumber.y - progress * 28 * ENTITY_VISUAL_SCALE,
                     opacity: Math.min(1, damageNumber.life * 2),
                   },
                 ]}
@@ -5177,7 +5396,9 @@ export function SurvivalGame({
             grenade: grenadeSelectGesture,
             heal: healGesture,
             dash: dashGesture,
+            autoFire: autoFireGesture,
           }}
+          autoFireEnabled={autoFireEnabled}
           controlPositionStyle={controlPositionStyle}
           onSelectWeapon={selectWeapon}
           onToggleRevive={toggleRevive}
@@ -5361,14 +5582,50 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: 0,
   },
+  arenaFenceEdge: {
+    position: "absolute",
+    backgroundColor: "rgba(103, 232, 249, 0.72)",
+    borderWidth: 1,
+    borderColor: "#cffafe",
+    borderRadius: 2,
+    shadowColor: "#22d3ee",
+    shadowOpacity: 1,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 12,
+    zIndex: 4,
+  },
+  arenaFenceTop: {
+    left: ARENA_FENCE_PADDING,
+    top: ARENA_FENCE_PADDING,
+    width: ARENA_WIDTH - ARENA_FENCE_PADDING * 2,
+    height: 4,
+  },
+  arenaFenceRight: {
+    left: ARENA_WIDTH - ARENA_FENCE_PADDING - 4,
+    top: ARENA_FENCE_PADDING,
+    width: 4,
+    height: ARENA_HEIGHT - ARENA_FENCE_PADDING * 2,
+  },
+  arenaFenceBottom: {
+    left: ARENA_FENCE_PADDING,
+    top: ARENA_HEIGHT - ARENA_FENCE_PADDING - 4,
+    width: ARENA_WIDTH - ARENA_FENCE_PADDING * 2,
+    height: 4,
+  },
+  arenaFenceLeft: {
+    left: ARENA_FENCE_PADDING,
+    top: ARENA_FENCE_PADDING,
+    width: 4,
+    height: ARENA_HEIGHT - ARENA_FENCE_PADDING * 2,
+  },
   arenaStage: {
     ...StyleSheet.absoluteFill,
-    alignItems: "center",
-    justifyContent: "center",
+    overflow: "hidden",
     zIndex: 1,
   },
   arena: {
-    position: "relative",
+    position: "absolute",
     width: ARENA_WIDTH,
     height: ARENA_HEIGHT,
     backgroundColor: "transparent",
@@ -5386,6 +5643,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     overflow: "visible",
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   playerImage: {
     width: "100%",
@@ -5412,6 +5670,7 @@ const styles = StyleSheet.create({
     height: GHOST_SIZE,
     opacity: 0.95,
     zIndex: 5,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   playerDownLabel: {
     position: "absolute",
@@ -5425,6 +5684,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.6,
     textTransform: "uppercase",
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   reviveTimerLabel: {
     position: "absolute",
@@ -5438,22 +5698,25 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "900",
     textAlign: "center",
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   orbCompanion: {
     position: "absolute",
     width: 20,
     height: 20,
     zIndex: 2,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   buddyCompanion: {
     position: "absolute",
     width: 24,
     height: 24,
     zIndex: 2,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   orbLaser: {
     position: "absolute",
-    height: 14,
+    height: 9,
     zIndex: 1,
   },
   hud: {
@@ -5886,6 +6149,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(69, 10, 10, 0.85)",
     alignItems: "center",
     justifyContent: "center",
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossEntryMarkerTop: { top: 6, left: ARENA_WIDTH / 2 - 22 },
   bossEntryMarkerBottom: { bottom: 6, left: ARENA_WIDTH / 2 - 22 },
@@ -5896,6 +6160,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "900",
     lineHeight: 32,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossAddsWarning: {
     position: "absolute",
@@ -5912,6 +6177,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "#ef4444",
     backgroundColor: "rgba(69, 10, 10, 0.9)",
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossAddsWarningTop: {
     top: 6,
@@ -5936,18 +6202,21 @@ const styles = StyleSheet.create({
     lineHeight: 30,
     textShadowColor: "#ef4444",
     textShadowRadius: 8,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossAddsWarningLabel: {
     color: "#fee2e2",
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 0.8,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossWarningEyebrow: {
     color: "#fecdd3",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 2,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossWarningTitle: {
     marginTop: 4,
@@ -5959,6 +6228,7 @@ const styles = StyleSheet.create({
     textShadowColor: "#dc2626",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 12,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossWarningName: {
     marginTop: 3,
@@ -5967,6 +6237,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1,
     textAlign: "center",
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossWarningCountdown: {
     marginTop: 2,
@@ -5976,12 +6247,14 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossWarningHint: {
     color: "#ffe4e6",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 2,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossTelegraphLayer: {
     ...StyleSheet.absoluteFill,
@@ -6012,6 +6285,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     textShadowColor: "#dc2626",
     textShadowRadius: 6,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossAreaImpact: {
     position: "absolute",
@@ -6074,6 +6348,9 @@ const styles = StyleSheet.create({
   },
   enemyHitFlash: {
     tintColor: "#ef4444",
+  },
+  enemyFenceFlicker: {
+    tintColor: "#fff",
   },
   enemyHealthText: {
     position: "absolute",
@@ -6151,6 +6428,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 1, height: 2 },
     textShadowRadius: 4,
     zIndex: 5,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   playerDamageNumber: {
     color: "#fb7185",
@@ -6211,16 +6489,6 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(0, 0, 0, 0.95)",
     textShadowOffset: { width: 1, height: 2 },
     textShadowRadius: 6,
-  },
-  waveCountdownOverlay: {
-    textAlign: "center",
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "900",
-    letterSpacing: 1.5,
-    textShadowColor: "rgba(0, 0, 0, 0.9)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 5,
   },
   powerUpOverlay: {
     ...StyleSheet.absoluteFill,
@@ -6456,7 +6724,7 @@ const styles = StyleSheet.create({
   grenadeAimDash: {
     position: "absolute",
     width: 10,
-    height: 3,
+    height: 1.5,
     borderRadius: 999,
     zIndex: 8,
   },
@@ -6470,7 +6738,7 @@ const styles = StyleSheet.create({
   grenadeAimAreaDash: {
     position: "absolute",
     width: 10,
-    height: 3,
+    height: 1.5,
     borderRadius: 999,
     zIndex: 8,
   },
@@ -6520,6 +6788,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(7, 17, 13, 0.65)",
     zIndex: 20,
     elevation: 20,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   waveCountdownReadyButtonDisabled: {
     opacity: 0.5,
@@ -6544,6 +6813,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(54, 83, 20, 0.82)",
     zIndex: 20,
     elevation: 20,
+    transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   waveCountdownSkipButtonDisabled: { opacity: 0.5 },
   waveCountdownSkipText: {
@@ -6645,6 +6915,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 1,
     shadowRadius: 16,
     zIndex: 3,
+  },
+  grenadeSmokeImage: {
+    position: "absolute",
+    zIndex: 4,
   },
   overlay: {
     position: "absolute",
@@ -6928,6 +7202,38 @@ const styles = StyleSheet.create({
     height: 56,
     justifyContent: "center",
     overflow: "hidden",
+  },
+  autoFireButton: {
+    position: "relative",
+    width: 56,
+    height: 56,
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  autoFireButtonEnabled: {
+    borderWidth: 2,
+    borderColor: "#bef264",
+    backgroundColor: "rgba(54, 83, 20, 0.72)",
+  },
+  autoFireTargetIcon: {
+    position: "absolute",
+    top: 5,
+    color: "#ecfccb",
+    fontSize: 24,
+    fontWeight: "900",
+    lineHeight: 26,
+    textAlign: "center",
+    zIndex: 2,
+  },
+  autoFireLabel: {
+    position: "absolute",
+    bottom: 7,
+    color: "#fff",
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+    textAlign: "center",
+    zIndex: 2,
   },
   dashButtonDisabled: {
     opacity: 0.2,

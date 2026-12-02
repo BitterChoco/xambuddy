@@ -3,19 +3,20 @@
 import { dropConfig, type DropKind } from "@/constants/game-configuration";
 import { getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
 import {
-    ARENA_HEIGHT,
-    ARENA_WIDTH,
-    BOSS_CHEST_PICKUP_DELAY_MS,
-    HIGH_DAMAGE_DURATION,
-    RAPID_FIRE_DURATION,
-    SPEED_BOOST_DURATION,
+  ARENA_FENCE_PADDING,
+  ARENA_HEIGHT,
+  ARENA_WIDTH,
+  BOSS_CHEST_PICKUP_DELAY_MS,
+  HIGH_DAMAGE_DURATION,
+  RAPID_FIRE_DURATION,
+  SPEED_BOOST_DURATION,
 } from "@/game/modes/survival/survival-config";
 import { clamp } from "@/game/modes/survival/survival-math";
 import type {
-    ConsumableDrop,
-    DamageNumber,
-    Enemy,
-    PlayerState,
+  ConsumableDrop,
+  DamageNumber,
+  Enemy,
+  PlayerState,
 } from "@/game/modes/survival/survival-types";
 
 export function makeEnemyDrops(
@@ -33,8 +34,12 @@ export function makeEnemyDrops(
 
   for (const kind of spawnedKinds) {
     const config = dropConfig[kind];
-    let x = enemy.x;
-    let y = enemy.y;
+    const minX = ARENA_FENCE_PADDING + config.iconSize / 2;
+    const maxX = ARENA_WIDTH - ARENA_FENCE_PADDING - config.iconSize / 2;
+    const minY = ARENA_FENCE_PADDING + config.iconSize / 2;
+    const maxY = ARENA_HEIGHT - ARENA_FENCE_PADDING - config.iconSize / 2;
+    let x = clamp(enemy.x, minX, maxX);
+    let y = clamp(enemy.y, minY, maxY);
     let attempts = 0;
     while (
       attempts < 24 &&
@@ -47,8 +52,8 @@ export function makeEnemyDrops(
       attempts += 1;
       const angle = ((attempts - 1) * Math.PI) / 4;
       const radius = 18 + Math.floor((attempts - 1) / 8) * 8;
-      x = clamp(enemy.x + Math.cos(angle) * radius, 0, ARENA_WIDTH);
-      y = clamp(enemy.y + Math.sin(angle) * radius, 0, ARENA_HEIGHT);
+      x = clamp(enemy.x + Math.cos(angle) * radius, minX, maxX);
+      y = clamp(enemy.y + Math.sin(angle) * radius, minY, maxY);
     }
     const nextDrop: ConsumableDrop = {
       id: Date.now() + Math.random(),
@@ -63,8 +68,12 @@ export function makeEnemyDrops(
 
   if (enemy.arenaBossId) {
     const chestConfig = dropConfig.chest;
-    let x = enemy.x;
-    let y = enemy.y;
+    const minX = ARENA_FENCE_PADDING + chestConfig.iconSize / 2;
+    const maxX = ARENA_WIDTH - ARENA_FENCE_PADDING - chestConfig.iconSize / 2;
+    const minY = ARENA_FENCE_PADDING + chestConfig.iconSize / 2;
+    const maxY = ARENA_HEIGHT - ARENA_FENCE_PADDING - chestConfig.iconSize / 2;
+    let x = clamp(enemy.x, minX, maxX);
+    let y = clamp(enemy.y, minY, maxY);
     let attempts = 0;
     while (
       attempts < 24 &&
@@ -77,8 +86,8 @@ export function makeEnemyDrops(
       attempts += 1;
       const angle = ((attempts - 1) * Math.PI) / 4;
       const radius = 18 + Math.floor((attempts - 1) / 8) * 8;
-      x = clamp(enemy.x + Math.cos(angle) * radius, 0, ARENA_WIDTH);
-      y = clamp(enemy.y + Math.sin(angle) * radius, 0, ARENA_HEIGHT);
+      x = clamp(enemy.x + Math.cos(angle) * radius, minX, maxX);
+      y = clamp(enemy.y + Math.sin(angle) * radius, minY, maxY);
     }
     newDrops.push({
       id: Date.now() + Math.random(),

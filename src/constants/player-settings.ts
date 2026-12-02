@@ -28,7 +28,8 @@ export type BattleControlId =
   | "gun"
   | "grenade"
   | "heal"
-  | "dash";
+  | "dash"
+  | "autoFire";
 
 export type BattleControlSettings = {
   mode: "lefty" | "righty" | "custom";
@@ -36,12 +37,13 @@ export type BattleControlSettings = {
 };
 
 const RIGHTY_CONTROL_POSITIONS: Record<BattleControlId, ControlSide> = {
-  joystick: { x: 0.134, y: 0.707, size: 1, opacity: 1 },
-  fire: { x: 0.816, y: 0.631, size: 1, opacity: 1 },
-  gun: { x: 0.732, y: 0.798, size: 1, opacity: 1 },
-  grenade: { x: 0.797, y: 0.863, size: 1, opacity: 1 },
-  heal: { x: 0.882, y: 0.84, size: 1, opacity: 1 },
-  dash: { x: 0.91, y: 0.462, size: 1, opacity: 1 },
+  joystick: { x: 0.134, y: 0.707, size: 1, opacity: 0.7 },
+  fire: { x: 0.816, y: 0.631, size: 1, opacity: 0.7 },
+  gun: { x: 0.732, y: 0.798, size: 1, opacity: 0.7 },
+  grenade: { x: 0.797, y: 0.863, size: 1, opacity: 0.7 },
+  heal: { x: 0.882, y: 0.84, size: 1, opacity: 0.7 },
+  autoFire: { x: 0.91, y: 0.3, size: 1, opacity: 0.7 },
+  dash: { x: 0.91, y: 0.462, size: 1, opacity: 0.7 },
 };
 
 export const DEFAULT_BATTLE_CONTROLS: BattleControlSettings = {
@@ -128,6 +130,7 @@ export function normalizeBattleControlSettings(
     gun: { x: 0.18, y: 0.1 },
     grenade: { x: 0.08, y: 0.1 },
     heal: { x: -0.02, y: 0.1 },
+    autoFire: { x: 0.18, y: -0.18 },
     dash: { x: 0.18, y: -0.08 },
   };
   const migratedAction = (id: Exclude<BattleControlId, "joystick">) => {
@@ -159,14 +162,17 @@ export function normalizeBattleControlSettings(
       { x: 0.045, y: 0.94 },
     ],
     fire: [
+      { x: 0.816, y: 0.631 },
       { x: 0.85, y: 0.72 },
       { x: 0.9, y: 0.72 },
       { x: 0.955, y: 0.72 },
     ],
-    gun: [{ x: 0.78, y: 0.94 }],
-    grenade: [{ x: 0.86, y: 0.94 }],
-    heal: [{ x: 0.955, y: 0.94 }],
+    gun: [{ x: 0.732, y: 0.798 }, { x: 0.78, y: 0.94 }],
+    grenade: [{ x: 0.797, y: 0.863 }, { x: 0.86, y: 0.94 }],
+    heal: [{ x: 0.882, y: 0.84 }, { x: 0.955, y: 0.94 }],
+    autoFire: [{ x: 0.91, y: 0.3 }, { x: 0.91, y: 0.36 }],
     dash: [
+      { x: 0.91, y: 0.462 },
       { x: 0.95, y: 0.48 },
       { x: 0.9, y: 0.53 },
       { x: 0.78, y: 0.79 },
@@ -188,7 +194,12 @@ export function normalizeBattleControlSettings(
       );
     });
     return wasPresetAnchor
-      ? { ...saved, x: defaults.controls[id].x, y: defaults.controls[id].y }
+      ? {
+          ...saved,
+          x: defaults.controls[id].x,
+          y: defaults.controls[id].y,
+          opacity: defaults.controls[id].opacity,
+        }
       : saved;
   };
 
@@ -218,6 +229,10 @@ export function normalizeBattleControlSettings(
       dash: normalizePresetControl(
         "dash",
         storedControls?.dash ?? migratedAction("dash"),
+      ),
+      autoFire: normalizePresetControl(
+        "autoFire",
+        storedControls?.autoFire ?? defaults.controls.autoFire,
       ),
     },
   };

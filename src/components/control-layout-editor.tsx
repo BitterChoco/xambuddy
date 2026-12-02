@@ -3,16 +3,16 @@ import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import {
-  GestureDetector,
-  GestureHandlerRootView,
-  usePanGesture,
+    GestureDetector,
+    GestureHandlerRootView,
+    usePanGesture,
 } from "react-native-gesture-handler";
 
 import {
-  createBattleControlPreset,
-  type BattleControlId,
-  type BattleControlSettings,
-  type ControlSide,
+    createBattleControlPreset,
+    type BattleControlId,
+    type BattleControlSettings,
+    type ControlSide,
 } from "@/constants/player-settings";
 import { getRemoteAssetSource } from "@/services/assets";
 
@@ -28,6 +28,7 @@ const CONTROL_LABELS: Record<BattleControlId, string> = {
   grenade: "Grenade",
   heal: "Heal",
   dash: "Dash",
+  autoFire: "Auto Aim",
 };
 
 const CONTROL_PREVIEW_SIZES: Record<BattleControlId, number> = {
@@ -37,6 +38,7 @@ const CONTROL_PREVIEW_SIZES: Record<BattleControlId, number> = {
   grenade: 54,
   heal: 54,
   dash: 54,
+  autoFire: 54,
 };
 
 const clamp = (value: number, minimum: number, maximum: number) =>
@@ -173,6 +175,15 @@ export function ControlLayoutEditor({
       moveControl("dash", event.translationX, event.translationY),
     onFinalize: endControlDrag,
   });
+  const autoFireGesture = usePanGesture({
+    runOnJS: true,
+    minDistance: 1,
+    shouldCancelWhenOutside: false,
+    onBegin: () => beginControlDrag("autoFire"),
+    onUpdate: (event) =>
+      moveControl("autoFire", event.translationX, event.translationY),
+    onFinalize: endControlDrag,
+  });
   const panelGesture = usePanGesture({
     runOnJS: true,
     minDistance: 1,
@@ -215,6 +226,7 @@ export function ControlLayoutEditor({
     grenade: grenadeGesture,
     heal: healGesture,
     dash: dashGesture,
+    autoFire: autoFireGesture,
   };
   const panelLeft = clamp(
     panelPosition.x * Math.max(1, screenSize.width - panelSize.width - 16),

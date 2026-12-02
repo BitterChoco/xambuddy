@@ -4,6 +4,7 @@ import { getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
 import {
   applyEnemyHit,
   getEnemyScoreReward,
+  isInsideArenaFence,
   makeEnemyDeathEffect,
 } from "@/game/character/enemy/enemy-system";
 import {
@@ -189,12 +190,13 @@ export function advanceGrenadeProjectiles(
     });
     for (const enemy of nextEnemies) {
       if (enemy.health <= 0) continue;
+      if (!isInsideArenaFence(enemy, enemy.radius)) continue;
       if (
         Math.hypot(enemy.x - nextProjectile.x, enemy.y - nextProjectile.y) >
         GRENADE_BLAST_RADIUS
       )
         continue;
-      const hitEnemy = applyEnemyHit(enemy, nextProjectile, 420);
+      const hitEnemy = applyEnemyHit(enemy, nextProjectile, 210);
       enemy.health -= GRENADE_DAMAGE;
       enemy.knockbackX = hitEnemy.knockbackX;
       enemy.knockbackY = hitEnemy.knockbackY;

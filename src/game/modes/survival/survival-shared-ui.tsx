@@ -2,47 +2,49 @@ import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import AnimatedSprite from "@/components/ui/sprite";
 import {
-    DEFAULT_PROFILE_BORDER,
-    DEFAULT_PROFILE_PICTURE,
-    PROFILE_PICTURES,
-    getProfileBorder,
-    getProfileBorderStyle,
-    isProfilePictureId,
-    type ProfilePictureId,
+  DEFAULT_PROFILE_BORDER,
+  DEFAULT_PROFILE_PICTURE,
+  PROFILE_PICTURES,
+  getProfileBorder,
+  getProfileBorderStyle,
+  isProfilePictureId,
+  type ProfilePictureId,
 } from "@/constants/player-profile";
 import {
-    ARENA_HEIGHT,
-    ARENA_WIDTH,
-    BOSS_ENTRANCE_DURATION,
-    ENEMY_DEATH_FADE_DURATION,
-    getArenaBossById,
-    getEnemyFacing,
+  ARENA_HEIGHT,
+  ARENA_WIDTH,
+  BOSS_ENTRANCE_DURATION,
+  ENEMY_DEATH_FADE_DURATION,
+  getArenaBossById,
+  getEnemyFacing,
+  isInsideArenaFence,
 } from "@/game/character/enemy/enemy-system";
 import {
-    getActiveBuffs,
-    type ActiveBuff,
+  getActiveBuffs,
+  type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
 import {
-    HIGH_DAMAGE_DURATION,
-    RAPID_FIRE_DURATION,
-    SPEED_BOOST_DURATION,
+  ENTITY_VISUAL_SCALE,
+  HIGH_DAMAGE_DURATION,
+  RAPID_FIRE_DURATION,
+  SPEED_BOOST_DURATION,
 } from "@/game/modes/survival/survival-config";
 import type {
-    GameState,
-    PlayerState,
+  GameState,
+  PlayerState,
 } from "@/game/modes/survival/survival-types";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import type { LobbyPlayer } from "@/game/modes/survival/use-survival-multiplayer";
 import {
-    getEnemySpriteAssetSource,
-    getRemoteAssetSource
+  getEnemySpriteAssetSource,
+  getRemoteAssetSource
 } from "@/services/assets";
 import { Image } from "expo-image";
 import { ActivityIndicator, Text, View } from "react-native";
 import {
-    GestureDetector,
-    usePanGesture,
-    useTapGesture,
+  GestureDetector,
+  usePanGesture,
+  useTapGesture,
 } from "react-native-gesture-handler";
 
 type StatRow = { label: string; value: string; bonus: string };
@@ -727,6 +729,10 @@ export function SurvivalEnemyLayer({
           null,
         );
         const enemyFacing = getEnemyFacing(enemy, target);
+        const isFenceInvulnerable =
+          !isInsideArenaFence(enemy, enemy.radius);
+        const isFenceFlickering =
+          isFenceInvulnerable && Math.floor(animationTime * 24) % 2 === 0;
         const isElite = enemy.isBoss && !isArenaBoss;
         const healthBarWidth = isArenaBoss ? 116 : 44;
         const healthBarHeight = isArenaBoss ? 0 : 10;
@@ -736,7 +742,11 @@ export function SurvivalEnemyLayer({
         );
         const healthBarTop = Math.min(
           ARENA_HEIGHT - healthBarHeight - 2,
-          Math.max(2, enemy.y - enemy.radius - healthBarHeight - 8),
+          Math.max(
+            2,
+            enemy.y -
+              (enemy.radius + healthBarHeight + 8) * ENTITY_VISUAL_SCALE,
+          ),
         );
         const isHitFlashOn =
           (enemy.hitFlashTimer ?? 0) > 0 &&
@@ -750,6 +760,7 @@ export function SurvivalEnemyLayer({
                   left: healthBarLeft,
                   top: healthBarTop,
                   width: healthBarWidth,
+                  transform: [{ scale: ENTITY_VISUAL_SCALE }],
                 },
               ]}
             >
@@ -777,7 +788,10 @@ export function SurvivalEnemyLayer({
                   top: enemy.y - enemy.radius,
                   width: enemy.radius * 2,
                   height: enemy.radius * 2,
-                  transform: [{ rotate: `${entranceRotation}rad` }],
+                  transform: [
+                    { rotate: `${entranceRotation}rad` },
+                    { scale: ENTITY_VISUAL_SCALE },
+                  ],
                 },
               ]}
             >
@@ -789,7 +803,12 @@ export function SurvivalEnemyLayer({
                 facing={enemyFacing}
                 animationSpeed={120}
                 displaySize={enemy.radius * 2}
-                style={[isHitFlashOn && styles.enemyHitFlash]}
+                style={[
+                  isHitFlashOn &&
+                    !isFenceInvulnerable &&
+                    styles.enemyHitFlash,
+                  isFenceFlickering && styles.enemyFenceFlicker,
+                ]}
               />
               {(enemy.bulletImpactTimer ?? 0) > 0 && (
                 <Image
@@ -822,6 +841,7 @@ export function SurvivalEnemyLayer({
               width: effect.radius * 2,
               height: effect.radius * 2,
               opacity: effect.life / ENEMY_DEATH_FADE_DURATION,
+              transform: [{ scale: ENTITY_VISUAL_SCALE }],
             },
           ]}
         >
@@ -840,7 +860,14 @@ export function SurvivalEnemyLayer({
   );
 }
 
-type ControlId = "joystick" | "fire" | "gun" | "grenade" | "heal" | "dash";
+type ControlId =
+  | "joystick"
+  | "fire"
+  | "gun"
+  | "grenade"
+  | "heal"
+  | "dash"
+  | "autoFire";
 
 export function SurvivalControlPanel({
   styles,
@@ -857,6 +884,7 @@ export function SurvivalControlPanel({
   isReviving,
   reviveCountdown,
   nearbyPlayerName,
+  autoFireEnabled,
 }: {
   styles: SurvivalUiStyles;
   active: boolean;
@@ -872,6 +900,7 @@ export function SurvivalControlPanel({
     grenade: ReturnType<typeof useTapGesture>;
     heal: ReturnType<typeof useTapGesture>;
     dash: ReturnType<typeof useTapGesture>;
+    autoFire: ReturnType<typeof useTapGesture>;
   };
   controlPositionStyle: (
     controlId: ControlId,
@@ -883,6 +912,7 @@ export function SurvivalControlPanel({
   isReviving: boolean;
   reviveCountdown: number;
   nearbyPlayerName?: string;
+  autoFireEnabled: boolean;
 }) {
   return (
     <>
@@ -1137,6 +1167,46 @@ export function SurvivalControlPanel({
                         style={styles.weaponBackground}
                       />
                     </View>
+                  </View>
+                </View>
+              </GestureDetector>
+              <GestureDetector gesture={gestures.autoFire}>
+                <View
+                  style={[
+                    styles.actionButtonFrame,
+                    controlPositionStyle("autoFire", 54, 54),
+                  ]}
+                >
+                  <View
+                    accessible
+                    accessibilityRole="button"
+                    accessibilityLabel={`Auto aim and fire ${autoFireEnabled ? "on" : "off"}`}
+                    accessibilityState={{ selected: autoFireEnabled }}
+                    style={[
+                      styles.secondaryButton,
+                      styles.actionCircleButton,
+                      styles.autoFireButton,
+                      autoFireEnabled && styles.autoFireButtonEnabled,
+                    ]}
+                  >
+                    <View style={styles.imageBorder}>
+                      <Image
+                        source={getRemoteAssetSource(
+                          "game/icons/action_button_1.png",
+                        )}
+                        contentFit="fill"
+                        style={styles.weaponBackground}
+                      />
+                    </View>
+                    <Text
+                      pointerEvents="none"
+                      style={styles.autoFireTargetIcon}
+                    >
+                      ◎
+                    </Text>
+                    <Text pointerEvents="none" style={styles.autoFireLabel}>
+                      AUTO
+                    </Text>
                   </View>
                 </View>
               </GestureDetector>

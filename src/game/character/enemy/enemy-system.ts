@@ -120,18 +120,29 @@ export type ConsumableDropConfig = {
 
 export const ARENA_WIDTH = 640;
 export const ARENA_HEIGHT = 360;
+export const ARENA_FENCE_PADDING = 36;
 export const MAX_ACTIVE_ENEMIES = 18;
 export const WAVES_PER_ARENA = 10;
 export const BOSS_WARNING_DURATION = 5;
 export const BOSS_ENTRANCE_DURATION = 2.8;
 export const BOSS_REPOSITION_INTERVAL = 5;
-export const BOSS_REPOSITION_SPEED = 120;
+export const BOSS_REPOSITION_SPEED = 90;
 export const BOSS_CHEST_LIFETIME = 600;
 export const BOSS_ATTACK_TELEGRAPH_DURATION = 1.35;
 export const BOSS_DASH_DURATION = 0.72;
-export const BOSS_DASH_SPEED = 520;
+export const BOSS_DASH_SPEED = 360;
 export const BOSS_AREA_RADIUS = 74;
 const ARENA_BOSS_RADIUS = 54;
+const NORMAL_ENEMY_RADIUS = 18;
+
+export function isInsideArenaFence(position: Vector, radius = 0) {
+  return (
+    position.x - radius >= ARENA_FENCE_PADDING &&
+    position.x + radius <= ARENA_WIDTH - ARENA_FENCE_PADDING &&
+    position.y - radius >= ARENA_FENCE_PADDING &&
+    position.y + radius <= ARENA_HEIGHT - ARENA_FENCE_PADDING
+  );
+}
 
 export const BOSS_CHEST_CONFIG: ConsumableDropConfig = {
   stayDurationSeconds: BOSS_CHEST_LIFETIME,
@@ -262,7 +273,7 @@ export function getEnemyScoreReward(enemy: Enemy) {
   return enemy.scoreReward ?? (enemy.isBoss ? 50 : 10);
 }
 
-export function applyEnemyHit(enemy: Enemy, source: Vector, strength = 260) {
+export function applyEnemyHit(enemy: Enemy, source: Vector, strength = 130) {
   const directionX = enemy.x - source.x;
   const directionY = enemy.y - source.y;
   const distance = Math.hypot(directionX, directionY) || 1;
@@ -279,7 +290,7 @@ export function makeEnemy(wave: number, id: number): Enemy {
   const bossBonus = isBoss ? 2.8 : 1;
   const level = getEnemyLevel(wave);
   const levelHealthMultiplier = 1 + (level - 1) * ENEMY_HEALTH_PER_LEVEL;
-  const radius = isBoss ? 34 : 15 + Math.random() * 7;
+  const radius = isBoss ? 34 : NORMAL_ENEMY_RADIUS;
   const side = Math.floor(Math.random() * 4);
   let x = 0;
   let y = 0;
@@ -311,7 +322,7 @@ export function makeEnemy(wave: number, id: number): Enemy {
     radius,
     health: (isBoss ? 140 : 28) * bossBonus * levelHealthMultiplier,
     maxHealth: (isBoss ? 140 : 28) * bossBonus * levelHealthMultiplier,
-    speed: (isBoss ? 26 : 44) * bossBonus,
+    speed: (isBoss ? 18 : 30) * bossBonus,
     damage: isBoss ? 14 : 8,
     color: isBoss ? "#f97316" : "#34d399",
     isBoss,
@@ -407,6 +418,7 @@ export function advanceEnemyPositions({
   enemies,
   livingPlayers,
   delta,
+  collisionScale,
   bossPhase,
   previousBossPhase,
   bossPhaseTimer,
@@ -423,6 +435,7 @@ export function advanceEnemyPositions({
   enemies: Enemy[];
   livingPlayers: EnemyTarget[];
   delta: number;
+  collisionScale: number;
   bossPhase: BossPhase;
   previousBossPhase: BossPhase;
   bossPhaseTimer: number;
@@ -519,7 +532,7 @@ export function advanceEnemyPositions({
           for (const candidate of livingPlayers) {
             if (
               distanceToSegment(candidate, start, end) <=
-              enemy.radius + candidate.radius
+              (enemy.radius + candidate.radius * 1.3) * collisionScale
             ) {
               const config = getArenaBossById(enemy.arenaBossId);
               const damage =
@@ -580,12 +593,26 @@ export function advanceEnemyPositions({
       return applyHitMotion(enemy);
     }
 
-    const target = livingPlayers.reduce((closest, candidate) =>
+    const playerTarget = livingPlayers.reduce((closest, candidate) =>
       Math.hypot(candidate.x - enemy.x, candidate.y - enemy.y) <
       Math.hypot(closest.x - enemy.x, closest.y - enemy.y)
         ? candidate
         : closest,
     );
+    const target = isInsideArenaFence(enemy, enemy.radius)
+      ? playerTarget
+      : {
+          x: clampEnemyValue(
+            enemy.x,
+            ARENA_FENCE_PADDING + enemy.radius,
+            ARENA_WIDTH - ARENA_FENCE_PADDING - enemy.radius,
+          ),
+          y: clampEnemyValue(
+            enemy.y,
+            ARENA_FENCE_PADDING + enemy.radius,
+            ARENA_HEIGHT - ARENA_FENCE_PADDING - enemy.radius,
+          ),
+        };
     const dx = target.x - enemy.x;
     const dy = target.y - enemy.y;
     const distance = Math.hypot(dx, dy) || 1;
@@ -605,11 +632,13 @@ export function advanceBossProjectiles({
   projectiles,
   livingPlayers,
   delta,
+  collisionScale,
   getDefenseMultiplier,
 }: {
   projectiles: BossProjectile[];
   livingPlayers: EnemyTarget[];
   delta: number;
+  collisionScale: number;
   getDefenseMultiplier: (buddyId: string) => number;
 }) {
   let damageHost = 0;
@@ -635,7 +664,7 @@ export function advanceBossProjectiles({
     for (const candidate of livingPlayers) {
       if (
         distanceToSegment(candidate, start, end) <=
-        projectile.radius + candidate.radius
+        (projectile.radius + candidate.radius * 1.3) * collisionScale
       ) {
         const damage =
           projectile.damage * getDefenseMultiplier(candidate.buddyId);
