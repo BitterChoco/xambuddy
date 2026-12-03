@@ -8,8 +8,8 @@ const waves: SurvivalWave[] = Array.from({ length: 10 }, (_, index) => {
   return {
     waveNumber,
     enemyTypes: waveNumber >= 23 ? ["type_01", "type_02"] : ["type_01"],
-    enemyCount: waveNumber >= 27 ? 24 : 14,
-    bossRound: waveNumber === 30,
+    enemyCount: waveNumber >= 27 ? 60 : 50,
+    bossRound: waveNumber === 50,
     boss: waveNumber === 30 ? ["type_03"] : [],
     enemySummons: waveNumber === 30 ? ["type_01", "type_02"] : [],
     enemySummonCount: waveNumber === 30 ? 14 : 0,

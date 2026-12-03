@@ -309,7 +309,6 @@ export function SurvivalHud({
   enemiesRemaining,
   localMultiplayer,
   localRoleLabel,
-  readiness,
   statsPopupPlayerId,
   onToggleStats,
   onCloseStats,
@@ -325,7 +324,6 @@ export function SurvivalHud({
   enemiesRemaining: number;
   localMultiplayer: boolean;
   localRoleLabel: string;
-  readiness: { host: boolean; join: boolean };
   statsPopupPlayerId: PlayerState["id"] | null;
   onToggleStats: (playerId: PlayerState["id"]) => void;
   onCloseStats: () => void;
@@ -414,29 +412,21 @@ export function SurvivalHud({
                       </View>
                     </View>
                   </View>
-                  {localMultiplayer && (
+                  {localMultiplayer && role === "host" && (
                     <View
                       pointerEvents="none"
                       style={[
-                        styles.playerReadyIndicator,
-                        role === "host"
-                          ? styles.playerReadyIndicatorHost
-                          : readiness.join
-                            ? styles.playerReadyIndicatorReady
-                            : styles.playerReadyIndicatorWaiting,
+                        styles.playerHostBadge,
+                        styles.playerHostBadgeFrame,
                       ]}
                     >
                       <Text
                         style={[
-                          styles.playerReadyIndicatorText,
-                          role === "host" && styles.playerHostCrown,
+                          styles.playerHostBadgeText,
+                          styles.playerHostCrown,
                         ]}
                       >
-                        {role === "host"
-                          ? "👑"
-                          : readiness.join
-                            ? "READY"
-                            : "NOT READY"}
+                        {"👑"}
                       </Text>
                     </View>
                   )}

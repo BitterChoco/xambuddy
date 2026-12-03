@@ -1305,13 +1305,6 @@ export function SurvivalGame({
       REVIVE_RANGE
       ? otherPlayer
       : null;
-  const isBossCountdownWave = game.wave % WAVES_PER_ARENA === 0;
-  const hasJoinedPlayer = lobbyPlayers.some(
-    (player) => player.role === "guest",
-  );
-  const canHostSkipWave =
-    multiplayerRole === "host" &&
-    (!hasJoinedPlayer || multiplayerReadiness.join);
 
   useEffect(() => {
     let isMounted = true;
@@ -4359,54 +4352,6 @@ export function SurvivalGame({
     onUpdate: (event) => updateJoystick(event.x, event.y),
     onFinalize: endJoystickTouch,
   });
-  const waveReadyGesture = useTapGesture({
-    runOnJS: true,
-    simultaneousWith: joystickGesture,
-    onActivate: () => {
-      if (
-        multiplayerRole !== "join" ||
-        isLocalPlayerReviving ||
-        localPlayer.isDead
-      ) {
-        return;
-      }
-      const nextValue = !multiplayerReadiness.join;
-      multiplayerReadinessRef.current = {
-        ...multiplayerReadinessRef.current,
-        join: nextValue,
-      };
-      setMultiplayerReadiness((previous) => ({
-        ...previous,
-        join: nextValue,
-      }));
-
-      const socket = multiplayerSocketRef.current;
-      if (socket && socket.readyState === MULTIPLAYER_SOCKET_OPEN) {
-        socket.send(
-          JSON.stringify({
-            type: "ready",
-            ready: nextValue,
-          }),
-        );
-      }
-    },
-  });
-  const waveSkipGesture = useTapGesture({
-    runOnJS: true,
-    simultaneousWith: joystickGesture,
-    onActivate: () => {
-      if (!isBossCountdownWave || isLocalPlayerReviving || localPlayer.isDead) {
-        return;
-      }
-      if (!isLocalMultiplayer) {
-        skipWaveCountdown();
-        return;
-      }
-      if (multiplayerRole === "host" && canHostSkipWave) {
-        skipWaveCountdown();
-      }
-    },
-  });
   const pauseGesture = useTapGesture({
     runOnJS: true,
     simultaneousWith: joystickGesture,
@@ -4720,77 +4665,6 @@ export function SurvivalGame({
               />
             );
           })}
-
-          {game.waveCountdown > 0 &&
-            game.warpTransitionTimer <= 0 &&
-            game.isRunning && (
-              <View pointerEvents="box-none" style={styles.waveCountdownGroup}>
-                {isBossCountdownWave &&
-                  isLocalMultiplayer &&
-                  multiplayerRole === "join" && (
-                    <GestureDetector gesture={waveReadyGesture}>
-                      <View
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          disabled: isLocalPlayerReviving || localPlayer.isDead,
-                        }}
-                        accessibilityLabel={
-                          multiplayerReadiness.join
-                            ? "Cancel ready status"
-                            : "Mark ready for next wave"
-                        }
-                        pointerEvents="auto"
-                        style={[
-                          styles.waveCountdownReadyButton,
-                          (isLocalPlayerReviving || localPlayer.isDead) &&
-                            styles.waveCountdownReadyButtonDisabled,
-                        ]}
-                      >
-                        <Text
-                          pointerEvents="none"
-                          style={styles.waveCountdownReadyText}
-                        >
-                          {multiplayerReadiness.join ? "READY!" : "READY"}
-                        </Text>
-                      </View>
-                    </GestureDetector>
-                  )}
-                {isBossCountdownWave &&
-                  (!isLocalMultiplayer || multiplayerRole === "host") && (
-                    <GestureDetector gesture={waveSkipGesture}>
-                      <View
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          disabled:
-                            isLocalPlayerReviving ||
-                            localPlayer.isDead ||
-                            (isLocalMultiplayer && !canHostSkipWave),
-                        }}
-                        accessibilityLabel={
-                          isLocalMultiplayer && !canHostSkipWave
-                            ? "Waiting for player to get ready"
-                            : "Skip boss countdown and start wave"
-                        }
-                        style={[
-                          styles.waveCountdownSkipButton,
-                          (isLocalPlayerReviving ||
-                            localPlayer.isDead ||
-                            (isLocalMultiplayer && !canHostSkipWave)) &&
-                            styles.waveCountdownSkipButtonDisabled,
-                        ]}
-                      >
-                        <Text style={styles.waveCountdownSkipText}>
-                          {isLocalMultiplayer && !canHostSkipWave
-                            ? "WAITING FOR READY"
-                            : "START BOSS"}
-                        </Text>
-                      </View>
-                    </GestureDetector>
-                  )}
-              </View>
-            )}
 
           {grenadePreview && grenadePreviewPlayer && grenadeLanding && (
             <View pointerEvents="none">
@@ -5516,7 +5390,6 @@ export function SurvivalGame({
           enemiesRemaining={getEnemiesRemainingInWave(game)}
           localMultiplayer={isLocalMultiplayer}
           localRoleLabel={localRoleLabel}
-          readiness={multiplayerReadiness}
           statsPopupPlayerId={statsPopupPlayerId}
           onToggleStats={(playerId) =>
             setStatsPopupPlayerId((current) =>
@@ -6165,25 +6038,17 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
     zIndex: 2,
   },
-  playerReadyIndicator: {
+  playerHostBadge: {
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
   },
-  playerReadyIndicatorReady: {
-    backgroundColor: "rgba(21, 128, 61, 0.85)",
-    borderColor: "#86efac",
-  },
-  playerReadyIndicatorHost: {
+  playerHostBadgeFrame: {
     backgroundColor: "rgba(120, 83, 10, 0.92)",
     borderColor: "#facc15",
   },
-  playerReadyIndicatorWaiting: {
-    backgroundColor: "rgba(127, 29, 29, 0.85)",
-    borderColor: "#fca5a5",
-  },
-  playerReadyIndicatorText: {
+  playerHostBadgeText: {
     color: "#fff",
     fontSize: 8,
     fontWeight: "900",
@@ -6222,7 +6087,7 @@ const styles = StyleSheet.create({
   },
   hudActiveBuffs: {
     position: "absolute",
-    top: 44,
+    top: 40,
     left: "25%",
     right: "25%",
     zIndex: 6,
@@ -7008,17 +6873,6 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
   },
-  waveCountdownGroup: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 10,
-    gap: 8,
-  },
   grenadeAimDash: {
     position: "absolute",
     width: 10,
@@ -7071,54 +6925,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.5,
     textAlign: "center",
-  },
-  waveCountdownReadyButton: {
-    marginTop: 4,
-    minWidth: 136,
-    minHeight: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.85)",
-    backgroundColor: "rgba(7, 17, 13, 0.65)",
-    zIndex: 20,
-    elevation: 20,
-    transform: [{ scale: ENTITY_VISUAL_SCALE }],
-  },
-  waveCountdownReadyButtonDisabled: {
-    opacity: 0.5,
-  },
-  waveCountdownReadyText: {
-    color: "#fff",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1,
-  },
-  waveCountdownSkipButton: {
-    marginTop: 4,
-    minWidth: 136,
-    minHeight: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(190, 242, 100, 0.85)",
-    backgroundColor: "rgba(54, 83, 20, 0.82)",
-    zIndex: 20,
-    elevation: 20,
-    transform: [{ scale: ENTITY_VISUAL_SCALE }],
-  },
-  waveCountdownSkipButtonDisabled: { opacity: 0.5 },
-  waveCountdownSkipText: {
-    color: "#ecfccb",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1,
   },
   bossChestConversation: {
     position: "absolute",
