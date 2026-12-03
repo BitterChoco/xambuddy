@@ -59,7 +59,6 @@ type HudPlayer = {
 
 const bossBackground = getRemoteAssetSource("game/arena/arena_1.png");
 const borderCardImage = getRemoteAssetSource("game/icons/border_card_1.png");
-const borderWaveImage = getRemoteAssetSource("game/icons/border_wave_1.png");
 const coinImage = getRemoteAssetSource("game/icons/coins_1.png");
 const trophyImage = getRemoteAssetSource("game/icons/trophy_1.png");
 const xpImage = getRemoteAssetSource("game/icons/xp_1.png");
@@ -473,12 +472,7 @@ export function SurvivalHud({
       </View>
       <View pointerEvents="box-none" style={styles.hudWaveStack}>
         <View pointerEvents="box-none" style={styles.hudWaveBanner}>
-          <Image
-            source={borderWaveImage}
-            contentFit="fill"
-            style={styles.hudWaveImage}
-          />
-          <Text style={styles.hudWaveText}>WAVE {wave}</Text>
+          <Text style={styles.hudWaveText}>{wave}</Text>
         </View>
       </View>
       <View pointerEvents="box-none" style={styles.hudRightStack}>

@@ -6173,30 +6173,30 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   hudWaveBanner: {
-    width: 135,
-    height: 40, // adjust to your image height
+    width: 64,
+    height: 52,
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
   },
-
-  hudWaveImage: {
-    position: "absolute",
-    width: "100%",
-    height: "130%",
-    marginTop: 3,
-  },
-
   hudWaveText: {
-    color: "#e5f9eb",
-    fontSize: 20,
+    color: "#ffffff",
+    fontSize: 46,
     fontWeight: "900",
+    lineHeight: 48,
     textAlign: "center",
+    textShadowColor: "rgba(27, 79, 170, 0.95)",
+    textShadowOffset: { width: 0, height: 3 },
+    textShadowRadius: 5,
+    fontStyle: "italic",
   },
   hudWaveStack: {
-    alignItems: "flex-end",
-    gap: 6,
-    alignContent: "center",
+    position: "absolute",
+    top: 0,
+    left: "50%",
+    width: 64,
+    marginLeft: -32,
+    alignItems: "center",
   },
   hudRightCardCompact: {
     minWidth: 120,
