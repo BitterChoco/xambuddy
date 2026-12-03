@@ -1,3 +1,4 @@
+import { BackIcon } from "@/components/ui/back-icon";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import type { LocalHost } from "@/screens/loadout/loadout-controller";
 import { getRemoteAssetSource } from "@/services/assets";
@@ -6,10 +7,11 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 
 export type LoadoutModeScreen = "play" | "multiplayer";
 export type MultiplayerView = "choice" | "host" | "join";
-const buttonImage = getRemoteAssetSource("game/functions/button_1.png");
+const playIcon = getRemoteAssetSource("game/icons/play_1.png");
 
 type LoadoutModeScreensProps = {
   screen: LoadoutModeScreen;
+  onBackToMenu: () => void;
   onOpenMultiplayer: () => void;
   multiplayerView: MultiplayerView;
   onMultiplayerViewChange: (view: MultiplayerView) => void;
@@ -28,79 +30,82 @@ type LoadoutModeScreensProps = {
   onPlayerNameCommit: () => void;
 };
 
-function SpriteButton({
+function ModeOptionCard({
+  index,
   title,
-  subtitle,
-  onPress,
+  description,
+  status,
   disabled = false,
-  small = false,
-  locked = false,
-  emphasized = false,
+  onPress,
 }: {
+  index: string;
   title: string;
-  subtitle?: string;
-  onPress: () => void;
+  description: string;
+  status: string;
   disabled?: boolean;
-  small?: boolean;
-  locked?: boolean;
-  emphasized?: boolean;
+  onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={locked ? `${title}, locked` : title}
+      accessibilityLabel={`${title}. ${description}${disabled ? ", coming soon" : ""}`}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.primaryButton,
-        small && styles.primaryButtonSmall,
-        disabled && styles.primaryButtonDisabled,
-        pressed && !disabled && styles.primaryButtonPressed,
+        styles.modeOptionCard,
+        index === "01" && styles.modeOptionCardFeatured,
+        disabled && styles.modeOptionCardDisabled,
+        pressed && !disabled && styles.modeOptionCardPressed,
       ]}
     >
-      {({ pressed }) => (
-        <>
-          <Image
-            source={buttonImage}
-            contentFit="contain"
-            style={styles.buttonImage}
-            pointerEvents="none"
-          />
-          {(pressed || emphasized) && !disabled && (
-            <View
-              pointerEvents="none"
-              style={styles.primaryButtonPressedOverlay}
-            />
-          )}
-          {locked && (
-            <View pointerEvents="none" style={styles.lockBadge}>
-              <Text style={styles.lockBadgeIcon}>🔒</Text>
-            </View>
-          )}
-          <View pointerEvents="none" style={styles.primaryButtonLabels}>
-            <Text
-              style={[
-                styles.primaryButtonText,
-                small && styles.primaryButtonSmallText,
-                emphasized && styles.primaryButtonEmphasizedText,
-                subtitle && styles.primaryButtonWithSubtitleText,
-              ]}
-            >
-              {title}
-            </Text>
-            {subtitle && (
-              <Text style={styles.primaryButtonSubtitle}>{subtitle}</Text>
-            )}
-          </View>
-        </>
-      )}
+      <View style={styles.modeOptionTopRow}>
+        <View
+          style={[
+            styles.modeOptionIndex,
+            index === "01" && styles.modeOptionIndexFeatured,
+          ]}
+        >
+          <Text
+            style={[
+              styles.modeOptionIndexText,
+              index === "01" && styles.modeOptionIndexTextFeatured,
+            ]}
+          >
+            {index}
+          </Text>
+        </View>
+        <Text style={styles.modeOptionStatus}>
+          {disabled ? "🔒  LOCKED" : status}
+        </Text>
+      </View>
+      <View style={styles.modeOptionCopy}>
+        <Text style={styles.modeOptionTitle}>{title}</Text>
+        <Text style={styles.modeOptionDescription}>{description}</Text>
+      </View>
+      <View
+        style={[
+          styles.modeOptionAction,
+          index === "01" && styles.modeOptionActionFeatured,
+          disabled && styles.modeOptionActionDisabled,
+        ]}
+      >
+        <Text
+          style={[
+            styles.modeOptionActionText,
+            index === "01" && styles.modeOptionActionTextFeatured,
+          ]}
+        >
+          {disabled ? "SOON" : "SELECT  ›"}
+        </Text>
+      </View>
     </Pressable>
   );
 }
 
 export function LoadoutModeScreens({
   screen,
+  onBackToMenu,
   onOpenMultiplayer,
   multiplayerView,
   onMultiplayerViewChange,
@@ -119,17 +124,25 @@ export function LoadoutModeScreens({
   onPlayerNameCommit,
 }: LoadoutModeScreensProps) {
   const modes = [
-    { id: "solo", label: "Solo", available: true },
+    {
+      id: "solo",
+      label: "Solo",
+      description: "Face the garden alone in Survival mode.",
+      status: "SINGLE PLAYER",
+      available: true,
+    },
     {
       id: "local",
       label: "Local Multiplayer",
-      meta: "Wi-Fi / hotspot",
+      description: "Team up over the same Wi-Fi or hotspot.",
+      status: "WI-FI / HOTSPOT",
       available: true,
     },
     {
       id: "online",
       label: "Online Multiplayer",
-      meta: "Coming soon",
+      description: "Online matchmaking is on the way.",
+      status: "COMING SOON",
       available: false,
     },
   ];
@@ -137,26 +150,46 @@ export function LoadoutModeScreens({
   return (
     <View style={styles.menuPage}>
       <View style={styles.subScreenShell}>
-        <View style={styles.playSelectionCard}>
-          <View style={styles.playSelectionHeader}>
-            <View style={styles.playHeaderSpacer} />
-            <Text style={styles.sectionTitle}>
+        <View style={styles.header}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to menu"
+            onPress={onBackToMenu}
+            style={styles.backButton}
+          >
+            <BackIcon />
+          </Pressable>
+          <View style={styles.titleGroup}>
+            <Text style={styles.playEyebrow}>WILD PAW · PLAY</Text>
+            <Text style={styles.pageTitle}>
               {screen === "play" ? "Select Mode" : "Local Match"}
             </Text>
-            <View style={styles.playHeaderSpacer} />
           </View>
-
+          {screen === "play" && (
+            <Image
+              source={playIcon}
+              style={styles.headerIcon}
+              contentFit="contain"
+              accessibilityLabel="Play"
+            />
+          )}
+        </View>
+        <View style={[styles.playSelectionCard, styles.contentCardExpanded]}>
+          {screen === "play" && (
+            <View style={styles.modeSectionHeading}>
+              <Text style={styles.modeSectionTitle}>AVAILABLE MODES</Text>
+            </View>
+          )}
           {screen === "play" ? (
-            <View style={styles.modeList}>
-              {modes.map((mode) => (
-                <SpriteButton
+            <View style={styles.modeGrid}>
+              {modes.map((mode, index) => (
+                <ModeOptionCard
                   key={mode.id}
+                  index={`0${index + 1}`}
                   title={mode.label}
-                  subtitle={!mode.available ? mode.meta : undefined}
-                  small
-                  emphasized={mode.id === "solo"}
+                  description={mode.description}
+                  status={mode.status}
                   disabled={!mode.available}
-                  locked={!mode.available}
                   onPress={() => {
                     if (mode.id === "solo") onStartBattle();
                     else if (mode.id === "local") onOpenMultiplayer();
@@ -167,17 +200,19 @@ export function LoadoutModeScreens({
           ) : (
             <>
               {multiplayerView === "choice" && (
-                <View style={styles.modeList}>
-                  <SpriteButton
+                <View style={styles.modeGrid}>
+                  <ModeOptionCard
+                    index="01"
                     title="Host Match"
-                    subtitle="Open a lobby"
-                    small
+                    description="Open a lobby and invite someone nearby."
+                    status="CREATE LOBBY"
                     onPress={() => onMultiplayerViewChange("host")}
                   />
-                  <SpriteButton
+                  <ModeOptionCard
+                    index="02"
                     title="Join Match"
-                    subtitle="Pick a nearby host"
-                    small
+                    description="Find a nearby host or enter their address."
+                    status="JOIN LOBBY"
                     onPress={() => {
                       onRefreshHosts();
                       onMultiplayerViewChange("join");
@@ -190,33 +225,54 @@ export function LoadoutModeScreens({
                 <View style={styles.multiplayerPanel}>
                   <View style={styles.multiplayerNavRow}>
                     <Pressable
+                      accessibilityRole="button"
                       onPress={() => onMultiplayerViewChange("choice")}
                       style={styles.multiplayerBackButton}
                     >
-                      <Text style={styles.multiplayerBackButtonText}>Back</Text>
+                      <Text style={styles.multiplayerBackButtonText}>
+                        ‹  HOST / JOIN
+                      </Text>
                     </Pressable>
                   </View>
-                  <Text style={styles.inputLabel}>Player name</Text>
-                  <TextInput
-                    value={playerName}
-                    onChangeText={onPlayerNameChange}
-                    onEndEditing={onPlayerNameCommit}
-                    autoCapitalize="words"
-                    placeholder="Player 1"
-                    style={styles.input}
-                  />
-                  <Text style={styles.helperText}>
-                    This phone will run the local lobby. Keep it open and
-                    connected to Wi-Fi while other players join.
-                  </Text>
-                  <SpriteButton
-                    title={isStartingHost ? "Starting..." : "Start hosting"}
-                    small
-                    disabled={isStartingHost}
-                    onPress={onHostMatch}
-                  />
+                  <View style={styles.multiplayerFormCard}>
+                    <View style={styles.formBadge}>
+                      <Text style={styles.formBadgeText}>HOST A MATCH</Text>
+                    </View>
+                    <Text style={styles.formTitle}>Create a local lobby</Text>
+                    <Text style={styles.helperText}>
+                      Your device will host the match. Keep it open and on Wi-Fi
+                      or hotspot while others join.
+                    </Text>
+                    <View style={styles.formField}>
+                      <Text style={styles.inputLabel}>PLAYER NAME</Text>
+                      <TextInput
+                        value={playerName}
+                        onChangeText={onPlayerNameChange}
+                        onEndEditing={onPlayerNameCommit}
+                        autoCapitalize="words"
+                        placeholder="Player 1"
+                        placeholderTextColor="#718579"
+                        style={styles.input}
+                      />
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: isStartingHost }}
+                      disabled={isStartingHost}
+                      onPress={onHostMatch}
+                      style={({ pressed }) => [
+                        styles.formPrimaryButton,
+                        isStartingHost && styles.formPrimaryButtonDisabled,
+                        pressed && !isStartingHost && styles.formButtonPressed,
+                      ]}
+                    >
+                      <Text style={styles.formPrimaryButtonText}>
+                        {isStartingHost ? "STARTING LOBBY…" : "START HOSTING"}
+                      </Text>
+                    </Pressable>
+                  </View>
                   {!!hostScanMessage && (
-                    <Text style={styles.helperText}>{hostScanMessage}</Text>
+                    <Text style={styles.feedbackText}>{hostScanMessage}</Text>
                   )}
                 </View>
               )}
@@ -225,57 +281,98 @@ export function LoadoutModeScreens({
                 <View style={styles.multiplayerPanel}>
                   <View style={styles.multiplayerNavRow}>
                     <Pressable
+                      accessibilityRole="button"
                       onPress={() => onMultiplayerViewChange("choice")}
                       style={styles.multiplayerBackButton}
                     >
-                      <Text style={styles.multiplayerBackButtonText}>Back</Text>
-                    </Pressable>
-                  </View>
-                  <Text style={styles.inputLabel}>Host IP address</Text>
-                  <TextInput
-                    value={manualHostAddress}
-                    onChangeText={onManualHostAddressChange}
-                    keyboardType="numbers-and-punctuation"
-                    placeholder="192.168.1.25"
-                    style={styles.input}
-                  />
-                  <View style={styles.inlineActions}>
-                    <Pressable
-                      onPress={onRefreshHosts}
-                      disabled={isScanningHosts}
-                      style={styles.inlineButton}
-                    >
-                      <Text style={styles.inlineButtonText}>
-                        {isScanningHosts ? "Scanning..." : "Refresh"}
+                      <Text style={styles.multiplayerBackButtonText}>
+                        ‹  HOST / JOIN
                       </Text>
                     </Pressable>
-                    <Pressable
-                      onPress={() => onJoinMatch(manualHostAddress)}
-                      style={styles.inlineButtonPrimary}
-                    >
-                      <Text style={styles.inlineButtonText}>Connect</Text>
-                    </Pressable>
                   </View>
-                  <Text style={styles.helperText}>{hostScanMessage}</Text>
-                  {localHosts.length === 0 && !isScanningHosts && (
-                    <Text style={styles.emptyHostState}>
-                      No hosts responded yet. Try the same Wi-Fi network or
-                      hotspot, then refresh again.
+                  <View style={styles.multiplayerFormCard}>
+                    <View style={styles.formBadge}>
+                      <Text style={styles.formBadgeText}>JOIN A MATCH</Text>
+                    </View>
+                    <Text style={styles.formTitle}>Find your team</Text>
+                    <Text style={styles.helperText}>
+                      Connect to a host on the same Wi-Fi network or hotspot.
                     </Text>
-                  )}
-                  {localHosts.map((host) => (
-                    <Pressable
-                      key={host.id}
-                      onPress={() => onJoinMatch(host.address)}
-                      style={styles.hostCard}
-                    >
-                      <Text style={styles.hostName}>{host.name}</Text>
-                      <Text style={styles.hostAddress}>{host.address}</Text>
-                      <Text style={styles.hostStatus}>
-                        Status: {host.status}
+                    <View style={styles.formField}>
+                      <Text style={styles.inputLabel}>HOST IP ADDRESS</Text>
+                      <TextInput
+                        value={manualHostAddress}
+                        onChangeText={onManualHostAddressChange}
+                        keyboardType="numbers-and-punctuation"
+                        placeholder="192.168.1.25"
+                        placeholderTextColor="#718579"
+                        style={styles.input}
+                      />
+                    </View>
+                    <View style={styles.inlineActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: isScanningHosts }}
+                        onPress={onRefreshHosts}
+                        disabled={isScanningHosts}
+                        style={({ pressed }) => [
+                          styles.inlineButton,
+                          isScanningHosts && styles.formPrimaryButtonDisabled,
+                          pressed && !isScanningHosts && styles.formButtonPressed,
+                        ]}
+                      >
+                        <Text style={styles.inlineButtonText}>
+                          {isScanningHosts ? "SCANNING…" : "REFRESH HOSTS"}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => onJoinMatch(manualHostAddress)}
+                        style={({ pressed }) => [
+                          styles.inlineButtonPrimary,
+                          pressed && styles.formButtonPressed,
+                        ]}
+                      >
+                        <Text style={styles.formPrimaryButtonText}>CONNECT</Text>
+                      </Pressable>
+                    </View>
+                    {!!hostScanMessage && (
+                      <Text style={styles.feedbackText}>{hostScanMessage}</Text>
+                    )}
+                    {localHosts.length === 0 && !isScanningHosts && (
+                      <Text style={styles.emptyHostState}>
+                        No nearby hosts yet. Check your Wi-Fi or hotspot, then
+                        refresh.
                       </Text>
-                    </Pressable>
-                  ))}
+                    )}
+                    {localHosts.length > 0 && (
+                      <View style={styles.hostList}>
+                        <Text style={styles.inputLabel}>AVAILABLE HOSTS</Text>
+                        {localHosts.map((host) => (
+                          <Pressable
+                            key={host.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Join ${host.name} at ${host.address}`}
+                            onPress={() => onJoinMatch(host.address)}
+                            style={({ pressed }) => [
+                              styles.hostCard,
+                              pressed && styles.formButtonPressed,
+                            ]}
+                          >
+                            <View style={styles.hostCardCopy}>
+                              <Text style={styles.hostName}>{host.name}</Text>
+                              <Text style={styles.hostAddress}>
+                                {host.address}
+                              </Text>
+                            </View>
+                            <Text style={styles.hostStatus}>
+                              {host.status.toUpperCase()}  ›
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
+                  </View>
                 </View>
               )}
             </>
@@ -287,169 +384,316 @@ export function LoadoutModeScreens({
 }
 
 const styles = StyleSheet.create({
-  menuPage: { flex: 1 },
+  menuPage: { flex: 1, position: "relative" },
   subScreenShell: {
     flex: 1,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 20,
+    width: "100%",
+    maxWidth: 1000,
+    alignSelf: "center",
+    paddingHorizontal: 12,
+    paddingTop: 4,
+    paddingBottom: 4,
+    alignItems: "stretch",
+    justifyContent: "flex-start",
+  },
+  header: {
+    width: "100%",
+    maxWidth: 1000,
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 5,
+  },
+  backButton: {
+    minWidth: 42,
+    minHeight: 40,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(217, 249, 157, 0.28)",
+    backgroundColor: "rgba(5, 18, 14, 0.82)",
   },
+  titleGroup: { flex: 1 },
+  pageTitle: {
+    color: "#f0fdf4",
+    fontSize: 19,
+    fontWeight: "900",
+    textShadowColor: "rgba(0,0,0,0.75)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 5,
+  },
+  headerIcon: { width: 34, height: 34 },
   playSelectionCard: {
     width: "100%",
-    maxWidth: 480,
-    padding: 20,
-    borderRadius: 28,
-    borderWidth: 2,
-    borderColor: "rgba(255, 224, 160, 0.72)",
-    backgroundColor: "rgba(5, 18, 14, 0.86)",
+    padding: 12,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: "rgba(217, 249, 157, 0.4)",
+    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    overflow: "hidden",
     shadowColor: "#000",
-    shadowOpacity: 0.86,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 12,
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
   },
-  playSelectionHeader: {
+  contentCardExpanded: { flex: 1 },
+  playEyebrow: {
+    color: "#a3e635",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 2,
+  },
+  modeSectionHeading: {
+    alignSelf: "flex-start",
+    marginBottom: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(163, 230, 53, 0.15)",
+  },
+  modeSectionTitle: {
+    color: "#bef264",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  playSubtitle: {
+    marginBottom: 10,
+    color: "#cbd5e1",
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  modeGrid: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "stretch",
+    width: "100%",
+    gap: 9,
+  },
+  modeOptionCard: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 142,
+    justifyContent: "space-between",
+    padding: 10,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "rgba(217, 249, 157, 0.2)",
+    backgroundColor: "rgba(15, 35, 25, 0.94)",
+  },
+  modeOptionCardFeatured: {
+    borderWidth: 1.5,
+    borderColor: "rgba(163, 230, 53, 0.72)",
+    backgroundColor: "rgba(48, 75, 35, 0.75)",
+  },
+  modeOptionCardDisabled: { opacity: 0.56 },
+  modeOptionCardPressed: { transform: [{ scale: 0.97 }] },
+  modeOptionTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 16,
+    gap: 4,
   },
-  playHeaderSpacer: { width: 68 },
-  sectionTitle: {
+  modeOptionIndex: {
+    width: 27,
+    height: 27,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(217, 249, 157, 0.2)",
+    backgroundColor: "rgba(4, 17, 13, 0.72)",
+  },
+  modeOptionIndexFeatured: {
+    borderColor: "rgba(190, 242, 100, 0.55)",
+    backgroundColor: "rgba(163, 230, 53, 0.16)",
+  },
+  modeOptionIndexText: {
+    color: "#9bb7aa",
+    fontSize: 9,
+    fontWeight: "900",
+  },
+  modeOptionIndexTextFeatured: { color: "#d9f99d" },
+  modeOptionStatus: {
+    flexShrink: 1,
+    color: "#bef264",
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 0.45,
+    textAlign: "right",
+  },
+  modeOptionCopy: { flex: 1, justifyContent: "center", paddingVertical: 8 },
+  modeOptionTitle: {
+    color: "#f0fdf4",
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  modeOptionDescription: {
+    marginTop: 4,
+    color: "#b5c8bc",
+    fontSize: 9,
+    lineHeight: 13,
+  },
+  modeOptionAction: {
+    minHeight: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(217, 249, 157, 0.24)",
+    backgroundColor: "rgba(4, 17, 13, 0.65)",
+  },
+  modeOptionActionFeatured: {
+    borderColor: "#a3e635",
+    backgroundColor: "#a3e635",
+  },
+  modeOptionActionDisabled: { backgroundColor: "rgba(4, 17, 13, 0.35)" },
+  modeOptionActionText: {
+    color: "#d9f99d",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+  },
+  modeOptionActionTextFeatured: { color: "#14220b" },
+  multiplayerPanel: {
     flex: 1,
-    color: "#ebfff4",
-    fontSize: 16,
-    fontWeight: "800",
-    textAlign: "center",
+    width: "100%",
+    maxWidth: 620,
+    alignSelf: "center",
+    gap: 10,
   },
-  modeList: { width: "100%", alignItems: "center", gap: 4 },
-  multiplayerPanel: { width: "100%", gap: 12 },
   multiplayerNavRow: { flexDirection: "row", justifyContent: "flex-start" },
   multiplayerBackButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 30,
+    justifyContent: "center",
+    paddingHorizontal: 9,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "rgba(255, 224, 160, 0.8)",
-    backgroundColor: "rgba(16, 27, 22, 0.85)",
+    borderColor: "rgba(217, 249, 157, 0.28)",
+    backgroundColor: "rgba(5, 18, 14, 0.82)",
   },
   multiplayerBackButtonText: {
-    color: "#fff3c4",
-    fontSize: 12,
-    fontWeight: "800",
+    color: "#d9f99d",
+    fontSize: 9,
+    fontWeight: "900",
     textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  inputLabel: {
-    color: "#fff3c4",
-    fontSize: 13,
-    fontWeight: "800",
     letterSpacing: 0.8,
+  },
+  multiplayerFormCard: {
+    flex: 1,
+    width: "100%",
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(163, 230, 53, 0.35)",
+    backgroundColor: "rgba(15, 35, 25, 0.94)",
+    gap: 9,
+  },
+  formBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(163, 230, 53, 0.15)",
+  },
+  formBadgeText: {
+    color: "#bef264",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+  },
+  formTitle: { color: "#f0fdf4", fontSize: 17, fontWeight: "900" },
+  inputLabel: {
+    color: "#bef264",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.1,
     textTransform: "uppercase",
   },
+  formField: { gap: 5, marginTop: 2 },
   input: {
-    borderWidth: 1,
-    borderColor: "rgba(255, 224, 160, 0.8)",
-    borderRadius: 12,
-    backgroundColor: "rgba(12, 23, 18, 0.9)",
-    color: "#f8f3d0",
+    minHeight: 42,
+    borderWidth: 1.5,
+    borderColor: "rgba(217, 249, 157, 0.42)",
+    borderRadius: 10,
+    backgroundColor: "rgba(2, 12, 9, 0.95)",
+    color: "#f0fdf4",
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    fontWeight: "700",
+    paddingVertical: 8,
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: 0.5,
   },
-  helperText: { color: "#d9f5dc", fontSize: 13, lineHeight: 19 },
+  helperText: { color: "#cbd5e1", fontSize: 11, lineHeight: 16 },
+  feedbackText: { color: "#bef264", fontSize: 10, fontWeight: "700" },
+  formPrimaryButton: {
+    minHeight: 38,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: "#a3e635",
+  },
+  formPrimaryButtonDisabled: { opacity: 0.55 },
+  formButtonPressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  formPrimaryButtonText: {
+    color: "#14220b",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.7,
+  },
   inlineActions: { flexDirection: "row", gap: 10 },
   inlineButton: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 38,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: "rgba(255, 224, 160, 0.8)",
-    backgroundColor: "rgba(16, 27, 22, 0.85)",
+    borderColor: "rgba(217, 249, 157, 0.38)",
+    backgroundColor: "rgba(4, 17, 13, 0.72)",
   },
   inlineButtonPrimary: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 38,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(125, 211, 252, 0.9)",
-    backgroundColor: "rgba(19, 40, 34, 0.9)",
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: "#a3e635",
   },
-  inlineButtonText: { color: "#fff3c4", fontWeight: "800" },
-  emptyHostState: { color: "#d9f5dc", fontSize: 13, lineHeight: 18 },
-  hostCard: {
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255, 224, 160, 0.7)",
-    backgroundColor: "rgba(12, 23, 18, 0.82)",
-    gap: 4,
-  },
-  hostName: { color: "#fff3c4", fontSize: 15, fontWeight: "800" },
-  hostAddress: { color: "#d9f5dc", fontSize: 13, fontWeight: "600" },
-  hostStatus: { color: "#7dd3fc", fontSize: 12, fontWeight: "700" },
-  primaryButton: {
-    width: "100%",
-    aspectRatio: 3.1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryButtonSmall: { width: "88%", maxWidth: 240, aspectRatio: 4.5 },
-  buttonImage: { position: "absolute", width: "100%", height: "100%" },
-  lockBadge: {
-    position: "absolute",
-    top: "12%",
-    right: "14%",
-    width: 30,
-    height: 30,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255, 243, 196, 0.9)",
-    backgroundColor: "rgba(41, 25, 12, 0.92)",
-    zIndex: 2,
-  },
-  lockBadgeIcon: { fontSize: 11, lineHeight: 14 },
-  primaryButtonPressed: { transform: [{ scale: 1.06 }] },
-  primaryButtonPressedOverlay: {
-    position: "absolute",
-    width: "72%",
-    height: "72%",
-    borderRadius: 16,
-    backgroundColor: "rgba(255, 232, 150, 0.2)",
-  },
-  primaryButtonLabels: {
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 1,
-  },
-  primaryButtonDisabled: { opacity: 0.8 },
-  primaryButtonText: {
-    color: "#fff3c4",
+  inlineButtonText: {
+    color: "#d9f99d",
+    fontSize: 9,
     fontWeight: "900",
-    fontSize: 20,
-    textShadowColor: "#281507",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 3,
+    letterSpacing: 0.4,
   },
-  primaryButtonSmallText: { fontSize: 15 },
-  primaryButtonWithSubtitleText: { fontSize: 17 },
-  primaryButtonEmphasizedText: { fontSize: 21 },
-  primaryButtonSubtitle: {
-    color: "#fff3c4",
-    fontSize: 10,
-    fontWeight: "800",
-    marginTop: 1,
-    textShadowColor: "#281507",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
+  emptyHostState: { color: "#94a3b8", fontSize: 10, lineHeight: 15 },
+  hostList: { gap: 7, marginTop: 3 },
+  hostCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    padding: 10,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: "rgba(163, 230, 53, 0.28)",
+    backgroundColor: "rgba(2, 12, 9, 0.7)",
+  },
+  hostCardCopy: { flex: 1, gap: 2 },
+  hostName: { color: "#f0fdf4", fontSize: 12, fontWeight: "900" },
+  hostAddress: { color: "#cbd5e1", fontSize: 10, fontWeight: "600" },
+  hostStatus: {
+    color: "#bef264",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 0.3,
   },
 });

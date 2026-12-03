@@ -2,26 +2,26 @@ import { NewBadge } from "@/components/ui/new-badge";
 import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import {
-    getProfileBorderStyle,
-    getSkinImage,
-    PROFILE_PICTURES,
-    type HeroRecord,
-    type ProfilePictureId,
-    type SkinRecord,
+  getProfileBorderStyle,
+  getSkinImage,
+  PROFILE_PICTURES,
+  type HeroRecord,
+  type ProfilePictureId,
+  type SkinRecord,
 } from "@/constants/game-catalog";
 import type { ItemKind } from "@/constants/new-items";
 import type { PlayerInventory } from "@/constants/player-inventory";
 import { getBuddy } from "@/game/character/buddy/buddy-catalog";
 import { getOrbSkin } from "@/game/character/orb/orb-catalog";
 import {
-    HeroSelectionScreen,
-    type HeroSelectionTab,
+  HeroSelectionScreen,
+  type HeroSelectionTab,
 } from "@/screens/loadout/hero-selection-screen";
 import type { LocalHost } from "@/screens/loadout/loadout-controller";
 import {
-    LoadoutModeScreens,
-    type LoadoutModeScreen,
-    type MultiplayerView,
+  LoadoutModeScreens,
+  type LoadoutModeScreen,
+  type MultiplayerView,
 } from "@/screens/loadout/loadout-mode-screens";
 import { MainMenuScreen } from "@/screens/menu/main-menu-screen";
 import { getRemoteAssetSource } from "@/services/assets";
@@ -84,7 +84,6 @@ const diamondImage = getRemoteAssetSource("game/icons/diamond_1.png");
 const shopImage = getRemoteAssetSource("game/icons/shop_1.png");
 const calendarImage = getRemoteAssetSource("game/icons/calendar_1.png");
 const taskImage = getRemoteAssetSource("game/icons/task_1.png");
-const homeImage = getRemoteAssetSource("game/icons/home_1.png");
 const settingsImage = getRemoteAssetSource("game/icons/settings_1.png");
 const emailImage = getRemoteAssetSource("game/icons/email_1.png");
 const rankImage = getRemoteAssetSource("game/icons/rank_1.png");
@@ -195,23 +194,6 @@ function Shortcut({
   );
 }
 
-function BackButton({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Back to menu"
-      onPress={onPress}
-      style={styles.profileMenuIconTile}
-    >
-      <Image
-        source={homeImage}
-        style={styles.profileMenuIcon}
-        contentFit="contain"
-      />
-    </Pressable>
-  );
-}
-
 export function LoadoutScreen({
   screen,
   onScreenChange,
@@ -270,6 +252,9 @@ export function LoadoutScreen({
         contentFit="cover"
         pointerEvents="none"
       />
+      {(screen === "play" || screen === "multiplayer") && (
+        <View pointerEvents="none" style={styles.modeScreenScrim} />
+      )}
       {screen === "main" ? (
         <MainMenuScreen
           hasNewItems={hasNewPlayableItems}
@@ -320,6 +305,7 @@ export function LoadoutScreen({
       ) : (
         <LoadoutModeScreens
           screen={screen}
+          onBackToMenu={() => onScreenChange("main")}
           onOpenMultiplayer={() => onScreenChange("multiplayer")}
           multiplayerView={multiplayerView}
           onMultiplayerViewChange={onMultiplayerViewChange}
@@ -338,39 +324,32 @@ export function LoadoutScreen({
           onPlayerNameCommit={onPlayerNameCommit}
         />
       )}
-      {screen !== "hero" && (
+      {screen === "main" && (
         <View pointerEvents="box-none" style={styles.currencyPosition}>
           <View style={styles.currencyGroup}>
             <CurrencyBadge balance={diamondBalance} kind="diamond" />
             <CurrencyBadge balance={coinBalance} kind="coin" />
           </View>
-          {screen === "main" && (
-            <View style={styles.menuShortcutStack}>
-              <View style={styles.menuShortcutGroup}>
-                <Shortcut
-                  icon={emailImage}
-                  label="Open mailbox"
-                  route="/mail"
-                  badge={unreadMailCount > 0}
-                />
-                <Shortcut
-                  icon={rankImage}
-                  label="Open player rankings"
-                  route="/rank"
-                />
-              </View>
+          <View style={styles.menuShortcutStack}>
+            <View style={styles.menuShortcutGroup}>
               <Shortcut
-                icon={friendsImage}
-                label="Open friends"
-                route="/friends"
+                icon={emailImage}
+                label="Open mailbox"
+                route="/mail"
+                badge={unreadMailCount > 0}
+              />
+              <Shortcut
+                icon={rankImage}
+                label="Open player rankings"
+                route="/rank"
               />
             </View>
-          )}
-        </View>
-      )}
-      {screen !== "main" && screen !== "hero" && (
-        <View style={styles.backButtonPosition}>
-          <BackButton onPress={() => onScreenChange("main")} />
+            <Shortcut
+              icon={friendsImage}
+              label="Open friends"
+              route="/friends"
+            />
+          </View>
         </View>
       )}
       {screen === "main" && (
@@ -391,6 +370,10 @@ export function LoadoutScreen({
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "transparent" },
   menuBackground: { ...StyleSheet.absoluteFill },
+  modeScreenScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(2, 12, 9, 0.76)",
+  },
   currencyPosition: {
     position: "absolute",
     top: 10,
@@ -418,7 +401,6 @@ const styles = StyleSheet.create({
   menuShortcutStack: { alignItems: "flex-end", gap: 8, marginTop: 10 },
   menuShortcutGroup: { alignItems: "flex-end", gap: 8 },
   profilePosition: { position: "absolute", top: 10, left: 12, zIndex: 40 },
-  backButtonPosition: { position: "absolute", top: 10, left: 12, zIndex: 50 },
   profileRail: { alignItems: "flex-start", gap: 12 },
   profileBadge: { flexDirection: "row", alignItems: "flex-end", gap: 7 },
   profileIdentity: {

@@ -83,6 +83,8 @@ import {
   BULLET_IMPACT_DURATION,
   BULLET_SPEED,
   DASH_COOLDOWN,
+  DASH_DISTANCE,
+  DASH_DURATION,
   DEFAULT_GRENADE_RANGE,
   ENTITY_VISUAL_SCALE,
   GHOST_SIZE,
@@ -99,6 +101,8 @@ import {
   ORB_ATTACK_DAMAGE,
   ORB_ATTACK_RANGE,
   ORB_BEAM_DURATION,
+  ORB_FLOAT_DISTANCE,
+  ORB_FLOAT_SPEED,
   PLAYER_HURT_SOUND_COOLDOWN_MS,
   PLAYER_RADIUS,
   PLAYER_SPEED,
@@ -480,6 +484,107 @@ function PlayerBuffIndicators({ player }: { player: PlayerState }) {
   );
 }
 
+function DamageNumberLayer({
+  damageNumbers,
+  behindEntities,
+}: {
+  damageNumbers: DamageNumber[];
+  behindEntities: boolean;
+}) {
+  return (
+    <>
+      {damageNumbers.map((damageNumber) => {
+        const isHeal = damageNumber.target === "heal";
+        const isGrenadePickup = damageNumber.target === "grenadePickup";
+        const isMedkitPickup = damageNumber.target === "medkitPickup";
+        const isSpeedPickup = damageNumber.target === "speedPickup";
+        const isRapidFirePickup = damageNumber.target === "rapidFirePickup";
+        const isHighDamagePickup = damageNumber.target === "highDamagePickup";
+        const isConsumablePickup =
+          isGrenadePickup ||
+          isMedkitPickup ||
+          isSpeedPickup ||
+          isRapidFirePickup ||
+          isHighDamagePickup;
+        const lifetime = isHeal
+          ? 1
+          : isConsumablePickup
+            ? 1.2
+            : damageNumber.target === "player"
+              ? 0.8
+              : 0.75;
+        const progress = 1 - damageNumber.life / lifetime;
+        const isDamage =
+          damageNumber.target === "player" ||
+          damageNumber.target === "enemy";
+        if (isDamage !== behindEntities) return null;
+        const liftProgress = clamp(progress / 0.32, 0, 1);
+        const dropProgress = clamp((progress - 0.32) / 0.68, 0, 1);
+        const verticalBounce =
+          progress < 0.32
+            ? 22 * (1 - (1 - liftProgress) ** 2)
+            : 22 - 30 * dropProgress ** 2;
+        const trailDistance = (1 - Math.exp(-10 * progress)) * 18;
+        const popScale =
+          1 + Math.sin(Math.min(1, progress * 4) * Math.PI) * 0.15;
+
+        return (
+          <Text
+            key={damageNumber.id}
+            pointerEvents="none"
+            style={[
+              styles.damageNumber,
+              isHeal
+                ? styles.healNumber
+                : isConsumablePickup
+                  ? styles.consumablePickupNumber
+                  : damageNumber.target === "player"
+                    ? styles.playerDamageNumber
+                    : styles.enemyDamageNumber,
+              {
+                left:
+                  damageNumber.x -
+                  (isConsumablePickup ? 76 : 36) -
+                  (isDamage
+                    ? (damageNumber.trailDirection ?? 0) * trailDistance
+                    : 0),
+                top:
+                  damageNumber.y +
+                  (isDamage
+                    ? damageNumber.target === "player"
+                      ? 22
+                      : 18
+                    : -progress * 28 * ENTITY_VISUAL_SCALE),
+                opacity: Math.min(1, damageNumber.life * 2),
+                transform: [
+                  { translateY: isDamage ? -verticalBounce : 0 },
+                  {
+                    scale: ENTITY_VISUAL_SCALE * (isDamage ? popScale : 1),
+                  },
+                ],
+              },
+            ]}
+          >
+            {isHeal
+              ? `+${Math.round(damageNumber.amount)}`
+              : isGrenadePickup
+                ? `+${damageNumber.amount} grenade`
+                : isMedkitPickup
+                  ? `+${damageNumber.amount} medkit`
+                  : isSpeedPickup
+                    ? "+speed"
+                    : isRapidFirePickup
+                      ? "+rapid fire"
+                      : isHighDamagePickup
+                        ? "+damage"
+                        : `-${damageNumber.amount}`}
+          </Text>
+        );
+      })}
+    </>
+  );
+}
+
 function createPlayer(
   id: PlayerState["id"],
   hero: string,
@@ -523,10 +628,13 @@ function createPlayer(
     orbSkinId,
     buddyId: getBuddy(buddyId)?.id ?? "",
     orbSide: 1,
+    orbFacing: -1,
     orbFireCooldown: 0,
     grenades: 3,
     heals: 2,
     dashCooldown: 0,
+    dashTimer: 0,
+    dashDirection: { x: 1, y: 0 },
     fireCooldown: 0,
     pendingDamage: 0,
     damageTimer: 0.45,
@@ -550,20 +658,55 @@ function getOrbSideAfterDelta(player: PlayerState, delta: number) {
 }
 
 function getOrbPosition(player: PlayerState, animationTime = 0) {
-  const horizontalFloat =
-    Math.sin(animationTime * 0.65) * 7 * ENTITY_VISUAL_SCALE;
-  const verticalFloat =
-    Math.sin(animationTime * 1.15) * 4 * ENTITY_VISUAL_SCALE;
+  const orbitAngle = animationTime * ORB_FLOAT_SPEED - Math.PI / 3;
+  const orbitRadius = ORB_FLOAT_DISTANCE * ENTITY_VISUAL_SCALE;
 
   return {
-    x:
-      player.x +
-      player.orbSide * (27 * ENTITY_VISUAL_SCALE + horizontalFloat),
-    y:
-      player.y -
-      (player.radius + 25) * ENTITY_VISUAL_SCALE +
-      verticalFloat,
+    x: player.x + Math.cos(orbitAngle) * orbitRadius,
+    y: player.y + Math.sin(orbitAngle) * orbitRadius,
   };
+}
+
+function getOrbTarget(
+  player: PlayerState,
+  enemies: Enemy[],
+  animationTime = 0,
+) {
+  const orbPosition = getOrbPosition(player, animationTime);
+  return enemies
+    .filter(
+      (enemy) =>
+        enemy.health > 0 &&
+        isInsideArenaFence(enemy, enemy.radius) &&
+        Math.hypot(enemy.x - orbPosition.x, enemy.y - orbPosition.y) <=
+          ORB_ATTACK_RANGE,
+    )
+    .sort(
+      (first, second) =>
+        Math.hypot(first.x - orbPosition.x, first.y - orbPosition.y) -
+        Math.hypot(second.x - orbPosition.x, second.y - orbPosition.y),
+    )[0];
+}
+
+function updateOrbFacing(
+  player: PlayerState,
+  target: Enemy | undefined,
+  animationTime: number,
+) {
+  if (!target) return player;
+
+  const orbPosition = getOrbPosition(player, animationTime);
+  if (target.x === orbPosition.x) return player;
+
+  return {
+    ...player,
+    orbFacing: target.x > orbPosition.x ? (1 as const) : (-1 as const),
+  };
+}
+
+function getOrbScaleX(player: PlayerState) {
+  // Orb artwork faces left by default, so flip it when targeting right.
+  return player.orbFacing === 1 ? -1 : 1;
 }
 
 function getBuddyPosition(player: PlayerState, animationTime = 0) {
@@ -595,8 +738,9 @@ function fireOrbAtNearestEnemy(
   enemies: Enemy[],
   damageNumbers: DamageNumber[],
   itemDrops: ConsumableDrop[],
+  animationTime = 0,
 ) {
-  if (!player.orbEquipped || player.isDead || player.orbFireCooldown > 0) {
+  if (!player.orbEquipped || player.isDead) {
     return {
       player,
       enemies,
@@ -607,20 +751,20 @@ function fireOrbAtNearestEnemy(
     };
   }
 
-  const orbPosition = getOrbPosition(player);
-  const target = enemies
-    .filter(
-      (enemy) =>
-        enemy.health > 0 &&
-        isInsideArenaFence(enemy, enemy.radius) &&
-        Math.hypot(enemy.x - orbPosition.x, enemy.y - orbPosition.y) <=
-          ORB_ATTACK_RANGE,
-    )
-    .sort(
-      (first, second) =>
-        Math.hypot(first.x - orbPosition.x, first.y - orbPosition.y) -
-        Math.hypot(second.x - orbPosition.x, second.y - orbPosition.y),
-    )[0];
+  const orbPosition = getOrbPosition(player, animationTime);
+  const target = getOrbTarget(player, enemies, animationTime);
+  player = updateOrbFacing(player, target, animationTime);
+
+  if (player.orbFireCooldown > 0) {
+    return {
+      player,
+      enemies,
+      score: 0,
+      message: "",
+      beam: null as OrbBeam | null,
+      deathEffect: null as EnemyDeathEffect | null,
+    };
+  }
 
   if (!target) {
     return {
@@ -758,6 +902,32 @@ function createInitialGame(
   };
 }
 
+function advancePlayerDash(player: PlayerState, delta: number): PlayerState {
+  const dashStep = Math.min(delta, player.dashTimer);
+  if (dashStep <= 0) return player;
+
+  const dashSpeed = DASH_DISTANCE / DASH_DURATION;
+  return {
+    ...player,
+    x: clamp(
+      player.x + player.dashDirection.x * dashSpeed * dashStep,
+      ARENA_FENCE_PADDING + player.radius,
+      ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
+    ),
+    y: clamp(
+      player.y + player.dashDirection.y * dashSpeed * dashStep,
+      ARENA_FENCE_PADDING + player.radius,
+      ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
+    ),
+    dashTimer: Math.max(0, player.dashTimer - delta),
+    facing: player.dashDirection,
+    visualFacing: getPlayerVisualFacing(
+      player.visualFacing,
+      player.dashDirection.x,
+    ),
+  };
+}
+
 function applyPlayerAction(
   state: GameState,
   playerId: PlayerState["id"],
@@ -780,16 +950,8 @@ function applyPlayerAction(
       (1 - getBuddyBonus(player.buddyId, "dashCooldownReduction") / 100);
     const updatedPlayer = {
       ...player,
-      x: clamp(
-        player.x + dashDirection.x * 70,
-        ARENA_FENCE_PADDING + player.radius,
-        ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
-      ),
-      y: clamp(
-        player.y + dashDirection.y * 70,
-        ARENA_FENCE_PADDING + player.radius,
-        ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
-      ),
+      dashTimer: DASH_DURATION,
+      dashDirection,
       facing: dashDirection,
       visualFacing: getPlayerVisualFacing(player.visualFacing, dashDirection.x),
       dashCooldown: dashCooldownDuration,
@@ -1650,6 +1812,13 @@ export function SurvivalGame({
     grenadeCancelTargeted: false,
     reviveTargetId: null,
   });
+
+  useEffect(() => {
+    if (game.isRunning && !game.isPaused) return;
+
+    movementRef.current = { x: 0, y: 0 };
+  }, [game.isPaused, game.isRunning]);
+
   const coinsAwardedRef = useRef(false);
   const xpAwardedRef = useRef(false);
   const doubleRewardsClaimedRef = useRef(false);
@@ -2204,6 +2373,8 @@ export function SurvivalGame({
  message.type === "room-command" &&
           message.action === "pause-toggle"
         ) {
+          movementRef.current = { x: 0, y: 0 };
+          setJoystick({ x: 0, y: 0, active: false });
           setGame((previous) => ({
             ...previous,
             isPaused: !previous.isPaused,
@@ -2499,6 +2670,8 @@ export function SurvivalGame({
   };
 
   const togglePause = useCallback(() => {
+    movementRef.current = { x: 0, y: 0 };
+    setJoystick({ x: 0, y: 0, active: false });
     const socket = multiplayerSocketRef.current;
     if (isLocalMultiplayer && multiplayerRole === "join") {
       if (socket?.readyState === MULTIPLAYER_SOCKET_OPEN) {
@@ -2521,7 +2694,13 @@ export function SurvivalGame({
     ) {
       socket.send(JSON.stringify({ type: "command", action: "pause-toggle" }));
     }
-  }, [isLocalMultiplayer, multiplayerRole, multiplayerSocketRef, setGame]);
+  }, [
+    isLocalMultiplayer,
+    multiplayerRole,
+    multiplayerSocketRef,
+    setGame,
+    setJoystick,
+  ]);
 
   const giveUp = useCallback(() => {
     const socket = multiplayerSocketRef.current;
@@ -2732,6 +2911,14 @@ export function SurvivalGame({
 
         const movement = normalize(movementRef.current);
         const facing = normalize(aimRef.current);
+        const orbTarget = player.orbEquipped
+          ? getOrbTarget(player, previous.enemies, timestamp / 1000)
+          : undefined;
+        const playerWithOrbFacing = updateOrbFacing(
+          player,
+          orbTarget,
+          timestamp / 1000,
+        );
         const targetOrbSide =
           facing.x < -0.12 ? 1 : facing.x > 0.12 ? -1 : player.orbSide;
         const knockbackX = player.knockbackX ?? 0;
@@ -2742,6 +2929,8 @@ export function SurvivalGame({
           Math.hypot(facing.x - player.facing.x, facing.y - player.facing.y) <
             0.01 &&
           Math.abs(targetOrbSide - player.orbSide) < 0.01 &&
+          playerWithOrbFacing.orbFacing === player.orbFacing &&
+          player.dashTimer <= 0 &&
           Math.hypot(knockbackX, knockbackY) < 1 &&
           (player.hitFlashTimer ?? 0) <= 0
         ) {
@@ -2750,10 +2939,35 @@ export function SurvivalGame({
 
         const effectiveSpeed = getEffectivePlayerSpeed(player);
         const knockbackDecay = Math.exp(-8 * delta);
+        const movedPlayer =
+          player.dashTimer > 0
+            ? advancePlayerDash(playerWithOrbFacing, delta)
+            : {
+                ...playerWithOrbFacing,
+                x: clamp(
+                  player.x +
+                    movement.x * effectiveSpeed * delta +
+                    knockbackX * delta,
+                  ARENA_FENCE_PADDING + player.radius,
+                  ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
+                ),
+                y: clamp(
+                  player.y +
+                    movement.y * effectiveSpeed * delta +
+                    knockbackY * delta,
+                  ARENA_FENCE_PADDING + player.radius,
+                  ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
+                ),
+                facing,
+                visualFacing: getPlayerVisualFacing(
+                  player.visualFacing,
+                  movement.x,
+                ),
+              };
         return {
           ...previous,
           joinPlayer: {
-            ...player,
+            ...movedPlayer,
             speedBoostTimer: Math.max(0, player.speedBoostTimer - delta),
             rapidFireTimer: Math.max(0, player.rapidFireTimer - delta),
             highDamageTimer: Math.max(0, player.highDamageTimer - delta),
@@ -2761,26 +2975,7 @@ export function SurvivalGame({
             hitFlashTimer: Math.max(0, (player.hitFlashTimer ?? 0) - delta),
             knockbackX: knockbackX * knockbackDecay,
             knockbackY: knockbackY * knockbackDecay,
-            x: clamp(
-              player.x +
-                movement.x * effectiveSpeed * delta +
-                knockbackX * delta,
-              ARENA_FENCE_PADDING + player.radius,
-              ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
-            ),
-            y: clamp(
-              player.y +
-                movement.y * effectiveSpeed * delta +
-                knockbackY * delta,
-              ARENA_FENCE_PADDING + player.radius,
-              ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
-            ),
-            facing,
-            visualFacing: getPlayerVisualFacing(
-              player.visualFacing,
-              movement.x,
-            ),
-            orbSide: getOrbSideAfterDelta({ ...player, facing }, delta),
+            orbSide: getOrbSideAfterDelta(movedPlayer, delta),
           },
         };
       });
@@ -2846,52 +3041,60 @@ export function SurvivalGame({
       const moveVector = normalize(movementRef.current);
 
       if (!player.isDead && !hostIsReviving) {
-        const effectiveSpeed = getEffectivePlayerSpeed(player);
-        player.x = clamp(
-          player.x +
-            moveVector.x * effectiveSpeed * delta +
-            (player.knockbackX ?? 0) * delta,
-          ARENA_FENCE_PADDING + player.radius,
-          ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
-        );
-        player.y = clamp(
-          player.y +
-            moveVector.y * effectiveSpeed * delta +
-            (player.knockbackY ?? 0) * delta,
-          ARENA_FENCE_PADDING + player.radius,
-          ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
-        );
-        player.facing = normalize(aimRef.current);
-        player.visualFacing = getPlayerVisualFacing(
-          player.visualFacing,
-          moveVector.x,
-        );
+        if (player.dashTimer > 0) {
+          player = advancePlayerDash(player, delta);
+        } else {
+          const effectiveSpeed = getEffectivePlayerSpeed(player);
+          player.x = clamp(
+            player.x +
+              moveVector.x * effectiveSpeed * delta +
+              (player.knockbackX ?? 0) * delta,
+            ARENA_FENCE_PADDING + player.radius,
+            ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
+          );
+          player.y = clamp(
+            player.y +
+              moveVector.y * effectiveSpeed * delta +
+              (player.knockbackY ?? 0) * delta,
+            ARENA_FENCE_PADDING + player.radius,
+            ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
+          );
+          player.facing = normalize(aimRef.current);
+          player.visualFacing = getPlayerVisualFacing(
+            player.visualFacing,
+            moveVector.x,
+          );
+        }
         player.orbSide = getOrbSideAfterDelta(player, delta);
       }
       player.knockbackX = (player.knockbackX ?? 0) * knockbackDecay;
       player.knockbackY = (player.knockbackY ?? 0) * knockbackDecay;
       if (joinPlayer && !joinPlayer.isDead && !joinIsReviving) {
         const guestMove = normalize(remoteInputRef.current.movement);
-        const guestEffectiveSpeed = getEffectivePlayerSpeed(joinPlayer);
-        joinPlayer.x = clamp(
-          joinPlayer.x +
-            guestMove.x * guestEffectiveSpeed * delta +
-            (joinPlayer.knockbackX ?? 0) * delta,
-          ARENA_FENCE_PADDING + joinPlayer.radius,
-          ARENA_WIDTH - ARENA_FENCE_PADDING - joinPlayer.radius,
-        );
-        joinPlayer.y = clamp(
-          joinPlayer.y +
-            guestMove.y * guestEffectiveSpeed * delta +
-            (joinPlayer.knockbackY ?? 0) * delta,
-          ARENA_FENCE_PADDING + joinPlayer.radius,
-          ARENA_HEIGHT - ARENA_FENCE_PADDING - joinPlayer.radius,
-        );
-        joinPlayer.facing = normalize(remoteInputRef.current.aim);
-        joinPlayer.visualFacing = getPlayerVisualFacing(
-          joinPlayer.visualFacing,
-          guestMove.x,
-        );
+        if (joinPlayer.dashTimer > 0) {
+          joinPlayer = advancePlayerDash(joinPlayer, delta);
+        } else {
+          const guestEffectiveSpeed = getEffectivePlayerSpeed(joinPlayer);
+          joinPlayer.x = clamp(
+            joinPlayer.x +
+              guestMove.x * guestEffectiveSpeed * delta +
+              (joinPlayer.knockbackX ?? 0) * delta,
+            ARENA_FENCE_PADDING + joinPlayer.radius,
+            ARENA_WIDTH - ARENA_FENCE_PADDING - joinPlayer.radius,
+          );
+          joinPlayer.y = clamp(
+            joinPlayer.y +
+              guestMove.y * guestEffectiveSpeed * delta +
+              (joinPlayer.knockbackY ?? 0) * delta,
+            ARENA_FENCE_PADDING + joinPlayer.radius,
+            ARENA_HEIGHT - ARENA_FENCE_PADDING - joinPlayer.radius,
+          );
+          joinPlayer.facing = normalize(remoteInputRef.current.aim);
+          joinPlayer.visualFacing = getPlayerVisualFacing(
+            joinPlayer.visualFacing,
+            guestMove.x,
+          );
+        }
         joinPlayer.orbSide = getOrbSideAfterDelta(joinPlayer, delta);
       }
       if (joinPlayer) {
@@ -3461,12 +3664,24 @@ export function SurvivalGame({
             enemy.bulletImpactTimer = BULLET_IMPACT_DURATION;
             bulletHitIds.add(bullet.id);
             enemyHit = true;
+            const previousEnemy = previous.enemies.find(
+              (candidate) => candidate.id === enemy.id,
+            );
+            const horizontalMovement = previousEnemy
+              ? enemy.x - previousEnemy.x
+              : 0;
             damageNumbers.push({
               id: Date.now() + Math.random(),
               x: enemy.x,
               y: enemy.y - enemy.radius - 12,
               amount: bullet.damage,
               life: 0.75,
+              trailDirection:
+                Math.abs(horizontalMovement) > 0.05
+                  ? horizontalMovement > 0
+                    ? 1
+                    : -1
+                  : 0,
               target: "enemy",
             });
 
@@ -3518,6 +3733,7 @@ export function SurvivalGame({
         enemies,
         damageNumbers,
         itemDrops,
+        timestamp / 1000,
       );
       player = hostOrbAttack.player;
       enemies = hostOrbAttack.enemies;
@@ -3534,6 +3750,7 @@ export function SurvivalGame({
           enemies,
           damageNumbers,
           itemDrops,
+          timestamp / 1000,
         );
         joinPlayer = guestOrbAttack.player;
         enemies = guestOrbAttack.enemies;
@@ -4703,6 +4920,11 @@ export function SurvivalGame({
             />
           ))}
 
+          <DamageNumberLayer
+            damageNumbers={game.damageNumbers}
+            behindEntities
+          />
+
           <SurvivalEnemyLayer
             styles={styles as unknown as SurvivalUiStyles}
             game={game}
@@ -4868,6 +5090,12 @@ export function SurvivalGame({
                 {
                   left: getOrbPosition(game.player, ghostAnimationTime).x - 10,
                   top: getOrbPosition(game.player, ghostAnimationTime).y - 10,
+                  transform: [
+                    {
+                      scaleX: getOrbScaleX(game.player),
+                    },
+                    { scale: ENTITY_VISUAL_SCALE },
+                  ],
                 },
               ]}
             />
@@ -5020,6 +5248,12 @@ export function SurvivalGame({
                       top:
                         getOrbPosition(game.joinPlayer, ghostAnimationTime).y -
                         10,
+                      transform: [
+                        {
+                          scaleX: getOrbScaleX(game.joinPlayer),
+                        },
+                        { scale: ENTITY_VISUAL_SCALE },
+                      ],
                     },
                   ]}
                 />
@@ -5164,6 +5398,10 @@ export function SurvivalGame({
               DOWN
             </Text>
           )}
+          <DamageNumberLayer
+            damageNumbers={game.damageNumbers}
+            behindEntities={false}
+          />
           {game.reviveState && (
             <Text
               style={[
@@ -5185,65 +5423,6 @@ export function SurvivalGame({
             </Text>
           )}
 
-          {game.damageNumbers.map((damageNumber) => {
-            const isHeal = damageNumber.target === "heal";
-            const isGrenadePickup = damageNumber.target === "grenadePickup";
-            const isMedkitPickup = damageNumber.target === "medkitPickup";
-            const isSpeedPickup = damageNumber.target === "speedPickup";
-            const isRapidFirePickup = damageNumber.target === "rapidFirePickup";
-            const isHighDamagePickup =
-              damageNumber.target === "highDamagePickup";
-            const isConsumablePickup =
-              isGrenadePickup ||
-              isMedkitPickup ||
-              isSpeedPickup ||
-              isRapidFirePickup ||
-              isHighDamagePickup;
-            const lifetime = isHeal
-              ? 1
-              : isConsumablePickup
-                ? 1.2
-                : damageNumber.target === "player"
-                  ? 0.8
-                  : 0.75;
-            const progress = 1 - damageNumber.life / lifetime;
-            return (
-              <Text
-                key={damageNumber.id}
-                pointerEvents="none"
-                style={[
-                  styles.damageNumber,
-                  isHeal
-                    ? styles.healNumber
-                    : isConsumablePickup
-                      ? styles.consumablePickupNumber
-                      : damageNumber.target === "player"
-                        ? styles.playerDamageNumber
-                        : styles.enemyDamageNumber,
-                  {
-                    left: damageNumber.x - (isConsumablePickup ? 76 : 36),
-                    top:
-                      damageNumber.y - progress * 28 * ENTITY_VISUAL_SCALE,
-                    opacity: Math.min(1, damageNumber.life * 2),
-                  },
-                ]}
-              >
-                {isHeal
-                  ? `+${Math.round(damageNumber.amount)}`
-                  : isGrenadePickup
-                    ? `+${damageNumber.amount} grenade`
-                    : isMedkitPickup
-                      ? `+${damageNumber.amount} medkit`
-                      : isSpeedPickup
-                        ? "+speed"
-                        : isRapidFirePickup
-                          ? "+rapid fire"
-                          : isHighDamagePickup
-                            ? "+damage"
-                            : `-${damageNumber.amount}`}
-              </Text>
-            );
-          })}
         </SurvivalArenaFrame>
 
         {showBossChestConversation && bossChest && (
@@ -6423,18 +6602,18 @@ const styles = StyleSheet.create({
     width: 72,
     textAlign: "center",
     fontSize: 20,
-    fontWeight: "900",
+    fontWeight: "500",
     textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowOffset: { width: 1, height: 2 },
     textShadowRadius: 4,
-    zIndex: 5,
+    zIndex: 0,
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   playerDamageNumber: {
-    color: "#fb7185",
+    color: "#ff3b30",
   },
   enemyDamageNumber: {
-    color: "#fef08a",
+    color: "#ff3b30",
   },
   consumableDrop: {
     position: "absolute",

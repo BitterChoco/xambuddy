@@ -128,6 +128,7 @@ export type DamageNumber = {
   y: number;
   amount: number;
   life: number;
+  trailDirection?: -1 | 0 | 1;
   target:
     | "player"
     | "enemy"
@@ -172,10 +173,13 @@ export type PlayerState = {
   orbSkinId: string;
   buddyId: string;
   orbSide: number;
+  orbFacing: -1 | 1;
   orbFireCooldown: number;
   grenades: number;
   heals: number;
   dashCooldown: number;
+  dashTimer: number;
+  dashDirection: Vector;
   fireCooldown: number;
   pendingDamage: number;
   damageTimer: number;
