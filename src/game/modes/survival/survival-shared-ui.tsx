@@ -58,7 +58,9 @@ type HudPlayer = {
 };
 
 const bossBackground = getRemoteAssetSource("game/arena/arena_1.png");
-const borderCardImage = getRemoteAssetSource("game/icons/border_card_1.png");
+const playerHudBoxImage = getRemoteAssetSource("game/functions/box_3.png");
+const scoreBoxImage = getRemoteAssetSource("game/functions/box_1.png");
+const enemiesBoxImage = getRemoteAssetSource("game/functions/box_2.png");
 const coinImage = getRemoteAssetSource("game/icons/coins_1.png");
 const trophyImage = getRemoteAssetSource("game/icons/trophy_1.png");
 const xpImage = getRemoteAssetSource("game/icons/xp_1.png");
@@ -230,10 +232,10 @@ export function ActiveBuffBadge({
 }) {
   const badgeStyle =
     buff.kind === "speed"
-      ? styles.speedBoostBadge
+      ? styles.hudSpeedBoostBadge
       : buff.kind === "rapidFire"
-        ? styles.rapidFireBuffBadge
-        : styles.highDamageBuffBadge;
+        ? styles.hudRapidFireBuffBadge
+        : styles.hudHighDamageBuffBadge;
   const duration =
     buff.kind === "speed"
       ? SPEED_BOOST_DURATION
@@ -268,9 +270,33 @@ export function ActiveBuffBadge({
               ? rapidFireImage
               : highDamageImage
         }
-        style={styles.activeBuffIcon}
+        style={styles.hudActiveBuffIcon}
         contentFit="contain"
       />
+    </View>
+  );
+}
+
+function HudStatPanel({
+  styles,
+  label,
+  boxImage,
+  labelStyle,
+}: {
+  styles: SurvivalUiStyles;
+  label: string;
+  boxImage: number | { uri: string };
+  labelStyle?: SurvivalUiStyles[string];
+}) {
+  return (
+    <View style={styles.hudStatPanel}>
+      <Image
+        pointerEvents="none"
+        source={boxImage}
+        contentFit="fill"
+        style={styles.hudStatPanelImage}
+      />
+      <Text style={[styles.hudText, labelStyle]}>{label}</Text>
     </View>
   );
 }
@@ -333,16 +359,9 @@ export function SurvivalHud({
                   style={[styles.playerHudCard, styles.playerHudCardCompact]}
                 >
                   <Image
-                    source={borderCardImage}
+                    source={playerHudBoxImage}
                     contentFit="fill"
-                    style={[
-                      {
-                        position: "absolute",
-                        width: "125%",
-                        height: "170%",
-                        left: -8,
-                      },
-                    ]}
+                    style={styles.playerHudCardImage}
                   />
                   <View
                     style={[
@@ -394,20 +413,6 @@ export function SurvivalHud({
                         </Text>
                       </View>
                     </View>
-                    {getActiveBuffs(player).length > 0 && (
-                      <View style={styles.activeBuffs} pointerEvents="none">
-                        {getActiveBuffs(player).map((buff) => (
-                          <ActiveBuffBadge
-                            key={buff.kind}
-                            buff={buff}
-                            styles={styles}
-                            bootsImage={bootsImage}
-                            rapidFireImage={rapidFireImage}
-                            highDamageImage={highDamageImage}
-                          />
-                        ))}
-                      </View>
-                    )}
                   </View>
                   {localMultiplayer && (
                     <View
@@ -475,34 +480,54 @@ export function SurvivalHud({
           <Text style={styles.hudWaveText}>{wave}</Text>
         </View>
       </View>
-      <View pointerEvents="box-none" style={styles.hudRightStack}>
-        <View pointerEvents="box-none" style={styles.hudRightCardCompact}>
-          <Image
-            source={borderCardImage}
-            contentFit="fill"
-            style={[
-              {
-                position: "absolute",
-                width: 120,
-                height: "165%",
-                left: -8,
-                marginTop: -2,
-              },
-            ]}
-          />
-          <Text style={styles.hudText}>Score: {score}</Text>
-          <Text style={styles.hudText}>
-            Enemies remaining: {enemiesRemaining}
-          </Text>
-        </View>
-        {localMultiplayer && (
+      <View pointerEvents="none" style={styles.hudActiveBuffs}>
+        {players.map(({ id, badge, player }) => {
+          const activeBuffs = getActiveBuffs(player);
+          if (activeBuffs.length === 0) return null;
+
+          return (
+            <View key={id} style={styles.hudActiveBuffPlayerGroup}>
+              {localMultiplayer && (
+                <Text style={styles.hudActiveBuffPlayerLabel}>{badge}</Text>
+              )}
+              <View style={styles.hudActiveBuffsRow}>
+                {activeBuffs.map((buff) => (
+                  <ActiveBuffBadge
+                    key={buff.kind}
+                    buff={buff}
+                    styles={styles}
+                    bootsImage={bootsImage}
+                    rapidFireImage={rapidFireImage}
+                    highDamageImage={highDamageImage}
+                  />
+                ))}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+      <View pointerEvents="box-none" style={styles.hudStatsStack}>
+        <HudStatPanel
+          styles={styles}
+          label={`⭐ Score: ${score}`}
+          boxImage={scoreBoxImage}
+        />
+        <HudStatPanel
+          styles={styles}
+          label={`💀 Enemies remaining: ${enemiesRemaining}`}
+          boxImage={enemiesBoxImage}
+          labelStyle={styles.hudEnemyText}
+        />
+      </View>
+      {localMultiplayer && (
+        <View style={styles.hudRightStack}>
           <View style={styles.localMultiplayerBadge}>
             <Text style={styles.localMultiplayerBadgeText}>
               {localRoleLabel}
             </Text>
           </View>
-        )}
-      </View>
+        </View>
+      )}
     </View>
   );
 }

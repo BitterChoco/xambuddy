@@ -9,16 +9,21 @@ export function SurvivalArenaFrame({
   scale,
   cameraX,
   cameraY,
+  onViewportLayout,
   children,
 }: {
   styles: SurvivalUiStyles;
   scale: number;
   cameraX: number;
   cameraY: number;
+  onViewportLayout: (size: { width: number; height: number }) => void;
   children: ReactNode;
 }) {
   return (
-    <View style={styles.arenaStage}>
+    <View
+      style={styles.arenaStage}
+      onLayout={({ nativeEvent }) => onViewportLayout(nativeEvent.layout)}
+    >
       <View
         style={[
           styles.arena,

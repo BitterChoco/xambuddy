@@ -1152,6 +1152,19 @@ export function SurvivalGame({
     gameRef,
   } = multiplayer;
   const { width, height } = useWindowDimensions();
+  const [arenaViewport, setArenaViewport] = useState({ width: 0, height: 0 });
+  const viewportWidth = arenaViewport.width || width;
+  const viewportHeight = arenaViewport.height || height;
+  const updateArenaViewport = useCallback(
+    ({ width: nextWidth, height: nextHeight }: { width: number; height: number }) => {
+      setArenaViewport((current) =>
+        current.width === nextWidth && current.height === nextHeight
+          ? current
+          : { width: nextWidth, height: nextHeight },
+      );
+    },
+    [],
+  );
   const controlPositionStyle = (
     controlId:
       | "joystick"
@@ -1165,9 +1178,13 @@ export function SurvivalGame({
     controlHeight: number,
   ) => {
     const control = battleControlSettings.controls[controlId];
+    const horizontalOffset = controlId === "grenade" ? 2 : 0;
     const centerX = Math.max(
       (controlWidth * control.size) / 2,
-      Math.min(width - (controlWidth * control.size) / 2, width * control.x),
+      Math.min(
+        width - (controlWidth * control.size) / 2,
+        width * control.x + horizontalOffset,
+      ),
     );
     const centerY = Math.max(
       (controlHeight * control.size) / 2,
@@ -1751,8 +1768,10 @@ export function SurvivalGame({
       ? REVIVE_DURATION
       : 0;
   const arenaScale = useMemo(() => {
-    return Math.max(width / ARENA_WIDTH, height / ARENA_HEIGHT) * 1.55;
-  }, [width, height]);
+    return (
+      Math.max(viewportWidth / ARENA_WIDTH, viewportHeight / ARENA_HEIGHT) * 1.55
+    );
+  }, [viewportHeight, viewportWidth]);
   const fenceGlow = {
     top:
       localPlayer.y <=
@@ -1774,17 +1793,17 @@ export function SurvivalGame({
     const scaledArenaHeight = ARENA_HEIGHT * arenaScale;
     return {
       x: clamp(
-        width / 2 - localPlayer.x * arenaScale,
-        width - scaledArenaWidth,
-        0,
+        viewportWidth / 2 - localPlayer.x * arenaScale,
+        viewportWidth - scaledArenaWidth - 2,
+        2,
       ),
       y: clamp(
-        height / 2 - localPlayer.y * arenaScale,
-        height - scaledArenaHeight,
-        0,
+        viewportHeight / 2 - localPlayer.y * arenaScale,
+        viewportHeight - scaledArenaHeight - 2,
+        2,
       ),
     };
-  }, [arenaScale, height, localPlayer.x, localPlayer.y, width]);
+  }, [arenaScale, localPlayer.x, localPlayer.y, viewportHeight, viewportWidth]);
   const movementRef = useRef<Vector>({ x: 0, y: 0 });
   const lastJoystickVisualUpdateRef = useRef(0);
   const aimRef = useRef<Vector>({ x: 1, y: 0 });
@@ -4475,11 +4494,12 @@ export function SurvivalGame({
           scale={arenaScale}
           cameraX={arenaCamera.x}
           cameraY={arenaCamera.y}
+          onViewportLayout={updateArenaViewport}
         >
           <Image
             source={getArenaBackground(game.arenaBackgroundWave)}
             style={styles.arenaBackground}
-            contentFit="cover"
+            contentFit="fill"
             pointerEvents="none"
           />
           <View
@@ -5758,7 +5778,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   arenaBackground: {
-    ...StyleSheet.absoluteFill,
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: ARENA_WIDTH,
+    height: ARENA_HEIGHT,
     zIndex: 0,
   },
   arenaFenceEdge: {
@@ -5935,6 +5959,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 5,
   },
+  playerHudCardImage: {
+    position: "absolute",
+    width: "115%",
+    height: "140%",
+    left: -2,
+    opacity: 0.72,
+  },
   playerHudPlayerName: {
     maxWidth: 74,
     color: "#d9f5dc",
@@ -6086,15 +6117,6 @@ const styles = StyleSheet.create({
     gap: 3,
     zIndex: 8,
   },
-  activeBuffs: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 3,
-    maxWidth: 74,
-    marginTop: 1,
-    zIndex: 5,
-  },
   rapidFireBuffBadge: {
     width: 18,
     height: 18,
@@ -6173,17 +6195,17 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   hudWaveBanner: {
-    width: 64,
-    height: 52,
+    width: 80,
+    height: 42,
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
   },
   hudWaveText: {
     color: "#ffffff",
-    fontSize: 46,
+    fontSize: 36,
     fontWeight: "900",
-    lineHeight: 48,
+    lineHeight: 38,
     textAlign: "center",
     textShadowColor: "rgba(27, 79, 170, 0.95)",
     textShadowOffset: { width: 0, height: 3 },
@@ -6194,25 +6216,122 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: "50%",
-    width: 64,
-    marginLeft: -32,
+    width: 80,
+    marginLeft: -40,
     alignItems: "center",
   },
-  hudRightCardCompact: {
-    minWidth: 120,
-    maxWidth: 120,
-    paddingHorizontal: 5,
-    paddingVertical: 5,
+  hudActiveBuffs: {
+    position: "absolute",
+    top: 44,
+    left: "25%",
+    right: "25%",
+    zIndex: 6,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+  },
+  hudActiveBuffPlayerGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  hudActiveBuffPlayerLabel: {
+    color: "#d9f5dc",
+    fontSize: 9,
+    fontWeight: "900",
+    textShadowColor: "rgba(0, 0, 0, 0.9)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  hudActiveBuffsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  hudSpeedBoostBadge: {
+    width: 26,
+    height: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 7,
+    backgroundColor: "rgba(14, 116, 144, 0.9)",
+    borderWidth: 2,
+    borderColor: "rgba(125, 211, 252, 0.95)",
+    overflow: "hidden",
+    zIndex: 5,
+  },
+  hudRapidFireBuffBadge: {
+    width: 26,
+    height: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 7,
+    backgroundColor: "rgba(180, 83, 9, 0.9)",
+    borderWidth: 2,
+    borderColor: "rgba(253, 186, 116, 0.95)",
+    overflow: "hidden",
+  },
+  hudHighDamageBuffBadge: {
+    width: 26,
+    height: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 7,
+    backgroundColor: "rgba(126, 34, 206, 0.9)",
+    borderWidth: 2,
+    borderColor: "rgba(216, 180, 254, 0.95)",
+    overflow: "hidden",
+  },
+  hudActiveBuffIcon: {
+    width: 18,
+    height: 18,
+    zIndex: 1,
+  },
+  hudStatPanel: {
+    position: "relative",
+    width: "44%",
+    maxWidth: 190,
+    minHeight: 32,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    justifyContent: "center",
+  },
+  hudStatPanelImage: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    opacity: 0.72,
+  },
+  hudStatsStack: {
+    position: "absolute",
+    top: 6,
+    left: "25%",
+    right: "25%",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 48,
   },
   hudRightStack: {
+    position: "absolute",
+    top: 56,
+    right: "5%",
     alignItems: "flex-end",
-    gap: 6,
-    marginRight: "5%",
   },
   hudText: {
-    color: "#e5f9eb",
-    fontSize: 10,
+    color: "#ffffff",
+    fontSize: 13,
     fontWeight: "900",
+    textShadowColor: "rgba(0, 0, 0, 0.8)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  hudEnemyText: {
+    marginLeft: 14,
+    fontSize: 12,
   },
   localMultiplayerBadge: {
     paddingHorizontal: 10,

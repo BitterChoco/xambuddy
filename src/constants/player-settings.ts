@@ -38,12 +38,12 @@ export type BattleControlSettings = {
 
 const RIGHTY_CONTROL_POSITIONS: Record<BattleControlId, ControlSide> = {
   joystick: { x: 0.134, y: 0.707, size: 1, opacity: 0.7 },
-  fire: { x: 0.816, y: 0.631, size: 1, opacity: 0.7 },
-  gun: { x: 0.732, y: 0.798, size: 1, opacity: 0.7 },
-  grenade: { x: 0.797, y: 0.863, size: 1, opacity: 0.7 },
-  heal: { x: 0.882, y: 0.84, size: 1, opacity: 0.7 },
-  autoFire: { x: 0.91, y: 0.3, size: 1, opacity: 0.7 },
-  dash: { x: 0.91, y: 0.462, size: 1, opacity: 0.7 },
+  fire: { x: 0.85, y: 0.631, size: 1, opacity: 0.7 },
+  gun: { x: 0.77, y: 0.798, size: 1, opacity: 0.7 },
+  grenade: { x: 0.83, y: 0.863, size: 1, opacity: 0.7 },
+  heal: { x: 0.91, y: 0.84, size: 1, opacity: 0.7 },
+  autoFire: { x: 0.94, y: 0.3, size: 1, opacity: 0.7 },
+  dash: { x: 0.94, y: 0.462, size: 1, opacity: 0.7 },
 };
 
 export const DEFAULT_BATTLE_CONTROLS: BattleControlSettings = {
