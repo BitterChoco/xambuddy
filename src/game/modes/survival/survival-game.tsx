@@ -1,5 +1,5 @@
-import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import PlayerSprite from "@/components/ui/player-sprite";
+import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { awardCoins } from "@/constants/coin-wallet";
 import { coinRewards, dropConfig } from "@/constants/game-configuration";
 import { awardPlayerXp } from "@/constants/player-experience";
@@ -58,6 +58,7 @@ import {
   DEFAULT_ORB_SKIN_ID,
   getOrbSkin,
 } from "@/game/character/orb/orb-catalog";
+import EntityShadow from "@/components/ui/entity-shadow";
 import {
   getNormalLevelForWave,
   getNormalWave,
@@ -4493,6 +4494,161 @@ export function SurvivalGame({
             contentFit="fill"
             pointerEvents="none"
           />
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {game.enemies.map((enemy) => (
+              <EntityShadow
+                key={`enemy-${enemy.id}`}
+                x={enemy.x}
+                y={enemy.y + enemy.radius * -0.1 * ENTITY_VISUAL_SCALE}
+                width={enemy.radius * 1.20 * ENTITY_VISUAL_SCALE}
+                height={enemy.radius * 0.42 * ENTITY_VISUAL_SCALE}
+                opacity={enemy.arenaBossId ? 0.34 : 0.24}
+              />
+            ))}
+            {game.player.orbEquipped && !game.player.isDead && (
+              <EntityShadow
+                x={getOrbPosition(game.player, ghostAnimationTime).x}
+                y={
+                  getOrbPosition(game.player, ghostAnimationTime).y +
+                  20 * ENTITY_VISUAL_SCALE
+                }
+                width={20 * ENTITY_VISUAL_SCALE}
+                height={4 * ENTITY_VISUAL_SCALE}
+                opacity={0.18}
+              />
+            )}
+            {game.player.buddyId && !game.player.isDead && (
+              <EntityShadow
+                x={getBuddyPosition(game.player, ghostAnimationTime).x}
+                y={
+                  getBuddyPosition(game.player, ghostAnimationTime).y +
+                  10 * ENTITY_VISUAL_SCALE
+                }
+                width={16 * ENTITY_VISUAL_SCALE}
+                height={4 * ENTITY_VISUAL_SCALE}
+                opacity={0.18}
+              />
+            )}
+            <EntityShadow
+              x={game.player.x}
+              y={
+                game.player.y +
+                game.player.radius * 1.15 * ENTITY_VISUAL_SCALE
+              }
+              width={game.player.radius * 1.9 * ENTITY_VISUAL_SCALE}
+              height={game.player.radius * 0.45 * ENTITY_VISUAL_SCALE}
+              opacity={game.player.isDead ? 0.14 : 0.28}
+            />
+            {game.joinPlayer && (
+              <>
+                {game.joinPlayer.orbEquipped && !game.joinPlayer.isDead && (
+                  <EntityShadow
+                    x={getOrbPosition(game.joinPlayer, ghostAnimationTime).x}
+                    y={
+                      getOrbPosition(game.joinPlayer, ghostAnimationTime).y +
+                      10 * ENTITY_VISUAL_SCALE
+                    }
+                    width={14 * ENTITY_VISUAL_SCALE}
+                    height={4 * ENTITY_VISUAL_SCALE}
+                    opacity={0.18}
+                  />
+                )}
+                {game.joinPlayer.buddyId && !game.joinPlayer.isDead && (
+                  <EntityShadow
+                    x={getBuddyPosition(game.joinPlayer, ghostAnimationTime).x}
+                    y={
+                      getBuddyPosition(
+                        game.joinPlayer,
+                        ghostAnimationTime,
+                      ).y +
+                      10 * ENTITY_VISUAL_SCALE
+                    }
+                    width={16 * ENTITY_VISUAL_SCALE}
+                    height={4 * ENTITY_VISUAL_SCALE}
+                    opacity={0.18}
+                  />
+                )}
+                <EntityShadow
+                  x={game.joinPlayer.x}
+                  y={
+                    game.joinPlayer.y +
+                    game.joinPlayer.radius * 1.15 * ENTITY_VISUAL_SCALE
+                  }
+                  width={game.joinPlayer.radius * 1.9 * ENTITY_VISUAL_SCALE}
+                  height={game.joinPlayer.radius * 0.45 * ENTITY_VISUAL_SCALE}
+                  opacity={game.joinPlayer.isDead ? 0.14 : 0.28}
+                />
+              </>
+            )}
+            {game.itemDrops.map((drop) => {
+              const dropItemConfig = dropConfig[drop.kind];
+              const isFlickering =
+                drop.life <= dropItemConfig.flickerDurationSeconds;
+              const flickerInterval = Math.max(
+                dropItemConfig.flickerIntervalSeconds,
+                0.01,
+              );
+              const isVisible =
+                !isFlickering ||
+                Math.floor(
+                  (dropItemConfig.flickerDurationSeconds - drop.life) /
+                    flickerInterval,
+                ) %
+                  2 ===
+                  0;
+
+              return isVisible ? (
+                <EntityShadow
+                  key={`drop-${drop.id}`}
+                  x={drop.x}
+                  y={drop.y + dropItemConfig.iconSize * 0.35}
+                  width={dropItemConfig.iconSize * 0.8}
+                  height={dropItemConfig.iconSize * 0.24}
+                  opacity={isFlickering ? 0.14 : 0.22}
+                />
+              ) : null;
+            })}
+            {game.bullets.map((bullet) => (
+              <EntityShadow
+                key={`bullet-${bullet.id}`}
+                x={bullet.x}
+                y={bullet.y + 5 * ENTITY_VISUAL_SCALE}
+                width={15 * ENTITY_VISUAL_SCALE}
+                height={4 * ENTITY_VISUAL_SCALE}
+                opacity={0.2}
+              />
+            ))}
+            {game.grenadeProjectiles.map((projectile) => (
+              <EntityShadow
+                key={`grenade-${projectile.id}`}
+                x={projectile.x}
+                y={projectile.y + 10 * ENTITY_VISUAL_SCALE}
+                width={16 * ENTITY_VISUAL_SCALE}
+                height={5 * ENTITY_VISUAL_SCALE}
+                opacity={0.22}
+              />
+            ))}
+            {game.bossProjectiles.map((projectile) => (
+              <EntityShadow
+                key={`boss-projectile-${projectile.id}`}
+                x={projectile.x}
+                y={projectile.y + projectile.radius * 0.8 * ENTITY_VISUAL_SCALE}
+                width={projectile.radius * 2.2 * ENTITY_VISUAL_SCALE}
+                height={projectile.radius * 0.55 * ENTITY_VISUAL_SCALE}
+                opacity={
+                  0.24 *
+                  clamp(
+                    Math.hypot(
+                      projectile.target.x - projectile.x,
+                      projectile.target.y - projectile.y,
+                    ) / 56,
+                    0,
+                    1,
+                  )
+                }
+              />
+            ))}
+          </View>
           <View
             pointerEvents="none"
             style={[
@@ -4679,6 +4835,14 @@ export function SurvivalGame({
           {game.bossProjectiles.map((projectile) => {
             const projectileAngle =
               Math.atan2(projectile.vy, projectile.vx) + Math.PI / 2;
+            const projectileOpacity = clamp(
+              Math.hypot(
+                projectile.target.x - projectile.x,
+                projectile.target.y - projectile.y,
+              ) / 56,
+              0,
+              1,
+            );
 
             return (
               <Image
@@ -4692,14 +4856,7 @@ export function SurvivalGame({
                     top: projectile.y - projectile.radius,
                     width: projectile.radius * 2,
                     height: projectile.radius * 2,
-                    opacity: clamp(
-                      Math.hypot(
-                        projectile.target.x - projectile.x,
-                        projectile.target.y - projectile.y,
-                      ) / 56,
-                      0,
-                      1,
-                    ),
+                    opacity: projectileOpacity,
                     transform: [
                       { rotate: `${projectileAngle}rad` },
                       { scaleY: -1 },

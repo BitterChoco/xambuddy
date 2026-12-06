@@ -3,6 +3,7 @@
  */
 
 import { BackIcon } from "@/components/ui/back-icon";
+import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
@@ -614,17 +615,30 @@ export default function StoreScreen() {
                               <Text style={styles.saleBadgeText}>SALE</Text>
                             </View>
                           )}
-                          {item.image && (
-                            <Image
-                              source={item.image}
+                          {item.kind === "hero" ? (
+                            <View
+                              pointerEvents="none"
                               style={[
                                 styles.itemImage,
-                                item.kind === "hero" && styles.heroItemImage,
+                                styles.heroItemImage,
+                                styles.heroSpriteFrame,
                               ]}
+                            >
+                              <PlayerSprite
+                                hero={item.id}
+                                row={4}
+                                displaySize={58}
+                                fallbackScaleX={1}
+                              />
+                            </View>
+                          ) : item.image ? (
+                            <Image
+                              source={item.image}
+                              style={styles.itemImage}
                               contentFit="contain"
                               pointerEvents="none"
                             />
-                          )}
+                          ) : null}
                           <Text numberOfLines={1} style={styles.itemName}>
                             {item.name}
                           </Text>
@@ -689,14 +703,22 @@ export default function StoreScreen() {
                 {selectedItem ? (
                   <>
                     <View style={styles.detailImageFrame}>
-                      {selectedItem.image && (
+                      {selectedItem.kind === "hero" ? (
+                        <PlayerSprite
+                          hero={selectedItem.id}
+                          row={4}
+                          displaySize={100}
+                          fallbackScaleX={1}
+                          accessibilityLabel={`${selectedItem.name} preview`}
+                        />
+                      ) : selectedItem.image ? (
                         <Image
                           source={selectedItem.image}
                           style={styles.detailImage}
                           contentFit="contain"
                           accessibilityLabel={`${selectedItem.name} preview`}
                         />
-                      )}
+                      ) : null}
                     </View>
                     <Text
                       style={[
@@ -1020,6 +1042,7 @@ const styles = StyleSheet.create({
   },
   itemImage: { width: 76, height: 82, marginTop: 2 },
   heroItemImage: { height: 58 },
+  heroSpriteFrame: { alignItems: "center", justifyContent: "center" },
   itemName: {
     width: "100%",
     marginTop: 2,

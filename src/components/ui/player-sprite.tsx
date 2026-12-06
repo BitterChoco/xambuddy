@@ -1,5 +1,5 @@
-import { getHeroImage } from "@/constants/player-profile";
 import AnimatedSprite from "@/components/ui/sprite";
+import { getHeroImage } from "@/constants/player-profile";
 import { getRemoteAssetSource, hasRemoteAsset } from "@/services/assets";
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
@@ -10,6 +10,7 @@ type PlayerSpriteProps = {
   row: number;
   displaySize: number;
   fallbackScaleX: number;
+  accessibilityLabel?: string;
   style?: StyleProp<ImageStyle>;
 };
 
@@ -18,6 +19,7 @@ export default function PlayerSprite({
   row,
   displaySize,
   fallbackScaleX,
+  accessibilityLabel,
   style,
 }: PlayerSpriteProps) {
   const spritePath = `game/sprite/sprite_${hero}_1.png`;
@@ -38,6 +40,8 @@ export default function PlayerSprite({
       <Image
         source={fallbackSource}
         contentFit="contain"
+        pointerEvents="none"
+        accessibilityLabel={accessibilityLabel}
         style={[
           { width: "100%", height: "100%" },
           style,
@@ -55,10 +59,11 @@ export default function PlayerSprite({
       frameSize={64}
       animationRow={row}
       isAnimating
-      animationSpeed={180}
+      animationSpeed={250}
       displaySize={(displaySize * 100) / 64}
       style={style}
       onError={() => setFailedSpritePath(spritePath)}
+      accessibilityLabel={accessibilityLabel}
     />
   );
 }

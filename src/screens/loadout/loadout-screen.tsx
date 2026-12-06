@@ -3,7 +3,6 @@ import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import {
   getProfileBorderStyle,
-  getSkinImage,
   PROFILE_PICTURES,
   type HeroRecord,
   type ProfilePictureId,
@@ -258,7 +257,7 @@ export function LoadoutScreen({
       {screen === "main" ? (
         <MainMenuScreen
           hasNewItems={hasNewPlayableItems}
-          heroImage={getSkinImage(hero.id, selectedSkin.id)}
+          heroId={hero.id}
           orbImage={
             inventory.equippedOrb && playerLevel >= 5
               ? getOrbSkin(inventory.equippedOrbSkin).orbImage

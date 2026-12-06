@@ -14,6 +14,7 @@ interface AnimatedSpriteProps {
   style?: StyleProp<ImageStyle>;
   displaySize: number;
   onError?: () => void;
+  accessibilityLabel?: string;
 }
 
 export default function AnimatedSprite({
@@ -28,6 +29,7 @@ export default function AnimatedSprite({
   style,
   displaySize,
   onError,
+  accessibilityLabel,
 }: AnimatedSpriteProps) {
   const [frame, setFrame] = useState(0);
   const shouldAnimate = isAnimating ?? facing !== 2;
@@ -66,6 +68,7 @@ export default function AnimatedSprite({
         source={source}
         pointerEvents="none"
         onError={onError}
+        accessibilityLabel={accessibilityLabel}
         style={[
           {
             position: "absolute",

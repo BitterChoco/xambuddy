@@ -1,4 +1,6 @@
+import EntityShadow from "@/components/ui/entity-shadow";
 import { NewBadge } from "@/components/ui/new-badge";
+import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import { useEffect, useState } from "react";
@@ -14,7 +16,7 @@ import type { BundledImage } from "@/constants/game-catalog";
 
 type MainMenuScreenProps = {
   hasNewItems?: boolean;
-  heroImage?: BundledImage;
+  heroId: string;
   orbImage?: BundledImage;
   buddyImage?: BundledImage;
   onHeroPress: () => void;
@@ -26,7 +28,7 @@ type MainMenuScreenProps = {
  */
 export function MainMenuScreen({
   hasNewItems,
-  heroImage,
+  heroId,
   orbImage,
   buddyImage,
   onHeroPress,
@@ -35,30 +37,14 @@ export function MainMenuScreen({
   const { width, height } = useWindowDimensions();
   const [isModePickerOpen, setIsModePickerOpen] = useState(false);
   const [selectedMode, setSelectedMode] = useState("Survival");
-  const [facingX] = useState(() => new Animated.Value(1));
   const [orbX] = useState(() => new Animated.Value(0));
   const [orbY] = useState(() => new Animated.Value(0));
   const [buddyX] = useState(() => new Animated.Value(0));
   const [buddyTilt] = useState(() => new Animated.Value(0));
   const spriteHeight = Math.min(height * 0.7, width * 0.42, 390);
-  const spriteWidth = spriteHeight * 0.76;
-
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const flipDirection = () => {
-      Animated.timing(facingX, {
-        toValue: Math.random() < 0.5 ? -1 : 1,
-        duration: 180,
-        useNativeDriver: true,
-      }).start();
-      timer = setTimeout(flipDirection, 1800 + Math.random() * 2600);
-    };
-    timer = setTimeout(flipDirection, 900 + Math.random() * 1500);
-    return () => {
-      clearTimeout(timer);
-      facingX.stopAnimation();
-    };
-  }, [facingX]);
+  const spriteWidth = spriteHeight * 0.70;
+  const buddyWidth = spriteHeight * 0.28;
+  const buddyHeight = spriteHeight * 0.25;
 
   useEffect(() => {
     const orbDrift = Animated.loop(
@@ -181,26 +167,32 @@ export function MainMenuScreen({
             />
           </Animated.View>
         )}
-        {heroImage && (
-          <Animated.View
+        {heroId && (
+          <View
             style={[
               styles.heroSprite,
               {
                 width: spriteWidth,
-                height: spriteHeight,
+                height: spriteWidth,
                 left: "50%",
                 marginLeft: -spriteWidth / 2,
-                transform: [{ scaleX: facingX }],
               },
             ]}
           >
-            <Image
-              source={heroImage}
-              contentFit="contain"
-              style={styles.heroImage}
-              accessibilityLabel="Selected hero with equipped skin"
+            <EntityShadow
+              x={spriteWidth / 2}
+              y={spriteWidth + -8}
+              width={spriteWidth * 0.72}
+              height={spriteWidth * 0.16}
             />
-          </Animated.View>
+            <PlayerSprite
+              hero={heroId}
+              row={4}
+              displaySize={spriteWidth}
+              fallbackScaleX={1}
+              accessibilityLabel="Selected hero"
+            />
+          </View>
         )}
         {buddyImage && (
           <Animated.View
@@ -215,12 +207,18 @@ export function MainMenuScreen({
               },
             ]}
           >
+            <EntityShadow
+              x={buddyWidth / 2}
+              y={buddyHeight + 2}
+              width={buddyWidth * 0.8}
+              height={buddyHeight * 0.18}
+            />
             <Image
               source={buddyImage}
               contentFit="contain"
               style={{
-                width: spriteHeight * 0.28,
-                height: spriteHeight * 0.25,
+                width: buddyWidth,
+                height: buddyHeight,
               }}
               accessibilityLabel="Equipped buddy companion"
             />
@@ -343,11 +341,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: "50%",
     bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
     zIndex: 2,
-  },
-  heroImage: {
-    width: "100%",
-    height: "100%",
   },
   orbSprite: {
     position: "absolute",

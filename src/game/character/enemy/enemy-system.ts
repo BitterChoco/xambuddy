@@ -201,6 +201,43 @@ export function clampEnemyValue(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+function constrainEnemyMovement(
+  current: Vector,
+  proposed: Vector,
+  radius: number,
+  allowEntryFromOutside = false,
+): Vector {
+  const constrainAxis = (
+    currentValue: number,
+    proposedValue: number,
+    min: number,
+    max: number,
+  ) => {
+    if (allowEntryFromOutside && currentValue < min) {
+      return Math.min(max, Math.max(currentValue, proposedValue));
+    }
+    if (allowEntryFromOutside && currentValue > max) {
+      return Math.max(min, Math.min(currentValue, proposedValue));
+    }
+    return clampEnemyValue(proposedValue, min, max);
+  };
+
+  return {
+    x: constrainAxis(
+      current.x,
+      proposed.x,
+      ARENA_FENCE_PADDING + radius,
+      ARENA_WIDTH - ARENA_FENCE_PADDING - radius,
+    ),
+    y: constrainAxis(
+      current.y,
+      proposed.y,
+      ARENA_FENCE_PADDING + radius,
+      ARENA_HEIGHT - ARENA_FENCE_PADDING - radius,
+    ),
+  };
+}
+
 export function normalizeEnemyVector(vector: Vector): Vector {
   const length = Math.hypot(vector.x, vector.y) || 1;
   return { x: vector.x / length, y: vector.y / length };
@@ -465,18 +502,19 @@ export function advanceEnemyPositions({
     };
     const applyHitMotion = (
       nextEnemy: Enemy,
-      constrainToArena = true,
+      allowEntryFromOutside = false,
     ): Enemy => {
       const x = nextEnemy.x + knockbackX * delta;
       const y = nextEnemy.y + knockbackY * delta;
+      const position = constrainEnemyMovement(
+        enemy,
+        { x, y },
+        enemy.radius,
+        allowEntryFromOutside,
+      );
       return {
         ...nextEnemy,
-        x: constrainToArena
-          ? clampEnemyValue(x, enemy.radius, ARENA_WIDTH - enemy.radius)
-          : x,
-        y: constrainToArena
-          ? clampEnemyValue(y, enemy.radius, ARENA_HEIGHT - enemy.radius)
-          : y,
+        ...position,
         ...hitMotion,
       };
     };
@@ -508,7 +546,7 @@ export function advanceEnemyPositions({
               bossEntrancePoint.y +
               (restPoint.y - bossEntrancePoint.y) * progress,
           },
-          false,
+          true,
         );
       }
       if (
@@ -516,15 +554,13 @@ export function advanceEnemyPositions({
         bossAttackPhase === "dash" &&
         bossDashDirection
       ) {
-        const nextX = clampEnemyValue(
-          enemy.x + bossDashDirection.x * BOSS_DASH_SPEED * delta,
+        const { x: nextX, y: nextY } = constrainEnemyMovement(
+          enemy,
+          {
+            x: enemy.x + bossDashDirection.x * BOSS_DASH_SPEED * delta,
+            y: enemy.y + bossDashDirection.y * BOSS_DASH_SPEED * delta,
+          },
           enemy.radius,
-          ARENA_WIDTH - enemy.radius,
-        );
-        const nextY = clampEnemyValue(
-          enemy.y + bossDashDirection.y * BOSS_DASH_SPEED * delta,
-          enemy.radius,
-          ARENA_HEIGHT - enemy.radius,
         );
         const start = { x: enemy.x, y: enemy.y };
         const end = { x: nextX, y: nextY };
@@ -620,9 +656,9 @@ export function advanceEnemyPositions({
     const newY = enemy.y + (dy / distance) * enemy.speed * delta;
     return applyHitMotion({
       ...enemy,
-      x: clampEnemyValue(newX, enemy.radius, ARENA_WIDTH - enemy.radius),
-      y: clampEnemyValue(newY, enemy.radius, ARENA_HEIGHT - enemy.radius),
-    });
+      x: newX,
+      y: newY,
+    }, true);
   });
 
   return { enemies: nextEnemies, dashHasHit, bossDamageHost, bossDamageJoin };

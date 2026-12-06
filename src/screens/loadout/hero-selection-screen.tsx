@@ -1,5 +1,6 @@
 import { BackIcon } from "@/components/ui/back-icon";
 import { NewBadge } from "@/components/ui/new-badge";
+import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import {
@@ -11,7 +12,6 @@ import {
 } from "react-native";
 
 import {
-    getHeroImage,
     getSkinImage,
     type HeroRecord,
     type SkinRecord,
@@ -167,7 +167,17 @@ export function HeroSelectionScreen({
                         { backgroundColor: entry.accent },
                       ]}
                     >
-                      <Artwork source={getHeroImage(entry.id)} size={48} />
+                      <View
+                        pointerEvents="none"
+                        style={styles.heroSpriteCardFrame}
+                      >
+                        <PlayerSprite
+                          hero={entry.id}
+                          row={4}
+                          displaySize={48}
+                          fallbackScaleX={1}
+                        />
+                      </View>
                     </View>
                     <Text numberOfLines={1} style={styles.itemName}>
                       {entry.name}
@@ -560,10 +570,15 @@ export function HeroSelectionScreen({
                 { backgroundColor: selectedSkin.color },
               ]}
             >
-              <Artwork
-                source={getSkinImage(hero.id, selectedSkin.id)}
-                size={116}
-              />
+              <View style={styles.heroSpritePreviewFrame}>
+                <PlayerSprite
+                  hero={hero.id}
+                  row={4}
+                  displaySize={116}
+                  fallbackScaleX={1}
+                  accessibilityLabel={`${hero.name} preview`}
+                />
+              </View>
             </View>
             <Text style={[styles.detailRarity, { color: hero.accent }]}>
               {hero.type.toUpperCase()} ·{" "}
@@ -725,6 +740,18 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 9,
+  },
+  heroSpriteCardFrame: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroSpritePreviewFrame: {
+    width: 116,
+    height: 116,
+    alignItems: "center",
+    justifyContent: "center",
   },
   skinEmptyState: {
     flex: 1,
