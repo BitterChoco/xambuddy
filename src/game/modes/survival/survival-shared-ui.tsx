@@ -1,5 +1,8 @@
 import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
-import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
+import {
+  GestureSoundPressable,
+  SoundPressable as Pressable,
+} from "@/components/ui/sound-pressable";
 import AnimatedSprite from "@/components/ui/sprite";
 import {
   DEFAULT_PROFILE_BORDER,
@@ -19,6 +22,7 @@ import {
   getEnemyFacing,
   isInsideArenaFence,
 } from "@/game/character/enemy/enemy-system";
+import { getWeaponAssets } from "@/game/character/weapon/weapon-catalog";
 import {
   getActiveBuffs,
   type ActiveBuff,
@@ -26,9 +30,9 @@ import {
 import {
   ENTITY_VISUAL_SCALE,
   HIGH_DAMAGE_DURATION,
-  getHeroExperienceRequired,
   RAPID_FIRE_DURATION,
   SPEED_BOOST_DURATION,
+  getHeroExperienceRequired,
 } from "@/game/modes/survival/survival-config";
 import type {
   GameState,
@@ -40,7 +44,6 @@ import {
   getEnemySpriteAssetSource,
   getRemoteAssetSource,
 } from "@/services/assets";
-import { getWeaponAssets } from "@/game/character/weapon/weapon-catalog";
 import { Image } from "expo-image";
 import { ActivityIndicator, Text, View } from "react-native";
 import {
@@ -311,6 +314,7 @@ export function SurvivalHud({
   enemiesRemaining,
   localMultiplayer,
   localRoleLabel,
+  simultaneousGestures,
   statsPopupPlayerId,
   onToggleStats,
   onCloseStats,
@@ -326,6 +330,7 @@ export function SurvivalHud({
   enemiesRemaining: number;
   localMultiplayer: boolean;
   localRoleLabel: string;
+  simultaneousGestures: ReturnType<typeof usePanGesture>[];
   statsPopupPlayerId: PlayerState["id"] | null;
   onToggleStats: (playerId: PlayerState["id"]) => void;
   onCloseStats: () => void;
@@ -344,12 +349,13 @@ export function SurvivalHud({
               pointerEvents="box-none"
               style={styles.playerHudPlayer}
             >
-              <Pressable
+              <GestureSoundPressable
                 accessibilityRole="button"
                 accessibilityLabel={`View ${player.name}'s stats, level ${player.level}`}
                 accessibilityState={{
                   expanded: statsPopupPlayerId === player.id,
                 }}
+                simultaneousWith={simultaneousGestures}
                 onPress={() => onToggleStats(player.id)}
                 hitSlop={4}
                 style={styles.playerHudTouchable}
@@ -460,11 +466,12 @@ export function SurvivalHud({
                     </View>
                   )}
                 </View>
-              </Pressable>
+              </GestureSoundPressable>
               {statsPopupPlayerId === player.id && (
-                <Pressable
+                <GestureSoundPressable
                   accessibilityRole="button"
                   accessibilityLabel={`Close ${player.name}'s stat details`}
+                  simultaneousWith={simultaneousGestures}
                   onPress={onCloseStats}
                   style={styles.playerStatsPopup}
                 >
@@ -488,7 +495,7 @@ export function SurvivalHud({
                       </View>
                     </View>
                   ))}
-                </Pressable>
+                </GestureSoundPressable>
               )}
             </View>
           ),
@@ -774,6 +781,8 @@ export function SurvivalEnemyLayer({
         const isElite = enemy.isBoss && !isArenaBoss;
         const healthBarWidth = isArenaBoss ? 116 : 44;
         const healthBarHeight = isArenaBoss ? 0 : 10;
+        const healthBarLowerOffset = isArenaBoss ? 14 : isElite ? 8 : 0;
+        const enemyVerticalOffset = isArenaBoss ? 21 : isElite ? 15 : 0;
         const healthBarLeft = Math.min(
           ARENA_WIDTH - healthBarWidth - 2,
           Math.max(2, enemy.x - healthBarWidth / 2),
@@ -783,7 +792,8 @@ export function SurvivalEnemyLayer({
           Math.max(
             2,
             enemy.y -
-              (enemy.radius + healthBarHeight + 8) * ENTITY_VISUAL_SCALE,
+              (enemy.radius + healthBarHeight + 8) * ENTITY_VISUAL_SCALE +
+              healthBarLowerOffset * ENTITY_VISUAL_SCALE,
           ),
         );
         const isHitFlashOn =
@@ -823,7 +833,10 @@ export function SurvivalEnemyLayer({
                 isArenaBoss && styles.arenaBossEnemy,
                 {
                   left: enemy.x - enemy.radius,
-                  top: enemy.y - enemy.radius,
+                  top:
+                    enemy.y -
+                    enemy.radius -
+                    enemyVerticalOffset * ENTITY_VISUAL_SCALE,
                   width: enemy.radius * 2,
                   height: enemy.radius * 2,
                   transform: [

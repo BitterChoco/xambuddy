@@ -4,8 +4,13 @@ import {
 } from "@/constants/player-settings";
 import { getRemoteAssetSource } from "@/services/assets";
 import { createAppAudioPlayer, type AppAudioPlayer } from "@/services/audio";
-import { useCallback, type ComponentProps } from "react";
-import { Pressable as NativePressable } from "react-native";
+import { useCallback, type ComponentProps, type ReactNode } from "react";
+import { Pressable as NativePressable, View } from "react-native";
+import {
+  GestureDetector,
+  useTapGesture,
+  type PanGesture,
+} from "react-native-gesture-handler";
 
 const buttonClickSound = getRemoteAssetSource("game/sound/button_click_1.mp3");
 let clickPlayer: AppAudioPlayer | null = null;
@@ -56,4 +61,43 @@ export function SoundPressable({ onPress, ...props }: SoundPressableProps) {
   );
 
   return <NativePressable {...props} onPress={handlePress} />;
+}
+
+type GestureSoundPressableProps = Omit<
+  ComponentProps<typeof View>,
+  "children" | "onAccessibilityTap"
+> & {
+  children: ReactNode;
+  onPress: () => void;
+  simultaneousWith: PanGesture | PanGesture[];
+};
+
+export function GestureSoundPressable({
+  children,
+  onPress,
+  simultaneousWith,
+  ...props
+}: GestureSoundPressableProps) {
+  const handlePress = useCallback(() => {
+    playButtonClickSound();
+    onPress();
+  }, [onPress]);
+  const gesture = useTapGesture({
+    runOnJS: true,
+    simultaneousWith,
+    onActivate: handlePress,
+  });
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <View
+        {...props}
+        accessible
+        accessibilityRole="button"
+        onAccessibilityTap={handlePress}
+      >
+        {children}
+      </View>
+    </GestureDetector>
+  );
 }

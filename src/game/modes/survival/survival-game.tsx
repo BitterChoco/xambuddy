@@ -196,6 +196,7 @@ const rapidFireIcon = getRemoteAssetSource("game/icons/bullet_fast_1.png");
 const highDamageIcon = getRemoteAssetSource(
   "game/icons/bullet_high_damage_1.png",
 );
+const crosshairImage = getRemoteAssetSource("game/icons/crosshair_1.png");
 const medkitIcon = getRemoteAssetSource("game/icons/medkit_1.png");
 const bombImage = getRemoteAssetSource("game/icons/bomb_1.png");
 const ghostImage = getRemoteAssetSource("game/icons/ghost_1.png");
@@ -1266,6 +1267,7 @@ export function SurvivalGame({
   const [isFireHeld, setIsFireHeld] = useState(false);
   const [autoFireEnabled, setAutoFireEnabled] = useState(true);
   const [ghostAnimationTime, setGhostAnimationTime] = useState(0);
+  const [autoAimTargetId, setAutoAimTargetId] = useState<number | null>(null);
   const [selectedWeapon, setSelectedWeapon] = useState<"gun" | "grenade">(
     "gun",
   );
@@ -1952,6 +1954,17 @@ export function SurvivalGame({
   const lastJoystickVisualUpdateRef = useRef(0);
   const aimRef = useRef<Vector>({ x: 1, y: 0 });
   const autoFireTargetRef = useRef<Vector | null>(null);
+  const autoAimTargetIdRef = useRef<number | null>(null);
+  const autoAimCrosshairTarget =
+    autoFireEnabled &&
+    selectedWeapon === "gun" &&
+    game.isRunning &&
+    !game.isPaused &&
+    game.powerUpChoices.length === 0 &&
+    !localPlayer.isDead &&
+    !isLocalPlayerReviving
+      ? game.enemies.find((enemy) => enemy.id === autoAimTargetId) ?? null
+      : null;
   const selectedWeaponRef = useRef<"gun" | "grenade">("gun");
   const grenadeAimRef = useRef<{
     active: boolean;
@@ -3069,6 +3082,11 @@ export function SurvivalGame({
     autoFireTargetRef.current = autoAimTarget
       ? { x: autoAimTarget.x, y: autoAimTarget.y }
       : null;
+    const nextAutoAimTargetId = autoAimTarget?.id ?? null;
+    if (autoAimTargetIdRef.current !== nextAutoAimTargetId) {
+      autoAimTargetIdRef.current = nextAutoAimTargetId;
+      setAutoAimTargetId(nextAutoAimTargetId);
+    }
     if (autoAimTarget && selectedWeaponRef.current === "gun") {
       const direction = normalize({
         x: autoAimTarget.x - localPlayer.x,
@@ -4669,22 +4687,31 @@ export function SurvivalGame({
             pointerEvents="none"
           />
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            {game.enemies.map((enemy) => (
-              <EntityShadow
-                key={`enemy-${enemy.id}`}
-                x={enemy.x}
-                y={
-                  enemy.y +
-                  (enemy.radius * -0.2 +
-                    Math.max(0, enemy.radius - NORMAL_ENEMY_RADIUS)) *
-                    ENTITY_VISUAL_SCALE +
-                  (enemy.arenaBossId ? 11 : enemy.isBoss ? 6 : 0)
-                }
-                width={enemy.radius * 1.20 * ENTITY_VISUAL_SCALE}
-                height={enemy.radius * 0.42 * ENTITY_VISUAL_SCALE}
-                opacity={enemy.arenaBossId ? 0.34 : 0.24}
-              />
-            ))}
+            {game.enemies.map((enemy) => {
+              const isArenaBoss = !!enemy.arenaBossId;
+              const enemyVerticalOffset = isArenaBoss
+                ? 10
+                : enemy.isBoss
+                  ? 5
+                  : 0;
+              return (
+                <EntityShadow
+                  key={`enemy-${enemy.id}`}
+                  x={enemy.x}
+                  y={
+                    enemy.y +
+                    (enemy.radius * -0.2 +
+                      Math.max(0, enemy.radius - NORMAL_ENEMY_RADIUS)) *
+                      ENTITY_VISUAL_SCALE +
+                    (enemy.arenaBossId ? 7 : enemy.isBoss ? 2 : 0) -
+                    enemyVerticalOffset * ENTITY_VISUAL_SCALE
+                  }
+                  width={enemy.radius * 1.20 * ENTITY_VISUAL_SCALE}
+                  height={enemy.radius * 0.42 * ENTITY_VISUAL_SCALE}
+                  opacity={enemy.arenaBossId ? 0.34 : 0.24}
+                />
+              );
+            })}
             {game.player.orbEquipped && !game.player.isDead && (
               <EntityShadow
                 x={getOrbPosition(game.player, ghostAnimationTime).x}
@@ -5207,6 +5234,40 @@ export function SurvivalGame({
             game={game}
             animationTime={ghostAnimationTime}
           />
+
+          {autoAimCrosshairTarget && (
+            <Image
+              pointerEvents="none"
+              accessibilityLabel="Auto-aim target"
+              source={crosshairImage}
+              contentFit="contain"
+              style={{
+                position: "absolute",
+                left:
+                  autoAimCrosshairTarget.x -
+                  autoAimCrosshairTarget.radius *
+                    ENTITY_VISUAL_SCALE *
+                    0.75,
+                top:
+                  autoAimCrosshairTarget.y -
+                  autoAimCrosshairTarget.radius *
+                    ENTITY_VISUAL_SCALE *
+                    0.75 -
+                  10 * ENTITY_VISUAL_SCALE,
+                width:
+                  autoAimCrosshairTarget.radius *
+                  2 *
+                  ENTITY_VISUAL_SCALE *
+                  0.75,
+                height:
+                  autoAimCrosshairTarget.radius *
+                  2 *
+                  ENTITY_VISUAL_SCALE *
+                  0.75,
+                zIndex: 3,
+              }}
+            />
+          )}
 
           {game.itemDrops.map((drop) => {
             const dropItemConfig = dropConfig[drop.kind];
@@ -5762,6 +5823,7 @@ export function SurvivalGame({
           enemiesRemaining={getEnemiesRemainingInWave(game)}
           localMultiplayer={isLocalMultiplayer}
           localRoleLabel={localRoleLabel}
+          simultaneousGestures={[joystickGesture, fireHoldGesture]}
           statsPopupPlayerId={statsPopupPlayerId}
           onToggleStats={(playerId) =>
             setStatsPopupPlayerId((current) =>
@@ -6312,7 +6374,7 @@ const styles = StyleSheet.create({
     height: 32,
   },
   playerAvatarColumn: {
-    width: 70,
+    width: 40,
     alignItems: "center",
     gap: 2,
   },
