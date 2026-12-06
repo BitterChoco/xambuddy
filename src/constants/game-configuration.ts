@@ -46,7 +46,7 @@ const DEFAULT_DROP_CONFIG: DropConfig = {
   essence: {
     enabled: true,
     dropChance: 1,
-    stayDurationSeconds: 30,
+    stayDurationSeconds: 12,
     flickerDurationSeconds: 2,
     flickerIntervalSeconds: 0.2,
     pickupRadius: 22,

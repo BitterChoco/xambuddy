@@ -175,6 +175,7 @@ export type PlayerState = {
   highDamageTimer: number;
   movement?: Vector;
   isAiming?: boolean;
+  isManualAiming?: boolean;
   facing: Vector;
   visualFacing: -1 | 1;
   orbEquipped: boolean;
@@ -220,6 +221,7 @@ export type PlayerInput = {
   movement: Vector;
   aim: Vector;
   firing: boolean;
+  manualAiming: boolean;
   weapon: "gun" | "grenade";
   grenadeAiming: boolean;
   grenadeRange: number;

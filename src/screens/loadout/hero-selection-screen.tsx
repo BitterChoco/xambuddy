@@ -21,9 +21,8 @@ import type { PlayerInventory } from "@/constants/player-inventory";
 import {
     getBuddy,
     getBuddyBonusSummary,
-    getBuddyRarityColor,
 } from "@/game/character/buddy/buddy-catalog";
-import { getOrbRarityColor, ORB_SKINS } from "@/game/character/orb/orb-catalog";
+import { ORB_SKINS } from "@/game/character/orb/orb-catalog";
 import { getRemoteAssetSource } from "@/services/assets";
 
 export type HeroSelectionTab = "hero" | "orb" | "buddy";
@@ -161,37 +160,29 @@ export function HeroSelectionScreen({
                       pointerEvents="none"
                     />
                     <View
-                      style={[
-                        styles.artworkFrame,
-                        styles.horizontalArtworkFrame,
-                        { backgroundColor: entry.accent },
-                      ]}
+                      pointerEvents="none"
+                      style={styles.itemCardArtwork}
                     >
-                      <View
-                        pointerEvents="none"
-                        style={styles.heroSpriteCardFrame}
-                      >
-                        <PlayerSprite
-                          hero={entry.id}
-                          row={4}
-                          displaySize={48}
-                          fallbackScaleX={1}
-                        />
-                      </View>
+                      <PlayerSprite
+                        hero={entry.id}
+                        row={4}
+                        displaySize={56}
+                        fallbackScaleX={1}
+                      />
                     </View>
-                    <Text numberOfLines={1} style={styles.itemName}>
-                      {entry.name}
-                    </Text>
-                    <Text numberOfLines={1} style={styles.itemMeta}>
-                      {entry.type.toUpperCase()}
-                    </Text>
-                    <Text
-                      style={selected ? styles.selectedLabel : styles.itemMeta}
+                    <View
+                      pointerEvents="none"
+                      style={styles.itemCardInfoOverlay}
                     >
-                      {selected
-                        ? "SELECTED"
-                        : (entry.rarity ?? "common").toUpperCase()}
-                    </Text>
+                      <Text numberOfLines={1} style={styles.itemName}>
+                        {entry.name}
+                      </Text>
+                      <Text
+                        style={selected ? styles.selectedLabel : styles.itemMeta}
+                      >
+                        {selected ? "SELECTED" : "SELECT"}
+                      </Text>
+                    </View>
                   </Pressable>
                 );
               })}
@@ -236,29 +227,29 @@ export function HeroSelectionScreen({
                         pointerEvents="none"
                       />
                       <View
-                        style={[
-                          styles.artworkFrame,
-                          styles.horizontalArtworkFrame,
-                          { backgroundColor: skin.color },
-                        ]}
+                        pointerEvents="none"
+                        style={styles.itemCardArtwork}
                       >
                         <Artwork
                           source={getSkinImage(hero.id, skin.id)}
-                          size={48}
+                          size={56}
                         />
                       </View>
-                      <Text numberOfLines={1} style={styles.itemName}>
-                        {skin.name}
-                      </Text>
-                      <Text
-                        style={
-                          selected ? styles.selectedLabel : styles.itemMeta
-                        }
+                      <View
+                        pointerEvents="none"
+                        style={styles.itemCardInfoOverlay}
                       >
-                        {selected
-                          ? "EQUIPPED"
-                          : (skin.rarity ?? "common").toUpperCase()}
-                      </Text>
+                        <Text numberOfLines={1} style={styles.itemName}>
+                          {skin.name}
+                        </Text>
+                        <Text
+                          style={
+                            selected ? styles.selectedLabel : styles.itemMeta
+                          }
+                        >
+                          {selected ? "EQUIPPED" : "EQUIP"}
+                        </Text>
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -357,27 +348,33 @@ export function HeroSelectionScreen({
                       contentFit="fill"
                       pointerEvents="none"
                     />
-                    <Image
-                      source={orb.orbImage}
-                      style={styles.orbSkinImage}
-                      contentFit="contain"
-                    />
-                    <Text numberOfLines={1} style={styles.itemName}>
-                      {orb.name}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.itemMeta,
-                        { color: getOrbRarityColor(orb.rarity) },
-                      ]}
+                    <View
+                      pointerEvents="none"
+                      style={styles.itemCardArtwork}
                     >
-                      {orb.rarity.toUpperCase()}
-                    </Text>
-                    <Text
-                      style={selected ? styles.selectedLabel : styles.itemMeta}
+                      <Image
+                        source={orb.orbImage}
+                        style={styles.itemCardArtworkImage}
+                        contentFit="contain"
+                      />
+                    </View>
+                    <View
+                      pointerEvents="none"
+                      style={styles.itemCardInfoOverlay}
                     >
-                      {selected ? "EQUIPPED" : "EQUIP"}
-                    </Text>
+                      <Text numberOfLines={1} style={styles.itemName}>
+                        {orb.name}
+                      </Text>
+                      <Text
+                        style={selected ? styles.selectedLabel : styles.itemMeta}
+                      >
+                        {playerLevel < 5
+                          ? "LOCKED"
+                          : selected
+                            ? "EQUIPPED"
+                            : "EQUIP"}
+                      </Text>
+                    </View>
                   </Pressable>
                 );
               },
@@ -454,28 +451,24 @@ export function HeroSelectionScreen({
                 contentFit="fill"
                 pointerEvents="none"
               />
-              <Image
-                source={buddy.source}
-                style={styles.buddyImage}
-                contentFit="contain"
-              />
-              <Text numberOfLines={1} style={styles.itemName}>
-                {buddy.name}
-              </Text>
-              <Text
-                style={[
-                  styles.itemMeta,
-                  { color: getBuddyRarityColor(buddy.rarity) },
-                ]}
+              <View pointerEvents="none" style={styles.itemCardArtwork}>
+                <Image
+                  source={buddy.source}
+                  style={styles.itemCardArtworkImage}
+                  contentFit="contain"
+                />
+              </View>
+              <View
+                pointerEvents="none"
+                style={styles.itemCardInfoOverlay}
               >
-                {buddy.rarity.toUpperCase()}
-              </Text>
-              <Text style={selected ? styles.selectedLabel : styles.itemMeta}>
-                {selected ? "EQUIPPED" : "EQUIP"}
-              </Text>
-              <Text numberOfLines={2} style={styles.buddyBonus}>
-                {getBuddyBonusSummary(buddy)}
-              </Text>
+                <Text numberOfLines={1} style={styles.itemName}>
+                  {buddy.name}
+                </Text>
+                <Text style={selected ? styles.selectedLabel : styles.itemMeta}>
+                  {selected ? "EQUIPPED" : "EQUIP"}
+                </Text>
+              </View>
             </Pressable>
           );
         })}
@@ -564,40 +557,45 @@ export function HeroSelectionScreen({
           <View
             style={[styles.detailPane, isCompact && styles.detailPaneCompact]}
           >
-            <View
-              style={[
-                styles.detailImageFrame,
-                { backgroundColor: selectedSkin.color },
-              ]}
-            >
-              <View style={styles.heroSpritePreviewFrame}>
-                <PlayerSprite
-                  hero={hero.id}
-                  row={4}
-                  displaySize={116}
-                  fallbackScaleX={1}
-                  accessibilityLabel={`${hero.name} preview`}
-                />
-              </View>
-            </View>
-            <Text style={[styles.detailRarity, { color: hero.accent }]}>
-              {hero.type.toUpperCase()} ·{" "}
-              {(hero.rarity ?? "common").toUpperCase()}
-            </Text>
-            <Text style={styles.detailTitle}>{hero.name}</Text>
-            <Text style={styles.detailSubtitle}>
-              {selectedSkin.id
-                ? `${selectedSkin.name} equipped`
-                : "Default appearance"}
-            </Text>
-            <Text style={styles.detailDescription}>{hero.ability}</Text>
-            <View style={styles.statRow}>
-              {(["power", "speed", "defense"] as const).map((stat) => (
-                <View key={stat} style={styles.statBox}>
-                  <Text style={styles.statLabel}>{stat.toUpperCase()}</Text>
-                  <Text style={styles.statValue}>{hero.stats[stat]}</Text>
+            <View style={styles.detailContent}>
+              <View style={styles.detailImageFrame}>
+                <View style={styles.heroSpritePreviewFrame}>
+                  <PlayerSprite
+                    hero={hero.id}
+                    row={4}
+                    displaySize={100}
+                    fallbackScaleX={1}
+                    accessibilityLabel={`${hero.name} preview`}
+                  />
                 </View>
-              ))}
+              </View>
+              <View style={styles.detailInfo}>
+                <Text style={[styles.detailRarity, { color: hero.accent }]}>
+                  {hero.type.toUpperCase()} ·{" "}
+                  {(hero.rarity ?? "common").toUpperCase()}
+                </Text>
+                <Text numberOfLines={2} style={styles.detailTitle}>
+                  {hero.name}
+                </Text>
+                <Text style={styles.detailSubtitle}>
+                  {selectedSkin.id
+                    ? `${selectedSkin.name} equipped`
+                    : "Default appearance"}
+                </Text>
+                <Text numberOfLines={4} style={styles.detailDescription}>
+                  {hero.ability}
+                </Text>
+                <View style={styles.statRow}>
+                  {(["power", "speed", "defense"] as const).map((stat) => (
+                    <View key={stat} style={styles.statBox}>
+                      <Text style={styles.statLabel}>{stat.toUpperCase()}</Text>
+                      <Text style={styles.statValue}>
+                        {hero.stats[stat]}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
             </View>
           </View>
         </View>
@@ -734,22 +732,11 @@ const styles = StyleSheet.create({
     width: 108,
     height: 112,
     minHeight: 0,
-    padding: 5,
-  },
-  horizontalArtworkFrame: {
-    width: 58,
-    height: 58,
-    borderRadius: 9,
-  },
-  heroSpriteCardFrame: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
+    padding: 0,
   },
   heroSpritePreviewFrame: {
-    width: 116,
-    height: 116,
+    width: 100,
+    height: 100,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -766,7 +753,7 @@ const styles = StyleSheet.create({
     minHeight: 142,
     alignItems: "center",
     overflow: "hidden",
-    padding: 6,
+    padding: 0,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "rgba(217, 249, 157, 0.2)",
@@ -778,17 +765,33 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(48, 75, 35, 0.96)",
   },
   itemCardBackground: { ...StyleSheet.absoluteFill, opacity: 0.55 },
-  artworkFrame: {
-    width: 76,
-    height: 76,
+  itemCardArtwork: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    bottom: 6,
+    left: 6,
+    zIndex: 1,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 11,
-    marginBottom: 4,
+  },
+  itemCardArtworkImage: {
+    width: "100%",
+    height: "100%",
+  },
+  itemCardInfoOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 3,
+    alignItems: "center",
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
   },
   itemName: {
     width: "100%",
-    marginTop: 2,
     color: "#f0fdf4",
     fontSize: 10,
     fontWeight: "900",
@@ -811,21 +814,34 @@ const styles = StyleSheet.create({
   detailPane: {
     width: 280,
     minHeight: 0,
-    alignItems: "center",
     justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
     padding: 12,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "rgba(163, 230, 53, 0.28)",
     backgroundColor: "rgba(15, 35, 25, 0.86)",
   },
-  detailPaneCompact: { width: "100%", minHeight: 205 },
+  detailPaneCompact: { width: "100%", minHeight: 230 },
+  detailContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 8,
+  },
   detailImageFrame: {
-    width: 110,
-    height: 100,
+    flex: 1,
+    minWidth: 0,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 16,
+  },
+  detailInfo: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    justifyContent: "center",
   },
   detailRarity: {
     marginTop: 7,
@@ -915,7 +931,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     textAlign: "center",
   },
-  orbSkinImage: { width: 74, height: 78 },
   helperText: { color: "#cbd5e1", fontSize: 10, textAlign: "center" },
   statusMessage: {
     color: "#bef264",
@@ -924,11 +939,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   buddyCard: { minHeight: 154 },
-  buddyImage: { width: 64, height: 58 },
-  buddyBonus: {
-    marginTop: 3,
-    color: "#cbd5e1",
-    fontSize: 8,
-    textAlign: "center",
-  },
 });

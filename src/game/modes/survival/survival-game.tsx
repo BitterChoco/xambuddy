@@ -405,12 +405,24 @@ function getArenaBackground(wave: number) {
 
 // Shared simulation math and combat helpers live in separate modules.
 
-function getEffectiveBulletDamage(player: PlayerState) {
-  const attackDamage =
-    (10 * getHeroBaseDamageMultiplier(player.level)) *
+function getPlayerDamageBuffMultiplier(player: PlayerState) {
+  return (
     (1 + getBuddyBonus(player.buddyId, "attack") / 100) *
     (1 + player.upgrades.damagePercent / 100) *
-    (player.highDamageTimer > 0 ? HIGH_DAMAGE_MULTIPLIER : 1);
+    (player.highDamageTimer > 0 ? HIGH_DAMAGE_MULTIPLIER : 1)
+  );
+}
+
+function getEffectivePlayerDamageMultiplier(player: PlayerState) {
+  return (
+    getHeroBaseDamageMultiplier(player.level) *
+    getPlayerDamageBuffMultiplier(player)
+  );
+}
+
+function getEffectiveBulletDamage(player: PlayerState) {
+  const attackDamage =
+    getHeroBaseDamage(player.level) * getPlayerDamageBuffMultiplier(player);
   const criticalChance =
     getBuddyBonus(player.buddyId, "criticalChance") +
     player.upgrades.criticalChancePercent;
@@ -712,6 +724,7 @@ function createPlayer(
     highDamageTimer: 0,
     movement: { x: 0, y: 0 },
     isAiming: false,
+    isManualAiming: false,
     facing: { x: 1, y: 0 },
     visualFacing: -1,
     orbEquipped,
@@ -874,8 +887,7 @@ function fireOrbAtNearestEnemy(
   const damage = Math.round(
     ORB_ATTACK_DAMAGE *
       getHeroBaseDamageMultiplier(player.level) *
-      (1 + getBuddyBonus(player.buddyId, "attack") / 100) *
-      (1 + player.upgrades.damagePercent / 100) *
+      getPlayerDamageBuffMultiplier(player) *
       (criticalHit ? 1.5 : 1),
   );
   const hitTarget = applyEnemyHit(target, orbPosition, 0);
@@ -1982,6 +1994,7 @@ export function SurvivalGame({
     movement: { x: 0, y: 0 },
     aim: { x: 1, y: 0 },
     firing: false,
+    manualAiming: false,
     weapon: "gun",
     grenadeAiming: false,
     grenadeRange: DEFAULT_GRENADE_RANGE,
@@ -2678,6 +2691,8 @@ export function SurvivalGame({
               selectedWeaponRef.current === "gun" &&
               (isFireHeld ||
                 (autoFireEnabled && autoFireTargetRef.current !== null)),
+            manualAiming:
+              selectedWeaponRef.current === "gun" && isFireHeld,
             weapon: selectedWeaponRef.current,
             grenadeAiming: grenadeAimRef.current.active,
             grenadeRange: grenadeAimRef.current.range,
@@ -3108,6 +3123,8 @@ export function SurvivalGame({
       selectedWeaponRef.current === "gun"
         ? isFireHeld || shouldAutoFire
         : grenadeAimRef.current.active;
+    const isManualAiming =
+      selectedWeaponRef.current === "gun" && isFireHeld;
 
     if (isLocalMultiplayer && multiplayerRole === "join") {
       setGame((previous) => {
@@ -3149,6 +3166,7 @@ export function SurvivalGame({
           Math.abs(targetOrbSide - player.orbSide) < 0.01 &&
           playerWithOrbFacing.orbFacing === player.orbFacing &&
           (player.isAiming ?? false) === isAiming &&
+          (player.isManualAiming ?? false) === isManualAiming &&
           player.dashTimer <= 0 &&
           Math.hypot(knockbackX, knockbackY) < 1 &&
           (player.hitFlashTimer ?? 0) <= 0
@@ -3189,6 +3207,7 @@ export function SurvivalGame({
           joinPlayer: {
             ...movedPlayer,
             isAiming,
+            isManualAiming,
             facing: isAiming ? facing : movedPlayer.facing,
             speedBoostTimer: Math.max(0, player.speedBoostTimer - delta),
             rapidFireTimer: Math.max(0, player.rapidFireTimer - delta),
@@ -3262,6 +3281,8 @@ export function SurvivalGame({
       const knockbackDecay = Math.exp(-8 * delta);
       const moveVector = normalize(movementRef.current);
       player.isAiming = !player.isDead && !hostIsReviving && isAiming;
+      player.isManualAiming =
+        !player.isDead && !hostIsReviving && isManualAiming;
 
       if (!player.isDead && !hostIsReviving) {
         if (player.dashTimer > 0) {
@@ -3304,6 +3325,7 @@ export function SurvivalGame({
         joinPlayer.isAiming =
           remoteInputRef.current.firing ||
           remoteInputRef.current.grenadeAiming;
+        joinPlayer.isManualAiming = remoteInputRef.current.manualAiming;
         if (joinPlayer.dashTimer > 0) {
           joinPlayer = advancePlayerDash(joinPlayer, delta);
         } else {
@@ -3336,6 +3358,7 @@ export function SurvivalGame({
       } else if (joinPlayer) {
         joinPlayer.movement = { x: 0, y: 0 };
         joinPlayer.isAiming = false;
+        joinPlayer.isManualAiming = false;
       }
       if (joinPlayer) {
         joinPlayer.knockbackX = (joinPlayer.knockbackX ?? 0) * knockbackDecay;
@@ -3964,10 +3987,8 @@ export function SurvivalGame({
         enemies,
         delta,
         (projectilePlayerId) =>
-          getHeroBaseDamageMultiplier(
-            projectilePlayerId === "join"
-              ? (joinPlayer?.level ?? 1)
-              : player.level,
+          getEffectivePlayerDamageMultiplier(
+            projectilePlayerId === "join" ? (joinPlayer ?? player) : player,
           ),
       );
       enemies = grenadeUpdate.enemies;
@@ -5488,27 +5509,29 @@ export function SurvivalGame({
             {!isPlayerWeaponBehindSprite(game.player) && (
               <PlayerWeapon player={game.player} />
             )}
-            <View
-              pointerEvents="none"
-              style={[
-                styles.playerAimArrow,
-                {
-                  left:
-                    game.player.radius * 1.3 +
-                    hostAimDirection.x * game.player.radius * 2 -
-                    5,
-                  top:
-                    game.player.radius * 1.3 +
-                    hostAimDirection.y * game.player.radius * 2 -
-                    6,
-                  transform: [
-                    {
-                      rotate: `${Math.atan2(hostAimDirection.y, hostAimDirection.x)}rad`,
-                    },
-                  ],
-                },
-              ]}
-            />
+            {game.player.isManualAiming && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.playerAimArrow,
+                  {
+                    left:
+                      game.player.radius * 1.3 +
+                      hostAimDirection.x * game.player.radius * 2 -
+                      5,
+                    top:
+                      game.player.radius * 1.3 +
+                      hostAimDirection.y * game.player.radius * 2 -
+                      6,
+                    transform: [
+                      {
+                        rotate: `${Math.atan2(hostAimDirection.y, hostAimDirection.x)}rad`,
+                      },
+                    ],
+                  },
+                ]}
+              />
+            )}
           </View>
 
           {game.player.isDead && (
@@ -5649,27 +5672,29 @@ export function SurvivalGame({
                 {!isPlayerWeaponBehindSprite(game.joinPlayer) && (
                   <PlayerWeapon player={game.joinPlayer} />
                 )}
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.playerAimArrow,
-                    {
-                      left:
-                        game.joinPlayer.radius * 1.3 +
-                        joinAimDirection.x * game.joinPlayer.radius * 1.35 -
-                        5,
-                      top:
-                        game.joinPlayer.radius * 1.3 +
-                        joinAimDirection.y * game.joinPlayer.radius * 1.35 -
-                        6,
-                      transform: [
-                        {
-                          rotate: `${Math.atan2(joinAimDirection.y, joinAimDirection.x)}rad`,
-                        },
-                      ],
-                    },
-                  ]}
-                />
+                {game.joinPlayer.isManualAiming && (
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.playerAimArrow,
+                      {
+                        left:
+                          game.joinPlayer.radius * 1.3 +
+                          joinAimDirection.x * game.joinPlayer.radius * 1.35 -
+                          5,
+                        top:
+                          game.joinPlayer.radius * 1.3 +
+                          joinAimDirection.y * game.joinPlayer.radius * 1.35 -
+                          6,
+                        transform: [
+                          {
+                            rotate: `${Math.atan2(joinAimDirection.y, joinAimDirection.x)}rad`,
+                          },
+                        ],
+                      },
+                    ]}
+                  />
+                )}
               </View>
             </>
           )}

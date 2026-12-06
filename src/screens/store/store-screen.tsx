@@ -593,7 +593,7 @@ export default function StoreScreen() {
                         <Pressable
                           key={item.key}
                           accessibilityRole="button"
-                          accessibilityLabel={`${item.name}, ${item.owned ? "owned" : `${item.price.finalPrice} ${item.price.currency === "diamond" ? "diamonds" : "coins"}`}`}
+                          accessibilityLabel={`${item.name}, ${item.price.finalPrice.toLocaleString()} ${currencyName(item.price.currency)}`}
                           accessibilityState={{ selected }}
                           onPress={() => {
                             setSelectedKey(item.key);
@@ -615,78 +615,58 @@ export default function StoreScreen() {
                               <Text style={styles.saleBadgeText}>SALE</Text>
                             </View>
                           )}
-                          {item.kind === "hero" ? (
-                            <View
-                              pointerEvents="none"
-                              style={[
-                                styles.itemImage,
-                                styles.heroItemImage,
-                                styles.heroSpriteFrame,
-                              ]}
-                            >
+                          <View
+                            pointerEvents="none"
+                            style={styles.itemCardArtwork}
+                          >
+                            {item.kind === "hero" ? (
                               <PlayerSprite
                                 hero={item.id}
                                 row={4}
-                                displaySize={58}
+                                displaySize={48}
                                 fallbackScaleX={1}
                               />
-                            </View>
-                          ) : item.image ? (
-                            <Image
-                              source={item.image}
-                              style={styles.itemImage}
-                              contentFit="contain"
-                              pointerEvents="none"
-                            />
-                          ) : null}
-                          <Text numberOfLines={1} style={styles.itemName}>
-                            {item.name}
-                          </Text>
-                          <Text numberOfLines={1} style={styles.itemRarity}>
-                            {item.rarity.toUpperCase()}
-                          </Text>
-                          {item.kind === "hero" && item.profilePicture && (
-                            <View style={styles.heroProfilePictureBonus}>
+                            ) : item.image ? (
                               <Image
-                                source={item.profilePicture}
-                                style={styles.heroProfilePicturePreview}
-                                contentFit="cover"
-                                pointerEvents="none"
+                                source={item.image}
+                                style={styles.itemImage}
+                                contentFit="contain"
                               />
+                            ) : null}
+                          </View>
+                          <View
+                            pointerEvents="none"
+                            style={styles.itemCardInfoOverlay}
+                          >
+                            <Text numberOfLines={1} style={styles.itemName}>
+                              {item.name}
+                            </Text>
+                            {item.owned ? (
                               <Text
                                 numberOfLines={1}
-                                style={styles.heroProfilePictureText}
+                                style={styles.ownedLabel}
                               >
-                                + PROFILE PIC
+                                OWNED
                               </Text>
-                            </View>
-                          )}
-                          {item.owned || item.locked ? (
-                            <Text
-                              numberOfLines={1}
-                              style={
-                                item.owned
-                                  ? styles.ownedLabel
-                                  : styles.itemPrice
-                              }
-                            >
-                              {item.owned ? "OWNED" : "LEVEL 10"}
-                            </Text>
-                          ) : (
-                            <View style={styles.priceRow}>
-                              <Image
-                                source={currencyIcon(item.price.currency)}
-                                style={styles.itemPriceIcon}
-                                contentFit="contain"
-                                accessibilityLabel={currencyName(
-                                  item.price.currency,
-                                )}
-                              />
-                              <Text numberOfLines={1} style={styles.itemPrice}>
-                                {item.price.finalPrice.toLocaleString()}
-                              </Text>
-                            </View>
-                          )}
+                            ) : (
+                              <View style={styles.priceRow}>
+                                <Image
+                                  source={currencyIcon(item.price.currency)}
+                                  style={styles.itemPriceIcon}
+                                  contentFit="contain"
+                                  accessibilityLabel={currencyName(
+                                    item.price.currency,
+                                  )}
+                                />
+                                <Text
+                                  numberOfLines={1}
+                                  style={styles.itemPrice}
+                                >
+                                  {item.price.finalPrice.toLocaleString()}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
                         </Pressable>
                       );
                     })}
@@ -701,7 +681,12 @@ export default function StoreScreen() {
                 ]}
               >
                 {selectedItem ? (
-                  <>
+                  <View
+                    style={[
+                      styles.detailContent,
+                      isCompact && styles.detailContentCompact,
+                    ]}
+                  >
                     <View style={styles.detailImageFrame}>
                       {selectedItem.kind === "hero" ? (
                         <PlayerSprite
@@ -720,124 +705,131 @@ export default function StoreScreen() {
                         />
                       ) : null}
                     </View>
-                    <Text
-                      style={[
-                        styles.detailRarity,
-                        selectedItem.kind === "orb" && {
-                          color: getOrbRarityColor(
-                            selectedItem.rarity as
-                              | "common"
-                              | "rare"
-                              | "epic"
-                              | "legendary"
-                              | "mythic",
-                          ),
-                        },
-                      ]}
-                    >
-                      {selectedItem.rarity.toUpperCase()}
-                    </Text>
-                    <Text style={styles.detailTitle}>{selectedItem.name}</Text>
-                    {selectedItem.kind === "skin" && (
-                      <Text style={styles.detailSubtitle}>
-                        {selectedItem.subtitle}
+                    <View style={styles.detailInfo}>
+                      <Text
+                        style={[
+                          styles.detailRarity,
+                          selectedItem.kind === "orb" && {
+                            color: getOrbRarityColor(
+                              selectedItem.rarity as
+                                | "common"
+                                | "rare"
+                                | "epic"
+                                | "legendary"
+                                | "mythic",
+                            ),
+                          },
+                        ]}
+                      >
+                        {selectedItem.rarity.toUpperCase()}
                       </Text>
-                    )}
-                    {selectedItem.kind === "hero" &&
-                      selectedItem.profilePicture && (
-                        <View style={styles.detailProfilePictureBonus}>
-                          <Image
-                            source={selectedItem.profilePicture}
-                            style={styles.detailProfilePicturePreview}
-                            contentFit="cover"
-                            accessibilityLabel={`${selectedItem.profilePictureName ?? selectedItem.name} profile picture preview`}
-                          />
-                          <Text style={styles.detailProfilePictureText}>
-                            +{" "}
-                            {selectedItem.profilePictureName ??
-                              selectedItem.name}{" "}
-                            Profile Picture
-                          </Text>
-                        </View>
+                      <Text numberOfLines={2} style={styles.detailTitle}>
+                        {selectedItem.name}
+                      </Text>
+                      {selectedItem.kind === "skin" && (
+                        <Text style={styles.detailSubtitle}>
+                          {selectedItem.subtitle}
+                        </Text>
                       )}
-                    {!!selectedItem.description && (
-                      <Text numberOfLines={4} style={styles.detailDescription}>
-                        {selectedItem.description}
-                      </Text>
-                    )}
-                    {!selectedItem.owned &&
-                      selectedItem.price.discountPercent > 0 && (
-                        <View style={styles.discountRow}>
+                      {selectedItem.kind === "hero" &&
+                        selectedItem.profilePicture && (
+                          <View style={styles.detailProfilePictureBonus}>
+                            <Image
+                              source={selectedItem.profilePicture}
+                              style={styles.detailProfilePicturePreview}
+                              contentFit="cover"
+                              accessibilityLabel={`${selectedItem.profilePictureName ?? selectedItem.name} profile picture preview`}
+                            />
+                            <Text style={styles.detailProfilePictureText}>
+                              +{" "}
+                              {selectedItem.profilePictureName ??
+                                selectedItem.name}{" "}
+                              Profile Picture
+                            </Text>
+                          </View>
+                        )}
+                      {!!selectedItem.description && (
+                        <Text
+                          numberOfLines={3}
+                          style={styles.detailDescription}
+                        >
+                          {selectedItem.description}
+                        </Text>
+                      )}
+                      {!selectedItem.owned &&
+                        selectedItem.price.discountPercent > 0 && (
+                          <View style={styles.discountRow}>
+                            <Image
+                              source={currencyIcon(selectedItem.price.currency)}
+                              style={styles.discountIcon}
+                              contentFit="contain"
+                              accessibilityLabel={currencyName(
+                                selectedItem.price.currency,
+                              )}
+                            />
+                            <Text style={styles.discountText}>
+                              {selectedItem.price.price.toLocaleString()} ·{" "}
+                              {selectedItem.price.discountPercent}% off
+                            </Text>
+                          </View>
+                        )}
+                      {selectedItem.owned || selectedItem.locked ? (
+                        <Text style={styles.detailPrice}>
+                          {selectedItem.owned
+                            ? "IN YOUR COLLECTION"
+                            : "UNLOCKS AT LEVEL 10"}
+                        </Text>
+                      ) : (
+                        <View style={styles.priceRow}>
                           <Image
                             source={currencyIcon(selectedItem.price.currency)}
-                            style={styles.discountIcon}
+                            style={styles.detailPriceIcon}
                             contentFit="contain"
                             accessibilityLabel={currencyName(
                               selectedItem.price.currency,
                             )}
                           />
-                          <Text style={styles.discountText}>
-                            {selectedItem.price.price.toLocaleString()} ·{" "}
-                            {selectedItem.price.discountPercent}% off
+                          <Text style={styles.detailPrice}>
+                            {selectedItem.price.finalPrice.toLocaleString()}
                           </Text>
                         </View>
                       )}
-                    {selectedItem.owned || selectedItem.locked ? (
-                      <Text style={styles.detailPrice}>
-                        {selectedItem.owned
-                          ? "IN YOUR COLLECTION"
-                          : "UNLOCKS AT LEVEL 10"}
-                      </Text>
-                    ) : (
-                      <View style={styles.priceRow}>
-                        <Image
-                          source={currencyIcon(selectedItem.price.currency)}
-                          style={styles.detailPriceIcon}
-                          contentFit="contain"
-                          accessibilityLabel={currencyName(
-                            selectedItem.price.currency,
-                          )}
-                        />
-                        <Text style={styles.detailPrice}>
-                          {selectedItem.price.finalPrice.toLocaleString()}
-                        </Text>
-                      </View>
-                    )}
-                    {!selectedItem.owned && (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          disabled:
+                      {!selectedItem.owned && (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{
+                            disabled:
+                              !!purchasingItem ||
+                              selectedItem.locked ||
+                              cannotAffordSelected,
+                          }}
+                          disabled={
                             !!purchasingItem ||
                             selectedItem.locked ||
-                            cannotAffordSelected,
-                        }}
-                        disabled={
-                          !!purchasingItem ||
-                          selectedItem.locked ||
-                          cannotAffordSelected
-                        }
-                        onPress={() => void purchaseItem(selectedItem)}
-                        style={[
-                          styles.buyButton,
-                          (!!purchasingItem ||
-                            selectedItem.locked ||
-                            cannotAffordSelected) &&
-                            styles.disabledButton,
-                        ]}
-                      >
-                        <Text style={styles.buyButtonText}>
-                          {purchasingItem === selectedItem.id
-                            ? "BUYING…"
-                            : selectedItem.locked
-                              ? "LEVEL 10 REQUIRED"
-                              : cannotAffordSelected
-                                ? `NOT ENOUGH ${currencyLabel(selectedItem.price.currency)}`
-                                : "BUY ITEM"}
-                        </Text>
-                      </Pressable>
-                    )}
-                  </>
+                            cannotAffordSelected
+                          }
+                          onPress={() => void purchaseItem(selectedItem)}
+                          style={[
+                            styles.buyButton,
+                            (!!purchasingItem ||
+                              selectedItem.locked ||
+                              cannotAffordSelected) &&
+                              styles.disabledButton,
+                          ]}
+                        >
+                          <Text style={styles.buyButtonText}>
+                            {purchasingItem === selectedItem.id
+                              ? "BUYING…"
+                              : selectedItem.locked
+                                ? "LEVEL 10 REQUIRED"
+                                : cannotAffordSelected
+                                  ? `NOT ENOUGH ${currencyLabel(selectedItem.price.currency)}`
+                                  : "BUY ITEM"}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  </View>
                 ) : (
                   <Text style={styles.emptyText}>
                     No items in this category.
@@ -999,6 +991,9 @@ const styles = StyleSheet.create({
   storeBodyCompact: { flexDirection: "column-reverse" },
   catalogPane: { flex: 1.5, minHeight: 0 },
   catalogGrid: {
+    width: "100%",
+    maxWidth: 424,
+    alignSelf: "center",
     flexDirection: "row",
     flexWrap: "wrap",
     alignContent: "flex-start",
@@ -1007,11 +1002,12 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   itemCard: {
-    width: 112,
-    height: 142,
+    width: "22%",
+    maxWidth: 100,
+    height: 98,
     alignItems: "center",
     overflow: "hidden",
-    padding: 6,
+    padding: 0,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "rgba(217, 249, 157, 0.2)",
@@ -1022,6 +1018,27 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   itemCardBackground: { ...StyleSheet.absoluteFill, opacity: 0.55 },
+  itemCardArtwork: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    bottom: 6,
+    left: 6,
+    zIndex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  itemCardInfoOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 3,
+    alignItems: "center",
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+  },
   saleBadge: {
     position: "absolute",
     top: 7,
@@ -1040,9 +1057,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.7,
   },
-  itemImage: { width: 76, height: 82, marginTop: 2 },
-  heroItemImage: { height: 58 },
-  heroSpriteFrame: { alignItems: "center", justifyContent: "center" },
+  itemImage: { ...StyleSheet.absoluteFill },
   itemName: {
     width: "100%",
     marginTop: 2,
@@ -1050,32 +1065,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "900",
     textAlign: "center",
-  },
-  itemRarity: {
-    marginTop: 2,
-    color: "#bef264",
-    fontSize: 8,
-    fontWeight: "900",
-  },
-  heroProfilePictureBonus: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    maxWidth: "100%",
-    marginTop: 2,
-  },
-  heroProfilePicturePreview: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: "rgba(103, 232, 249, 0.8)",
-  },
-  heroProfilePictureText: {
-    flexShrink: 1,
-    color: "#a5f3fc",
-    fontSize: 7,
-    fontWeight: "900",
   },
   itemPrice: { marginTop: 3, color: "#fef3c7", fontSize: 8, fontWeight: "800" },
   ownedLabel: {
@@ -1085,10 +1074,13 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   detailPane: {
-    width: 260,
+    flex: 0.5,
+    minWidth: 220,
     minHeight: 0,
-    alignItems: "center",
+    alignItems: "stretch",
     justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
     padding: 12,
     borderRadius: 14,
     borderWidth: 1,
@@ -1097,15 +1089,30 @@ const styles = StyleSheet.create({
   },
   detailPaneCompact: {
     width: "100%",
-    minHeight: 150,
+    minHeight: 210,
+  },
+  detailContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 8,
+  },
+  detailContentCompact: {
+    width: "100%",
   },
   detailImageFrame: {
-    width: 110,
-    height: 100,
+    flex: 1,
+    minWidth: 0,
     alignItems: "center",
     justifyContent: "center",
   },
   detailImage: { width: "100%", height: "100%" },
+  detailInfo: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   detailRarity: {
     marginTop: 3,
     color: "#bef264",
