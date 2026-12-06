@@ -12,6 +12,7 @@ type DropCommonConfig = {
 };
 
 export type DropKind =
+  | "essence"
   | "heart"
   | "grenade"
   | "medkit"
@@ -21,6 +22,7 @@ export type DropKind =
   | "chest";
 
 export type DropConfig = {
+  essence: DropCommonConfig & { experience: number };
   heart: DropCommonConfig & {
     healAmount: number;
     healPopupDurationSeconds: number;
@@ -41,6 +43,16 @@ export let dropConfig = {} as DropConfig;
 export let coinRewards = {} as CoinRewardConfig;
 
 const DEFAULT_DROP_CONFIG: DropConfig = {
+  essence: {
+    enabled: true,
+    dropChance: 1,
+    stayDurationSeconds: 30,
+    flickerDurationSeconds: 2,
+    flickerIntervalSeconds: 0.2,
+    pickupRadius: 22,
+    iconSize: 22,
+    experience: 25,
+  },
   heart: {
     enabled: true,
     dropChance: 0.35,

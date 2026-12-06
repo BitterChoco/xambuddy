@@ -26,6 +26,7 @@ import {
 import {
   ENTITY_VISUAL_SCALE,
   HIGH_DAMAGE_DURATION,
+  getHeroExperienceRequired,
   RAPID_FIRE_DURATION,
   SPEED_BOOST_DURATION,
 } from "@/game/modes/survival/survival-config";
@@ -344,7 +345,7 @@ export function SurvivalHud({
             >
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`View ${player.name}'s stats`}
+                accessibilityLabel={`View ${player.name}'s stats, level ${player.level}`}
                 accessibilityState={{
                   expanded: statsPopupPlayerId === player.id,
                 }}
@@ -361,25 +362,52 @@ export function SurvivalHud({
                     contentFit="fill"
                     style={styles.playerHudCardImage}
                   />
-                  <View
-                    style={[
-                      styles.playerAvatarWrap,
-                      styles.playerAvatarWrapCompact,
-                      getProfileBorderStyle(profileBorder),
-                    ]}
-                  >
-                    <View style={styles.playerAvatarBadge}>
-                      <Text style={styles.playerAvatarBadgeText}>{badge}</Text>
-                    </View>
-                    <Image
-                      source={PROFILE_PICTURES[profilePicture]}
+                  <View style={styles.playerAvatarColumn}>
+                    <View
                       style={[
-                        styles.playerAvatarImage,
-                        styles.playerAvatarImageCompact,
+                        styles.playerAvatarWrap,
+                        styles.playerAvatarWrapCompact,
+                        getProfileBorderStyle(profileBorder),
                       ]}
-                      contentFit="cover"
-                    />
-                    <ProfileBorderOverlay borderId={profileBorder} />
+                    >
+                      <View style={styles.playerAvatarBadge}>
+                        <Text style={styles.playerAvatarBadgeText}>
+                          {badge}
+                        </Text>
+                      </View>
+                      <Image
+                        source={PROFILE_PICTURES[profilePicture]}
+                        style={[
+                          styles.playerAvatarImage,
+                          styles.playerAvatarImageCompact,
+                        ]}
+                        contentFit="cover"
+                      />
+                      <ProfileBorderOverlay borderId={profileBorder} />
+                    </View>
+                    <View style={styles.playerExperienceRow}>
+                      <Text style={styles.playerLevelText}>
+                        LV {player.level}
+                      </Text>
+                      <View style={styles.playerExperienceTrack}>
+                        <View
+                          style={[
+                            styles.playerExperienceFill,
+                            {
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  0,
+                                  (player.experience /
+                                    getHeroExperienceRequired(player.level)) *
+                                    100,
+                                ),
+                              )}%`,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
                   </View>
                   <View
                     style={[

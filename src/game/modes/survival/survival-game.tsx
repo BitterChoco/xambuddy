@@ -1,3 +1,4 @@
+import EntityShadow from "@/components/ui/entity-shadow";
 import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { awardCoins } from "@/constants/coin-wallet";
@@ -33,6 +34,7 @@ import {
   BOSS_ENTRANCE_DURATION,
   BOSS_WARNING_DURATION,
   MAX_ACTIVE_ENEMIES,
+  NORMAL_ENEMY_RADIUS,
   WAVES_PER_ARENA,
   advanceBossProjectiles,
   advanceEnemyPositions,
@@ -58,7 +60,6 @@ import {
   DEFAULT_ORB_SKIN_ID,
   getOrbSkin,
 } from "@/game/character/orb/orb-catalog";
-import EntityShadow from "@/components/ui/entity-shadow";
 import {
   getNormalLevelForWave,
   getNormalWave,
@@ -117,6 +118,9 @@ import {
   SPEED_BOOST_DURATION,
   SPEED_BOOST_MULTIPLIER,
   WARP_TRANSITION_DURATION,
+  getHeroBaseDamage,
+  getHeroBaseDamageMultiplier,
+  getHeroBaseHealth,
 } from "@/game/modes/survival/survival-config";
 import {
   advanceItemDrops,
@@ -176,6 +180,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const MULTIPLAYER_SOCKET_OPEN = 1;
+const essenceImage = getRemoteAssetSource("game/icons/essence_1.png");
 const heartImage = getRemoteAssetSource("game/icons/health_1.png");
 const bootsFastImage = getRemoteAssetSource("game/icons/boots_fast_1.png");
 const rapidFireIcon = getRemoteAssetSource("game/icons/bullet_fast_1.png");
@@ -191,7 +196,6 @@ const highDamageBulletImage = getRemoteAssetSource(
 );
 const bombImage = getRemoteAssetSource("game/icons/bomb_1.png");
 const ghostImage = getRemoteAssetSource("game/icons/ghost_1.png");
-const borderDropImage = getRemoteAssetSource("game/icons/border_drop_1.png");
 const playIcon = getRemoteAssetSource("game/icons/play_1.png");
 const pauseIcon = getRemoteAssetSource("game/icons/pause_1.png");
 const chestImage = getRemoteAssetSource("game/icons/chest_1.png");
@@ -341,7 +345,7 @@ function getArenaBackground(wave: number) {
 
 function getEffectiveBulletDamage(player: PlayerState) {
   const attackDamage =
-    10 *
+    (10 * getHeroBaseDamageMultiplier(player.level)) *
     (1 + getBuddyBonus(player.buddyId, "attack") / 100) *
     (1 + player.upgrades.damagePercent / 100) *
     (player.highDamageTimer > 0 ? HIGH_DAMAGE_MULTIPLIER : 1);
@@ -355,7 +359,8 @@ function getEffectiveBulletDamage(player: PlayerState) {
 
 function getPlayerPopupStats(player: PlayerState) {
   const buddyMaxHealth = Math.round(
-    MAX_HEALTH * (1 + getBuddyBonus(player.buddyId, "maxHealth") / 100),
+    getHeroBaseHealth(player.level) *
+      (1 + getBuddyBonus(player.buddyId, "maxHealth") / 100),
   );
   const attackBonus = getBuddyBonus(player.buddyId, "attack");
   const fireRateBonus = getBuddyBonus(player.buddyId, "attackSpeed");
@@ -376,7 +381,7 @@ function getPlayerPopupStats(player: PlayerState) {
     },
     {
       label: "DAMAGE",
-      value: `${Math.round(20 * (1 + attackBonus / 100))}`,
+      value: `${Math.round(getHeroBaseDamage(player.level) * (1 + attackBonus / 100))}`,
       bonus: combineBonuses(
         player.upgrades.damagePercent > 0
           ? `+${player.upgrades.damagePercent}%`
@@ -509,6 +514,7 @@ function DamageNumberLayer({
     <>
       {damageNumbers.map((damageNumber) => {
         const isHeal = damageNumber.target === "heal";
+        const isExperiencePickup = isHeal && damageNumber.playerId !== undefined;
         const isGrenadePickup = damageNumber.target === "grenadePickup";
         const isMedkitPickup = damageNumber.target === "medkitPickup";
         const isSpeedPickup = damageNumber.target === "speedPickup";
@@ -548,8 +554,10 @@ function DamageNumberLayer({
             pointerEvents="none"
             style={[
               styles.damageNumber,
-              isHeal
-                ? styles.healNumber
+              isExperiencePickup
+                ? styles.experienceNumber
+                : isHeal
+                  ? styles.healNumber
                 : isConsumablePickup
                   ? styles.consumablePickupNumber
                   : damageNumber.target === "player"
@@ -625,6 +633,8 @@ function createPlayer(
     radius: PLAYER_RADIUS,
     health: maxHealth,
     maxHealth,
+    level: 1,
+    experience: 0,
     speed: PLAYER_SPEED,
     upgrades: {
       damagePercent: 0,
@@ -799,6 +809,7 @@ function fireOrbAtNearestEnemy(
       player.upgrades.criticalChancePercent;
   const damage = Math.round(
     ORB_ATTACK_DAMAGE *
+      getHeroBaseDamageMultiplier(player.level) *
       (1 + getBuddyBonus(player.buddyId, "attack") / 100) *
       (1 + player.upgrades.damagePercent / 100) *
       (criticalHit ? 1.5 : 1),
@@ -3777,6 +3788,12 @@ export function SurvivalGame({
         previous.grenadeProjectiles,
         enemies,
         delta,
+        (projectilePlayerId) =>
+          getHeroBaseDamageMultiplier(
+            projectilePlayerId === "join"
+              ? (joinPlayer?.level ?? 1)
+              : player.level,
+          ),
       );
       enemies = grenadeUpdate.enemies;
       for (const defeatedEnemy of grenadeUpdate.defeatedEnemies) {
@@ -4499,7 +4516,13 @@ export function SurvivalGame({
               <EntityShadow
                 key={`enemy-${enemy.id}`}
                 x={enemy.x}
-                y={enemy.y + enemy.radius * -0.1 * ENTITY_VISUAL_SCALE}
+                y={
+                  enemy.y +
+                  (enemy.radius * -0.2 +
+                    Math.max(0, enemy.radius - NORMAL_ENEMY_RADIUS)) *
+                    ENTITY_VISUAL_SCALE +
+                  (enemy.arenaBossId ? 11 : enemy.isBoss ? 6 : 0)
+                }
                 width={enemy.radius * 1.20 * ENTITY_VISUAL_SCALE}
                 height={enemy.radius * 0.42 * ENTITY_VISUAL_SCALE}
                 opacity={enemy.arenaBossId ? 0.34 : 0.24}
@@ -4601,8 +4624,8 @@ export function SurvivalGame({
                 <EntityShadow
                   key={`drop-${drop.id}`}
                   x={drop.x}
-                  y={drop.y + dropItemConfig.iconSize * 0.35}
-                  width={dropItemConfig.iconSize * 0.8}
+                  y={drop.y + dropItemConfig.iconSize * 0.20}
+                  width={dropItemConfig.iconSize * 0.5}
                   height={dropItemConfig.iconSize * 0.24}
                   opacity={isFlickering ? 0.14 : 0.22}
                 />
@@ -4612,7 +4635,7 @@ export function SurvivalGame({
               <EntityShadow
                 key={`bullet-${bullet.id}`}
                 x={bullet.x}
-                y={bullet.y + 5 * ENTITY_VISUAL_SCALE}
+                y={bullet.y + 20 * ENTITY_VISUAL_SCALE}
                 width={15 * ENTITY_VISUAL_SCALE}
                 height={4 * ENTITY_VISUAL_SCALE}
                 opacity={0.2}
@@ -5060,17 +5083,6 @@ export function SurvivalGame({
               return null;
             }
 
-            const isBuffDrop =
-              drop.kind === "boots" ||
-              drop.kind === "rapidFire" ||
-              drop.kind === "highDamage";
-            const dropBorderStyle =
-              drop.kind === "heart"
-                ? styles.consumableDropBorder
-                : isBuffDrop
-                  ? styles.buffDropBorder
-                  : styles.consumableDropBorder;
-
             return (
               <View
                 key={drop.id}
@@ -5078,7 +5090,6 @@ export function SurvivalGame({
                 accessibilityLabel={`${drop.kind} pickup`}
                 style={[
                   styles.consumableDrop,
-                  dropBorderStyle,
                   {
                     left: drop.x - dropItemConfig.iconSize / 2,
                     top: drop.y - dropItemConfig.iconSize / 2,
@@ -5091,13 +5102,6 @@ export function SurvivalGame({
                   },
                 ]}
               >
-                <View style={styles.imageBorder}>
-                  <Image
-                    source={borderDropImage}
-                    contentFit="fill"
-                    style={[styles.weaponBackground]}
-                  />
-                </View>
                 {drop.kind === "grenade" ? (
                   <Image
                     source={bombImage}
@@ -5107,6 +5111,12 @@ export function SurvivalGame({
                 ) : drop.kind === "chest" ? (
                   <Image
                     source={chestImage}
+                    contentFit="contain"
+                    style={styles.consumableDropImage}
+                  />
+                ) : drop.kind === "essence" ? (
+                  <Image
+                    source={essenceImage}
                     contentFit="contain"
                     style={styles.consumableDropImage}
                   />
@@ -6132,6 +6142,35 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
   },
+  playerAvatarColumn: {
+    width: 70,
+    alignItems: "center",
+    gap: 2,
+  },
+  playerExperienceRow: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  playerLevelText: {
+    width: 22,
+    color: "#7dd3fc",
+    fontSize: 7,
+    fontWeight: "900",
+  },
+  playerExperienceTrack: {
+    flex: 1,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    overflow: "hidden",
+  },
+  playerExperienceFill: {
+    height: "100%",
+    borderRadius: 999,
+    backgroundColor: "#38bdf8",
+  },
   playerHealthColumn: {
     width: 94,
     flexDirection: "column",
@@ -6797,15 +6836,6 @@ const styles = StyleSheet.create({
     zIndex: 6,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 999,
-    backgroundColor: "rgba(255, 255, 255, 0.18)",
-    borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.9)",
-    shadowColor: "#000",
-    shadowOpacity: 0.9,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 8,
   },
   consumableDropImage: {
     position: "absolute",
@@ -6813,22 +6843,21 @@ const styles = StyleSheet.create({
     height: "82%",
     zIndex: 1,
   },
-  consumableDropBorder: {
-    borderColor: "#4ade80",
-  },
-  buffDropBorder: {
-    borderColor: "#4ade80",
-  },
   healNumber: {
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: "100%",
-    height: "100%",
     color: "#4ade80",
     textShadowColor: "rgba(0, 0, 0, 0.95)",
+    textShadowOffset: { width: 1, height: 2 },
     textShadowRadius: 6,
+    zIndex: 8,
+    elevation: 8,
+  },
+  experienceNumber: {
+    color: "#38bdf8",
+    textShadowColor: "rgba(0, 0, 0, 0.95)",
+    textShadowOffset: { width: 1, height: 2 },
+    textShadowRadius: 6,
+    zIndex: 8,
+    elevation: 8,
   },
   bossAreaImpactImage: {
     position: "absolute",

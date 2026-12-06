@@ -10,6 +10,8 @@ import {
   HIGH_DAMAGE_DURATION,
   RAPID_FIRE_DURATION,
   SPEED_BOOST_DURATION,
+  getHeroBaseHealth,
+  getHeroExperienceRequired,
 } from "@/game/modes/survival/survival-config";
 import { clamp } from "@/game/modes/survival/survival-math";
 import type {
@@ -19,6 +21,36 @@ import type {
   PlayerState,
 } from "@/game/modes/survival/survival-types";
 
+function addHeroExperience(player: PlayerState, amount: number): PlayerState {
+  let level = player.level;
+  let experience = player.experience + amount;
+  let maxHealth = player.maxHealth;
+  let health = player.health;
+  const healthMultiplier =
+    1 + getBuddyBonus(player.buddyId, "maxHealth") / 100;
+  const maxHealthBonus =
+    player.maxHealth -
+    Math.round(getHeroBaseHealth(level) * healthMultiplier);
+
+  while (experience >= getHeroExperienceRequired(level)) {
+    experience -= getHeroExperienceRequired(level);
+    level += 1;
+    const nextMaxHealth =
+      Math.round(getHeroBaseHealth(level) * healthMultiplier) +
+      maxHealthBonus;
+    health = Math.min(nextMaxHealth, health + nextMaxHealth - maxHealth);
+    maxHealth = nextMaxHealth;
+  }
+
+  return {
+    ...player,
+    level,
+    experience,
+    maxHealth,
+    health,
+  };
+}
+
 export function makeEnemyDrops(
   enemy: Enemy,
   existingDrops: ConsumableDrop[] = [],
@@ -26,9 +58,10 @@ export function makeEnemyDrops(
   const placedDrops: ConsumableDrop[] = [...existingDrops];
   const spawnedKinds = (Object.keys(dropConfig) as DropKind[]).filter(
     (kind) =>
-      kind !== "chest" &&
-      dropConfig[kind].enabled &&
-      Math.random() < dropConfig[kind].dropChance,
+      kind === "essence" ||
+      (kind !== "chest" &&
+        dropConfig[kind].enabled &&
+        Math.random() < dropConfig[kind].dropChance),
   );
   const newDrops: ConsumableDrop[] = [];
 
@@ -125,6 +158,23 @@ export function advanceItemDrops(
       Date.now() >= (drop.pickupAvailableAt ?? 0)
     ) {
       rewardPopupTriggered = true;
+      continue;
+    }
+    if (touchingPlayer && drop.kind === "essence") {
+      const experience = dropConfig.essence.experience;
+      nextPlayer = addHeroExperience(
+        nextPlayer,
+        experience,
+      );
+      damageNumbers.push({
+        id: Date.now() + Math.random(),
+        x: player.x,
+        y: player.y - player.radius - 16,
+        amount: experience,
+        life: 1,
+        target: "heal",
+        playerId: player.id,
+      });
       continue;
     }
     if (touchingPlayer && drop.kind === "heart") {

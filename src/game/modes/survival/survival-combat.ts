@@ -159,6 +159,9 @@ export function advanceGrenadeProjectiles(
   projectiles: GrenadeProjectile[],
   enemies: Enemy[],
   delta: number,
+  getDamageMultiplier: (
+    playerId: GrenadeProjectile["playerId"],
+  ) => number = () => 1,
 ) {
   const remainingProjectiles: GrenadeProjectile[] = [];
   const explosions: GrenadeExplosion[] = [];
@@ -188,6 +191,9 @@ export function advanceGrenadeProjectiles(
       radius: GRENADE_BLAST_RADIUS,
       life: 0.3,
     });
+    const grenadeDamage = Math.round(
+      GRENADE_DAMAGE * getDamageMultiplier(projectile.playerId),
+    );
     for (const enemy of nextEnemies) {
       if (enemy.health <= 0) continue;
       if (!isInsideArenaFence(enemy, enemy.radius)) continue;
@@ -197,7 +203,7 @@ export function advanceGrenadeProjectiles(
       )
         continue;
       const hitEnemy = applyEnemyHit(enemy, nextProjectile, 210);
-      enemy.health -= GRENADE_DAMAGE;
+      enemy.health -= grenadeDamage;
       enemy.knockbackX = hitEnemy.knockbackX;
       enemy.knockbackY = hitEnemy.knockbackY;
       enemy.hitFlashTimer = hitEnemy.hitFlashTimer;
@@ -205,7 +211,7 @@ export function advanceGrenadeProjectiles(
         id: Date.now() + Math.random(),
         x: enemy.x,
         y: enemy.y - enemy.radius - 12,
-        amount: GRENADE_DAMAGE,
+        amount: grenadeDamage,
         life: 0.75,
         target: "enemy",
       });

@@ -162,6 +162,8 @@ export type PlayerState = {
   radius: number;
   health: number;
   maxHealth: number;
+  level: number;
+  experience: number;
   speed: number;
   upgrades: PlayerUpgradeStats;
   speedBoostTimer: number;

@@ -21,6 +21,11 @@ export {
 export const PLAYER_RADIUS = 18;
 export const ENTITY_VISUAL_SCALE = 0.48;
 export const MAX_HEALTH = 100;
+export const PLAYER_BASE_DAMAGE = 20;
+export const HERO_LEVEL_BASE_EXPERIENCE = 100;
+export const HERO_LEVEL_EXPERIENCE_INCREMENT = 50;
+export const HERO_LEVEL_DAMAGE_INCREASE = 2;
+export const HERO_LEVEL_HEALTH_INCREASE = 10;
 export const PLAYER_SPEED = 100;
 export const SPEED_BOOST_DURATION = 120;
 export const SPEED_BOOST_MULTIPLIER = 1.55;
@@ -63,5 +68,30 @@ export const BOSS_ADD_FIRST_WARNING_DELAY =
 export const WARP_TRANSITION_DURATION = 5;
 export const PLAYER_HURT_SOUND_COOLDOWN_MS = 1000;
 export const BOSS_LAUGH_COOLDOWN_MS = 5000;
+
+export function getHeroExperienceRequired(level: number) {
+  return (
+    HERO_LEVEL_BASE_EXPERIENCE +
+    Math.max(0, Math.floor(level) - 1) * HERO_LEVEL_EXPERIENCE_INCREMENT
+  );
+}
+
+export function getHeroBaseDamage(level: number) {
+  return (
+    PLAYER_BASE_DAMAGE +
+    Math.max(0, Math.floor(level) - 1) * HERO_LEVEL_DAMAGE_INCREASE
+  );
+}
+
+export function getHeroBaseDamageMultiplier(level: number) {
+  return getHeroBaseDamage(level) / PLAYER_BASE_DAMAGE;
+}
+
+export function getHeroBaseHealth(level: number) {
+  return (
+    MAX_HEALTH +
+    Math.max(0, Math.floor(level) - 1) * HERO_LEVEL_HEALTH_INCREASE
+  );
+}
 
 export const BOSS_ENTRY_REST = { x: ARENA_WIDTH / 2, y: 92 };

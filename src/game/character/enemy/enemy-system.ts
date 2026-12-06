@@ -133,7 +133,7 @@ export const BOSS_DASH_DURATION = 0.72;
 export const BOSS_DASH_SPEED = 360;
 export const BOSS_AREA_RADIUS = 74;
 const ARENA_BOSS_RADIUS = 54;
-const NORMAL_ENEMY_RADIUS = 18;
+export const NORMAL_ENEMY_RADIUS = 18;
 
 export function isInsideArenaFence(position: Vector, radius = 0) {
   return (
