@@ -1,6 +1,7 @@
 /** Shared type definitions for the survival game state and combat entities. */
 
 import type { DropKind } from "@/constants/game-configuration";
+import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
 
 export type Vector = { x: number; y: number };
 export type ArenaSide = "top" | "right" | "bottom" | "left";
@@ -23,6 +24,7 @@ export type Enemy = {
   isBoss: boolean;
   level?: number;
   bulletImpactTimer?: number;
+  bulletImpactWeaponId?: WeaponId;
   arenaBossId?: string;
   isBossAdd?: boolean;
   scoreReward?: number;
@@ -91,6 +93,7 @@ export type Bullet = {
   vx: number;
   vy: number;
   isHighDamage?: boolean;
+  weaponId: WeaponId;
 };
 
 export type GrenadeProjectile = {
@@ -155,6 +158,7 @@ export type PlayerState = {
   hero: string;
   skinId: string;
   skinColor: string;
+  equippedWeaponId: WeaponId;
   profilePicture?: string;
   profileBorder?: string;
   x: number;

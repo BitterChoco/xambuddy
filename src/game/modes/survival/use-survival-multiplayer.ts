@@ -12,6 +12,7 @@ export type LobbyPlayer = {
   profileBorder?: string;
   orbSkinId?: string;
   buddyId?: string;
+  weaponId?: string;
 };
 
 /** Keeps multiplayer connection, room, readiness, and latest-game references together. */

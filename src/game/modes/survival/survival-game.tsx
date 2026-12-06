@@ -6,6 +6,10 @@ import { coinRewards, dropConfig } from "@/constants/game-configuration";
 import { awardPlayerXp } from "@/constants/player-experience";
 import { recordPlayerHighScore } from "@/constants/player-high-score";
 import {
+  loadPlayerInventory,
+  subscribeToPlayerInventory,
+} from "@/constants/player-inventory";
+import {
   DEFAULT_HERO_ID,
   DEFAULT_PROFILE_BORDER,
   DEFAULT_PROFILE_PICTURE,
@@ -60,6 +64,11 @@ import {
   DEFAULT_ORB_SKIN_ID,
   getOrbSkin,
 } from "@/game/character/orb/orb-catalog";
+import {
+  DEFAULT_WEAPON_ID,
+  getWeaponAssets,
+  type WeaponId,
+} from "@/game/character/weapon/weapon-catalog";
 import {
   getNormalLevelForWave,
   getNormalWave,
@@ -188,12 +197,6 @@ const highDamageIcon = getRemoteAssetSource(
   "game/icons/bullet_high_damage_1.png",
 );
 const medkitIcon = getRemoteAssetSource("game/icons/medkit_1.png");
-const bulletProjectileImage = getRemoteAssetSource(
-  "game/weapon/weapon_1-2.png",
-);
-const highDamageBulletImage = getRemoteAssetSource(
-  "game/weapon/weapon_1-3.png",
-);
 const bombImage = getRemoteAssetSource("game/icons/bomb_1.png");
 const ghostImage = getRemoteAssetSource("game/icons/ghost_1.png");
 const playIcon = getRemoteAssetSource("game/icons/play_1.png");
@@ -324,6 +327,64 @@ function getPlayerSpriteRow(player: PlayerState) {
   if (Math.max(horizontal, vertical) < 0.1) return 4;
   if (horizontal >= vertical) return direction.x > 0 ? 0 : 1;
   return direction.y > 0 ? 3 : 2;
+}
+
+function getPlayerWeaponDirection(player: PlayerState) {
+  const direction = player.isAiming
+    ? player.facing
+    : (player.movement ?? { x: 0, y: 0 });
+  return Math.hypot(direction.x, direction.y) > 0.1
+    ? direction
+    : player.facing;
+}
+
+function isPlayerWeaponBehindSprite(player: PlayerState) {
+  const direction = getPlayerWeaponDirection(player);
+  return direction.y < 0 && Math.abs(direction.y) > Math.abs(direction.x);
+}
+
+function PlayerWeapon({ player }: { player: PlayerState }) {
+  const weapon = getWeaponAssets(player.equippedWeaponId);
+  const direction = getPlayerWeaponDirection(player);
+  const isVertical = Math.abs(direction.y) > Math.abs(direction.x);
+  const side = isVertical
+    ? direction.y > 0
+      ? -1
+      : 1
+    : direction.x < 0
+      ? -1
+      : 1;
+  const isFacingLeft = direction.x < 0;
+  const aimAngle = Math.atan2(direction.y, direction.x);
+  const rotation = isFacingLeft ? aimAngle - Math.PI : aimAngle;
+  const displaySize = player.radius * 1.4;
+  const bodyCenter = player.radius * 1.3;
+  const sideOffset = player.radius * (isVertical ? 1.05 : 1.25);
+  const verticalOffset = isVertical && direction.y < 0 ? 0.4 : 0.8;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        width: displaySize,
+        height: displaySize,
+        left: bodyCenter + side * sideOffset - displaySize / 2,
+        top: bodyCenter + player.radius * verticalOffset - displaySize / 2,
+        transform: [{ rotate: `${rotation}rad` }],
+      }}
+    >
+      <Image
+        source={weapon.weaponImage}
+        contentFit="contain"
+        style={{
+          width: "100%",
+          height: "100%",
+          transform: [{ scaleX: isFacingLeft ? -1 : 1 }],
+        }}
+      />
+    </View>
+  );
 }
 
 function getWarpFadeOpacity(remainingSeconds: number) {
@@ -618,6 +679,7 @@ function createPlayer(
   orbEquipped = false,
   orbSkinId = DEFAULT_ORB_SKIN_ID,
   buddyId = "",
+  weaponId: string = DEFAULT_WEAPON_ID,
 ): PlayerState {
   const maxHealth = Math.round(
     MAX_HEALTH * (1 + getBuddyBonus(buddyId, "maxHealth") / 100),
@@ -628,6 +690,7 @@ function createPlayer(
     hero,
     skinId,
     skinColor,
+    equippedWeaponId: getWeaponAssets(weaponId).id,
     x,
     y,
     radius: PLAYER_RADIUS,
@@ -864,6 +927,7 @@ function createInitialGame(
   orbEquipped = false,
   orbSkinId = DEFAULT_ORB_SKIN_ID,
   buddyId = "",
+  weaponId = DEFAULT_WEAPON_ID,
 ): GameState {
   return {
     player: createPlayer(
@@ -877,6 +941,7 @@ function createInitialGame(
       orbEquipped,
       orbSkinId,
       buddyId,
+      weaponId,
     ),
     joinPlayer: null,
     reviveState: null,
@@ -1091,6 +1156,9 @@ export function SurvivalGame({
     ? profilePicture
     : DEFAULT_PROFILE_PICTURE;
   const localProfileBorder = getProfileBorder(profileBorder).id;
+  const [equippedWeaponId, setEquippedWeaponId] =
+    useState(DEFAULT_WEAPON_ID);
+  const equippedWeaponIdRef = useRef(equippedWeaponId);
   const [game, setGame] = useState<GameState>(() => {
     const initial = createInitialGame(
       multiplayerRole === "join" ? DEFAULT_HERO_ID : selectedHero,
@@ -1099,6 +1167,7 @@ export function SurvivalGame({
       multiplayerRole === "join" ? false : orbEquipped,
       multiplayerRole === "join" ? DEFAULT_ORB_SKIN_ID : orbSkinId,
       multiplayerRole === "join" ? "" : buddyId,
+      equippedWeaponId,
     );
     if (multiplayerRole !== "join") {
       initial.player.name = playerName ?? initial.player.name;
@@ -1120,10 +1189,63 @@ export function SurvivalGame({
         orbEquipped,
         orbSkinId,
         buddyId,
+        equippedWeaponId,
       );
     }
     return initial;
   });
+  const applyEquippedWeapon = useCallback(
+    (weaponId: WeaponId) => {
+      equippedWeaponIdRef.current = weaponId;
+      setEquippedWeaponId(weaponId);
+      setGame((previous) => {
+        if (multiplayerRole === "join") {
+          if (
+            !previous.joinPlayer ||
+            previous.joinPlayer.equippedWeaponId === weaponId
+          ) {
+            return previous;
+          }
+          return {
+            ...previous,
+            joinPlayer: {
+              ...previous.joinPlayer,
+              equippedWeaponId: weaponId,
+            },
+          };
+        }
+        if (previous.player.equippedWeaponId === weaponId) {
+          return previous;
+        }
+        return {
+          ...previous,
+          player: {
+            ...previous.player,
+            equippedWeaponId: weaponId,
+          },
+        };
+      });
+    },
+    [multiplayerRole, setGame],
+  );
+  useEffect(() => {
+    let isMounted = true;
+    const unsubscribe = subscribeToPlayerInventory((inventory) => {
+      applyEquippedWeapon(inventory.equippedWeapon);
+    });
+    void loadPlayerInventory()
+      .then((inventory) => {
+        if (isMounted) applyEquippedWeapon(inventory.equippedWeapon);
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load equipped weapon.", error);
+      });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [applyEquippedWeapon]);
   const [dismissedBossChestId, setDismissedBossChestId] = useState<
     number | null
   >(null);
@@ -1282,10 +1404,11 @@ export function SurvivalGame({
         : false;
   const localPlayer =
     (localPlayerId === "join" ? game.joinPlayer : game.player) ?? game.player;
+  const localWeaponAssets = getWeaponAssets(localPlayer.equippedWeaponId);
   const currentBulletImage =
     localPlayer.highDamageTimer > 0
-      ? highDamageBulletImage
-      : bulletProjectileImage;
+      ? localWeaponAssets.highDamageProjectileImage
+      : localWeaponAssets.projectileImage;
   const bossChest = game.itemDrops.find((drop) => drop.kind === "chest");
   const showBossChestConversation =
     game.isRunning &&
@@ -2072,6 +2195,7 @@ export function SurvivalGame({
         orbEquipped,
         orbSkinId,
         buddyId,
+        equippedWeaponId,
       );
       restarted.player.name = playerName ?? restarted.player.name;
       if (isLocalMultiplayer && previous.joinPlayer) {
@@ -2086,6 +2210,7 @@ export function SurvivalGame({
           previous.joinPlayer.orbEquipped,
           previous.joinPlayer.orbSkinId,
           previous.joinPlayer.buddyId,
+          previous.joinPlayer.equippedWeaponId,
         );
       }
       return restarted;
@@ -2109,6 +2234,7 @@ export function SurvivalGame({
     orbEquipped,
     orbSkinId,
     buddyId,
+    equippedWeaponId,
     setEarnedCoins,
     setEarnedXp,
     setIsDoublingRewards,
@@ -2154,6 +2280,7 @@ export function SurvivalGame({
           orbEquipped,
           orbSkinId,
           buddyId,
+          weaponId: equippedWeaponIdRef.current,
           name:
             playerName ??
             (multiplayerRole === "host" ? "Player 1" : "Player 2"),
@@ -2188,6 +2315,7 @@ export function SurvivalGame({
               orbEquipped?: boolean;
               orbSkinId?: string;
               buddyId?: string;
+              weaponId?: string;
             }[];
             gameState?: GameState | null;
           };
@@ -2260,6 +2388,9 @@ export function SurvivalGame({
                           nextState.joinPlayer.orbSkinId,
                         buddyId:
                           remotePlayer.buddyId ?? nextState.joinPlayer.buddyId,
+                        equippedWeaponId: getWeaponAssets(
+                          remotePlayer.weaponId,
+                        ).id,
                       }
                     : createPlayer(
                         "join",
@@ -2272,6 +2403,7 @@ export function SurvivalGame({
                         remotePlayer.orbEquipped ?? false,
                         remotePlayer.orbSkinId ?? DEFAULT_ORB_SKIN_ID,
                         remotePlayer.buddyId ?? "",
+                        remotePlayer.weaponId ?? DEFAULT_WEAPON_ID,
                       ),
                 };
               }
@@ -2291,6 +2423,9 @@ export function SurvivalGame({
                     orbSkinId:
                       hostPlayer.orbSkinId ?? nextState.player.orbSkinId,
                     buddyId: hostPlayer.buddyId ?? nextState.player.buddyId,
+                    equippedWeaponId: getWeaponAssets(
+                      hostPlayer.weaponId,
+                    ).id,
                   },
                 };
               }
@@ -2308,6 +2443,9 @@ export function SurvivalGame({
                       orbSkinId:
                         hostPlayer.orbSkinId ?? nextState.player.orbSkinId,
                       buddyId: hostPlayer.buddyId ?? nextState.player.buddyId,
+                      equippedWeaponId: getWeaponAssets(
+                        hostPlayer.weaponId,
+                      ).id,
                     },
                   };
                 }
@@ -2326,6 +2464,7 @@ export function SurvivalGame({
                       orbEquipped,
                       orbSkinId,
                       buddyId,
+                      equippedWeaponIdRef.current,
                     ),
                 };
               }
@@ -2467,6 +2606,19 @@ export function SurvivalGame({
     setLobbyPlayers,
     setMultiplayerReadiness,
   ]);
+
+  useEffect(() => {
+    if (!isLocalMultiplayer) return;
+    const socket = multiplayerSocketRef.current;
+    if (socket?.readyState === MULTIPLAYER_SOCKET_OPEN) {
+      socket.send(
+        JSON.stringify({
+          type: "profile-update",
+          weaponId: equippedWeaponId,
+        }),
+      );
+    }
+  }, [equippedWeaponId, isLocalMultiplayer, multiplayerSocketRef]);
 
   useEffect(() => {
     if (!isLocalMultiplayer || multiplayerRole !== "host") {
@@ -3239,6 +3391,7 @@ export function SurvivalGame({
               speed: BULLET_SPEED,
               damage: getEffectiveBulletDamage(player),
               isHighDamage: player.highDamageTimer > 0,
+              weaponId: player.equippedWeaponId,
               vx: direction.x,
               vy: direction.y,
             },
@@ -3266,6 +3419,7 @@ export function SurvivalGame({
                 speed: BULLET_SPEED,
                 damage: getEffectiveBulletDamage(joinPlayer),
                 isHighDamage: joinPlayer.highDamageTimer > 0,
+                weaponId: joinPlayer.equippedWeaponId,
                 vx: direction.x,
                 vy: direction.y,
               },
@@ -3641,6 +3795,7 @@ export function SurvivalGame({
             speed: BULLET_SPEED,
             damage: getEffectiveBulletDamage(player),
             isHighDamage: player.highDamageTimer > 0,
+            weaponId: player.equippedWeaponId,
             vx: direction.x,
             vy: direction.y,
           },
@@ -3668,6 +3823,7 @@ export function SurvivalGame({
               speed: BULLET_SPEED,
               damage: getEffectiveBulletDamage(joinPlayer),
               isHighDamage: joinPlayer.highDamageTimer > 0,
+              weaponId: joinPlayer.equippedWeaponId,
               vx: direction.x,
               vy: direction.y,
             },
@@ -3732,6 +3888,7 @@ export function SurvivalGame({
             enemy = applyEnemyHit(enemy, bullet, enemy.isBoss ? 20 : 130);
             enemy.health -= bullet.damage;
             enemy.bulletImpactTimer = BULLET_IMPACT_DURATION;
+            enemy.bulletImpactWeaponId = bullet.weaponId;
             bulletHitIds.add(bullet.id);
             enemyHit = true;
             const previousEnemy = previous.enemies.find(
@@ -4967,8 +5124,8 @@ export function SurvivalGame({
               pointerEvents="none"
               source={
                 bullet.isHighDamage
-                  ? highDamageBulletImage
-                  : bulletProjectileImage
+                  ? getWeaponAssets(bullet.weaponId).highDamageProjectileImage
+                  : getWeaponAssets(bullet.weaponId).projectileImage
               }
               contentFit="contain"
               style={[
@@ -5252,6 +5409,9 @@ export function SurvivalGame({
             {isLocalMultiplayer && (
               <PlayerBuffIndicators player={game.player} />
             )}
+            {isPlayerWeaponBehindSprite(game.player) && (
+              <PlayerWeapon player={game.player} />
+            )}
             <PlayerSprite
               hero={game.player.hero}
               row={getPlayerSpriteRow(game.player)}
@@ -5264,6 +5424,9 @@ export function SurvivalGame({
                   : undefined
               }
             />
+            {!isPlayerWeaponBehindSprite(game.player) && (
+              <PlayerWeapon player={game.player} />
+            )}
             <View
               pointerEvents="none"
               style={[
@@ -5405,6 +5568,9 @@ export function SurvivalGame({
                 {isLocalMultiplayer && (
                   <PlayerBuffIndicators player={game.joinPlayer} />
                 )}
+                {isPlayerWeaponBehindSprite(game.joinPlayer) && (
+                  <PlayerWeapon player={game.joinPlayer} />
+                )}
                 <PlayerSprite
                   hero={game.joinPlayer.hero}
                   row={getPlayerSpriteRow(game.joinPlayer)}
@@ -5419,6 +5585,9 @@ export function SurvivalGame({
                       : undefined
                   }
                 />
+                {!isPlayerWeaponBehindSprite(game.joinPlayer) && (
+                  <PlayerWeapon player={game.joinPlayer} />
+                )}
                 <View
                   pointerEvents="none"
                   style={[

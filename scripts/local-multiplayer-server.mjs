@@ -126,6 +126,8 @@ wss.on("connection", (socket) => {
           orbSkinId:
             typeof message.orbSkinId === "string" ? message.orbSkinId : "orb_1",
           buddyId: typeof message.buddyId === "string" ? message.buddyId : "",
+          weaponId:
+            typeof message.weaponId === "string" ? message.weaponId : "weapon_1",
           ready: false,
         };
 
@@ -145,6 +147,7 @@ wss.on("connection", (socket) => {
             orbEquipped: player.orbEquipped,
             orbSkinId: player.orbSkinId,
             buddyId: player.buddyId,
+            weaponId: player.weaponId,
           };
           room.players = [
             {
@@ -158,6 +161,7 @@ wss.on("connection", (socket) => {
               orbEquipped: player.orbEquipped,
               orbSkinId: player.orbSkinId,
               buddyId: player.buddyId,
+              weaponId: player.weaponId,
               ready: true,
             },
             ...room.players
@@ -206,6 +210,7 @@ wss.on("connection", (socket) => {
           orbEquipped: player.orbEquipped,
           orbSkinId: player.orbSkinId,
           buddyId: player.buddyId,
+          weaponId: player.weaponId,
           ready: false,
         });
         socket.roomId = room.id;
@@ -230,6 +235,21 @@ wss.on("connection", (socket) => {
         broadcastRoomState(room);
 
         broadcastLobby();
+        return;
+      }
+
+      if (message.type === "profile-update" && socket.roomId) {
+        const room = rooms.get(socket.roomId);
+        const player = room?.players.find((entry) => entry.id === socket.id);
+        if (!room || !player || typeof message.weaponId !== "string") {
+          return;
+        }
+
+        player.weaponId = message.weaponId;
+        if (socket.role === "host") {
+          room.host.weaponId = message.weaponId;
+        }
+        broadcastRoomState(room);
         return;
       }
 

@@ -11,6 +11,11 @@ import {
     DEFAULT_ORB_SKIN_ID,
     ORB_SKINS,
 } from "@/game/character/orb/orb-catalog";
+import {
+  DEFAULT_WEAPON_ID,
+  isWeaponId,
+  type WeaponId,
+} from "@/game/character/weapon/weapon-catalog";
 
 const INVENTORY_STORAGE_KEY = "wild-paw.player-inventory";
 const inventoryListeners = new Set<(inventory: PlayerInventory) => void>();
@@ -19,6 +24,8 @@ export type PlayerInventory = {
   heroes: string[];
   profilePictures: string[];
   skins: string[];
+  weapons: WeaponId[];
+  equippedWeapon: WeaponId;
   equippedOrb: boolean;
   orbSkins: string[];
   equippedOrbSkin: string;
@@ -31,6 +38,8 @@ export const DEFAULT_PLAYER_INVENTORY: PlayerInventory = {
   heroes: [],
   profilePictures: [],
   skins: [],
+  weapons: [DEFAULT_WEAPON_ID],
+  equippedWeapon: DEFAULT_WEAPON_ID,
   equippedOrb: false,
   orbSkins: [DEFAULT_ORB_SKIN_ID],
   equippedOrbSkin: DEFAULT_ORB_SKIN_ID,
@@ -65,6 +74,8 @@ function normalizeInventory(value: unknown): PlayerInventory {
     heroes?: unknown;
     profilePictures?: unknown;
     skins?: unknown;
+    weapons?: unknown;
+    equippedWeapon?: unknown;
     equippedOrb?: unknown;
     orbSkins?: unknown;
     equippedOrbSkin?: unknown;
@@ -108,6 +119,20 @@ function normalizeInventory(value: unknown): PlayerInventory {
         (id): id is string => typeof id === "string" && validSkinIds.has(id),
       )
     : [];
+  const weapons = Array.isArray(stored.weapons)
+    ? stored.weapons.filter(
+        (id): id is WeaponId => typeof id === "string" && isWeaponId(id),
+      )
+    : [];
+  const ownedWeapons = Array.from(
+    new Set<WeaponId>([DEFAULT_WEAPON_ID, ...weapons]),
+  );
+  const equippedWeapon =
+    typeof stored.equippedWeapon === "string" &&
+    isWeaponId(stored.equippedWeapon) &&
+    ownedWeapons.includes(stored.equippedWeapon)
+      ? stored.equippedWeapon
+      : DEFAULT_WEAPON_ID;
   const orbSkins = Array.isArray(stored.orbSkins)
     ? stored.orbSkins.filter(
         (id): id is string => typeof id === "string" && validOrbSkinIds.has(id),
@@ -145,6 +170,8 @@ function normalizeInventory(value: unknown): PlayerInventory {
     heroes: ownedHeroes,
     profilePictures,
     skins: Array.from(new Set(skins)),
+    weapons: ownedWeapons,
+    equippedWeapon,
     equippedOrb: stored.equippedOrb === true,
     orbSkins: ownedOrbSkins,
     equippedOrbSkin,
@@ -154,7 +181,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
   };
 }
 
-/** Persistent ownership of heroes, skins, orbs, buddies, borders, and profile pictures. */
+/** Persistent ownership and equipment for heroes, weapons, skins, orbs, buddies, and profile items. */
 export async function loadPlayerInventory() {
   const storedInventory = await storage.getItem(INVENTORY_STORAGE_KEY);
   if (!storedInventory) {

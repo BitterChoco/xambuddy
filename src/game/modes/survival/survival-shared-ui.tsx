@@ -38,8 +38,9 @@ import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import type { LobbyPlayer } from "@/game/modes/survival/use-survival-multiplayer";
 import {
   getEnemySpriteAssetSource,
-  getRemoteAssetSource
+  getRemoteAssetSource,
 } from "@/services/assets";
+import { getWeaponAssets } from "@/game/character/weapon/weapon-catalog";
 import { Image } from "expo-image";
 import { ActivityIndicator, Text, View } from "react-native";
 import {
@@ -385,29 +386,6 @@ export function SurvivalHud({
                       />
                       <ProfileBorderOverlay borderId={profileBorder} />
                     </View>
-                    <View style={styles.playerExperienceRow}>
-                      <Text style={styles.playerLevelText}>
-                        LV {player.level}
-                      </Text>
-                      <View style={styles.playerExperienceTrack}>
-                        <View
-                          style={[
-                            styles.playerExperienceFill,
-                            {
-                              width: `${Math.min(
-                                100,
-                                Math.max(
-                                  0,
-                                  (player.experience /
-                                    getHeroExperienceRequired(player.level)) *
-                                    100,
-                                ),
-                              )}%`,
-                            },
-                          ]}
-                        />
-                      </View>
-                    </View>
                   </View>
                   <View
                     style={[
@@ -437,6 +415,29 @@ export function SurvivalHud({
                           {Math.max(0, Math.round(player.health))}/
                           {Math.round(player.maxHealth)}
                         </Text>
+                      </View>
+                    </View>
+                    <View style={styles.playerExperienceRow}>
+                      <Text style={styles.playerLevelText}>
+                        LV {player.level}
+                      </Text>
+                      <View style={styles.playerExperienceTrack}>
+                        <View
+                          style={[
+                            styles.playerExperienceFill,
+                            {
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  0,
+                                  (player.experience /
+                                    getHeroExperienceRequired(player.level)) *
+                                    100,
+                                ),
+                              )}%`,
+                            },
+                          ]}
+                        />
                       </View>
                     </View>
                   </View>
@@ -850,7 +851,7 @@ export function SurvivalEnemyLayer({
               {(enemy.bulletImpactTimer ?? 0) > 0 && (
                 <Image
                   pointerEvents="none"
-                  source={getRemoteAssetSource("game/weapon/weapon_1-4.png")}
+                  source={getWeaponAssets(enemy.bulletImpactWeaponId).impactImage}
                   contentFit="contain"
                   style={[
                     styles.enemyImpact,

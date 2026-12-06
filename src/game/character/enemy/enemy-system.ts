@@ -4,6 +4,7 @@
  */
 
 import { getRemoteAssetSource, hasRemoteAsset } from "@/services/assets";
+import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
 
 export type Vector = { x: number; y: number };
 
@@ -21,6 +22,7 @@ export type Enemy = {
   isBoss: boolean;
   level?: number;
   bulletImpactTimer?: number;
+  bulletImpactWeaponId?: WeaponId;
   isBossAdd?: boolean;
   arenaBossId?: string;
   repositionTimer?: number;
