@@ -167,6 +167,8 @@ export type PlayerState = {
   speedBoostTimer: number;
   rapidFireTimer: number;
   highDamageTimer: number;
+  movement?: Vector;
+  isAiming?: boolean;
   facing: Vector;
   visualFacing: -1 | 1;
   orbEquipped: boolean;

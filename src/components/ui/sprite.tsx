@@ -7,10 +7,13 @@ interface AnimatedSpriteProps {
   totalFrames: number;
   totalRows: number;
   frameSize: number;
-  facing: 1 | -1 | 2;
+  facing?: 1 | -1 | 2;
+  animationRow?: number;
+  isAnimating?: boolean;
   animationSpeed?: number;
   style?: StyleProp<ImageStyle>;
   displaySize: number;
+  onError?: () => void;
 }
 
 export default function AnimatedSprite({
@@ -19,14 +22,18 @@ export default function AnimatedSprite({
   totalRows,
   frameSize,
   facing,
+  animationRow,
+  isAnimating,
   animationSpeed = 100,
   style,
   displaySize,
+  onError,
 }: AnimatedSpriteProps) {
   const [frame, setFrame] = useState(0);
+  const shouldAnimate = isAnimating ?? facing !== 2;
 
   useEffect(() => {
-    if (facing === 2) {
+    if (!shouldAnimate) {
       return;
     }
 
@@ -35,15 +42,12 @@ export default function AnimatedSprite({
     }, animationSpeed);
 
     return () => clearInterval(interval);
-  }, [facing, totalFrames, animationSpeed]);
+  }, [shouldAnimate, totalFrames, animationSpeed]);
 
   const scale: number = (displaySize ?? 100) / 100;
 
-  // Row 0 = Walk Right (animate frames index 0..7)
-  // Row 1 = Walk Left (animate frames index 0..7)
-  // Row 2 = Dead (always frame index 0)
-  const row = facing === 1 ? 0 : facing === -1 ? 1 : 2;
-  const displayedFrame = facing === 2 ? 0 : frame;
+  const row = animationRow ?? (facing === 1 ? 0 : facing === -1 ? 1 : 2);
+  const displayedFrame = shouldAnimate ? frame : 0;
 
   return (
     <View
@@ -61,6 +65,7 @@ export default function AnimatedSprite({
       <Image
         source={source}
         pointerEvents="none"
+        onError={onError}
         style={[
           {
             position: "absolute",

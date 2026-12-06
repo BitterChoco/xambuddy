@@ -1,0 +1,64 @@
+import { getHeroImage } from "@/constants/player-profile";
+import AnimatedSprite from "@/components/ui/sprite";
+import { getRemoteAssetSource, hasRemoteAsset } from "@/services/assets";
+import { Image } from "expo-image";
+import { useMemo, useState } from "react";
+import { ImageStyle, StyleProp } from "react-native";
+
+type PlayerSpriteProps = {
+  hero: string;
+  row: number;
+  displaySize: number;
+  fallbackScaleX: number;
+  style?: StyleProp<ImageStyle>;
+};
+
+export default function PlayerSprite({
+  hero,
+  row,
+  displaySize,
+  fallbackScaleX,
+  style,
+}: PlayerSpriteProps) {
+  const spritePath = `game/sprite/sprite_${hero}_1.png`;
+  const spriteSource = useMemo(
+    () => getRemoteAssetSource(spritePath),
+    [spritePath],
+  );
+  const fallbackSource = useMemo(
+    () =>
+      getHeroImage(hero) ??
+      getRemoteAssetSource(`game/heroes/type/${hero}.png`),
+    [hero],
+  );
+  const [failedSpritePath, setFailedSpritePath] = useState<string | null>(null);
+
+  if (!hasRemoteAsset(spritePath) || failedSpritePath === spritePath) {
+    return (
+      <Image
+        source={fallbackSource}
+        contentFit="contain"
+        style={[
+          { width: "100%", height: "100%" },
+          style,
+          { transform: [{ scaleX: fallbackScaleX }] },
+        ]}
+      />
+    );
+  }
+
+  return (
+    <AnimatedSprite
+      source={spriteSource}
+      totalFrames={2}
+      totalRows={5}
+      frameSize={64}
+      animationRow={row}
+      isAnimating
+      animationSpeed={180}
+      displaySize={(displaySize * 100) / 64}
+      style={style}
+      onError={() => setFailedSpritePath(spritePath)}
+    />
+  );
+}

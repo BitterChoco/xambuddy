@@ -1,4 +1,5 @@
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
+import PlayerSprite from "@/components/ui/player-sprite";
 import { awardCoins } from "@/constants/coin-wallet";
 import { coinRewards, dropConfig } from "@/constants/game-configuration";
 import { awardPlayerXp } from "@/constants/player-experience";
@@ -306,6 +307,18 @@ function getPlayerVisualFacing(
   if (horizontalMovement > 0.12) return 1;
   if (horizontalMovement < -0.12) return -1;
   return currentFacing;
+}
+
+function getPlayerSpriteRow(player: PlayerState) {
+  const direction = player.isAiming
+    ? player.facing
+    : (player.movement ?? { x: 0, y: 0 });
+  const horizontal = Math.abs(direction.x);
+  const vertical = Math.abs(direction.y);
+
+  if (Math.max(horizontal, vertical) < 0.1) return 4;
+  if (horizontal >= vertical) return direction.x > 0 ? 0 : 1;
+  return direction.y > 0 ? 3 : 2;
 }
 
 function getWarpFadeOpacity(remainingSeconds: number) {
@@ -622,6 +635,8 @@ function createPlayer(
     speedBoostTimer: 0,
     rapidFireTimer: 0,
     highDamageTimer: 0,
+    movement: { x: 0, y: 0 },
+    isAiming: false,
     facing: { x: 1, y: 0 },
     visualFacing: -1,
     orbEquipped,
@@ -920,6 +935,7 @@ function advancePlayerDash(player: PlayerState, delta: number): PlayerState {
       ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
     ),
     dashTimer: Math.max(0, player.dashTimer - delta),
+    movement: player.dashDirection,
     facing: player.dashDirection,
     visualFacing: getPlayerVisualFacing(
       player.visualFacing,
@@ -2906,6 +2922,10 @@ export function SurvivalGame({
       autoFireEnabled &&
       selectedWeaponRef.current === "gun" &&
       autoFireTargetRef.current !== null;
+    const isAiming =
+      selectedWeaponRef.current === "gun"
+        ? isFireHeld || shouldAutoFire
+        : grenadeAimRef.current.active;
 
     if (isLocalMultiplayer && multiplayerRole === "join") {
       setGame((previous) => {
@@ -2940,8 +2960,13 @@ export function SurvivalGame({
           movementRef.current.y === 0 &&
           Math.hypot(facing.x - player.facing.x, facing.y - player.facing.y) <
             0.01 &&
+          Math.hypot(
+            player.movement?.x ?? 0,
+            player.movement?.y ?? 0,
+          ) < 0.1 &&
           Math.abs(targetOrbSide - player.orbSide) < 0.01 &&
           playerWithOrbFacing.orbFacing === player.orbFacing &&
+          (player.isAiming ?? false) === isAiming &&
           player.dashTimer <= 0 &&
           Math.hypot(knockbackX, knockbackY) < 1 &&
           (player.hitFlashTimer ?? 0) <= 0
@@ -2971,6 +2996,7 @@ export function SurvivalGame({
                   ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
                 ),
                 facing,
+                movement,
                 visualFacing: getPlayerVisualFacing(
                   player.visualFacing,
                   movement.x,
@@ -2980,6 +3006,8 @@ export function SurvivalGame({
           ...previous,
           joinPlayer: {
             ...movedPlayer,
+            isAiming,
+            facing: isAiming ? facing : movedPlayer.facing,
             speedBoostTimer: Math.max(0, player.speedBoostTimer - delta),
             rapidFireTimer: Math.max(0, player.rapidFireTimer - delta),
             highDamageTimer: Math.max(0, player.highDamageTimer - delta),
@@ -3051,6 +3079,7 @@ export function SurvivalGame({
       const joinIsReviving = previous.reviveState?.reviverId === "join";
       const knockbackDecay = Math.exp(-8 * delta);
       const moveVector = normalize(movementRef.current);
+      player.isAiming = !player.isDead && !hostIsReviving && isAiming;
 
       if (!player.isDead && !hostIsReviving) {
         if (player.dashTimer > 0) {
@@ -3071,6 +3100,7 @@ export function SurvivalGame({
             ARENA_FENCE_PADDING + player.radius,
             ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
           );
+          player.movement = moveVector;
           player.facing = normalize(aimRef.current);
           player.visualFacing = getPlayerVisualFacing(
             player.visualFacing,
@@ -3079,10 +3109,19 @@ export function SurvivalGame({
         }
         player.orbSide = getOrbSideAfterDelta(player, delta);
       }
+      if (player.isDead || hostIsReviving) {
+        player.movement = { x: 0, y: 0 };
+      }
+      if (player.isAiming) {
+        player.facing = normalize(aimRef.current);
+      }
       player.knockbackX = (player.knockbackX ?? 0) * knockbackDecay;
       player.knockbackY = (player.knockbackY ?? 0) * knockbackDecay;
       if (joinPlayer && !joinPlayer.isDead && !joinIsReviving) {
         const guestMove = normalize(remoteInputRef.current.movement);
+        joinPlayer.isAiming =
+          remoteInputRef.current.firing ||
+          remoteInputRef.current.grenadeAiming;
         if (joinPlayer.dashTimer > 0) {
           joinPlayer = advancePlayerDash(joinPlayer, delta);
         } else {
@@ -3101,13 +3140,20 @@ export function SurvivalGame({
             ARENA_FENCE_PADDING + joinPlayer.radius,
             ARENA_HEIGHT - ARENA_FENCE_PADDING - joinPlayer.radius,
           );
+          joinPlayer.movement = guestMove;
           joinPlayer.facing = normalize(remoteInputRef.current.aim);
           joinPlayer.visualFacing = getPlayerVisualFacing(
             joinPlayer.visualFacing,
             guestMove.x,
           );
         }
+        if (joinPlayer.isAiming) {
+          joinPlayer.facing = normalize(remoteInputRef.current.aim);
+        }
         joinPlayer.orbSide = getOrbSideAfterDelta(joinPlayer, delta);
+      } else if (joinPlayer) {
+        joinPlayer.movement = { x: 0, y: 0 };
+        joinPlayer.isAiming = false;
       }
       if (joinPlayer) {
         joinPlayer.knockbackX = (joinPlayer.knockbackX ?? 0) * knockbackDecay;
@@ -5039,20 +5085,17 @@ export function SurvivalGame({
             {isLocalMultiplayer && (
               <PlayerBuffIndicators player={game.player} />
             )}
-            <Image
-              source={getSkinImage(game.player.hero, game.player.skinId)}
-              style={[
-                styles.playerImage,
+            <PlayerSprite
+              hero={game.player.hero}
+              row={getPlayerSpriteRow(game.player)}
+              displaySize={game.player.radius * 2.6}
+              fallbackScaleX={game.player.visualFacing > 0 ? -1 : 1}
+              style={
                 game.player.hitFlashTimer > 0 &&
-                  Math.floor(game.player.hitFlashTimer * 24) % 2 === 0 &&
-                  styles.playerHitFlash,
-                {
-                  transform: [
-                    { scaleX: game.player.visualFacing > 0 ? -1 : 1 },
-                  ],
-                },
-              ]}
-              contentFit="contain"
+                Math.floor(game.player.hitFlashTimer * 24) % 2 === 0
+                  ? styles.playerHitFlash
+                  : undefined
+              }
             />
             <View
               pointerEvents="none"
@@ -5195,26 +5238,19 @@ export function SurvivalGame({
                 {isLocalMultiplayer && (
                   <PlayerBuffIndicators player={game.joinPlayer} />
                 )}
-                <Image
-                  source={getSkinImage(
-                    game.joinPlayer.hero,
-                    game.joinPlayer.skinId,
-                  )}
-                  style={[
-                    styles.playerImage,
+                <PlayerSprite
+                  hero={game.joinPlayer.hero}
+                  row={getPlayerSpriteRow(game.joinPlayer)}
+                  displaySize={game.joinPlayer.radius * 2.6}
+                  fallbackScaleX={
+                    game.joinPlayer.visualFacing > 0 ? -1 : 1
+                  }
+                  style={
                     game.joinPlayer.hitFlashTimer > 0 &&
-                      Math.floor(game.joinPlayer.hitFlashTimer * 24) % 2 ===
-                        0 &&
-                      styles.playerHitFlash,
-                    {
-                      transform: [
-                        {
-                          scaleX: game.joinPlayer.visualFacing > 0 ? -1 : 1,
-                        },
-                      ],
-                    },
-                  ]}
-                  contentFit="contain"
+                    Math.floor(game.joinPlayer.hitFlashTimer * 24) % 2 === 0
+                      ? styles.playerHitFlash
+                      : undefined
+                  }
                 />
                 <View
                   pointerEvents="none"
