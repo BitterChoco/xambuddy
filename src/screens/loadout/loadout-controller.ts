@@ -5,6 +5,10 @@ import {
 import { getBuddy } from "@/game/character/buddy/buddy-catalog";
 import { getOrbSkin } from "@/game/character/orb/orb-catalog";
 import {
+  isWeaponId,
+  type WeaponId,
+} from "@/game/character/weapon/weapon-catalog";
+import {
   getLastProbeError,
   getLocalHostAddresses,
   probeLocalServer,
@@ -78,6 +82,23 @@ export async function equipBuddy(
     ...inventory,
     equippedBuddy: inventory.equippedBuddy === buddyId ? "" : buddyId,
   };
+  await savePlayerInventory(nextInventory);
+  return { inventory: nextInventory, ok: true };
+}
+
+export async function equipWeapon(
+  inventory: PlayerInventory,
+  inventoryLoaded: boolean,
+  weaponId: WeaponId,
+): Promise<{ inventory: PlayerInventory; ok: boolean }> {
+  if (
+    !inventoryLoaded ||
+    !isWeaponId(weaponId) ||
+    !inventory.weapons.includes(weaponId)
+  ) {
+    return { inventory, ok: false };
+  }
+  const nextInventory = { ...inventory, equippedWeapon: weaponId };
   await savePlayerInventory(nextInventory);
   return { inventory: nextInventory, ok: true };
 }

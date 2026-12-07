@@ -194,12 +194,14 @@ export function useLoadoutState(): LoadoutScreenProps {
     playerLevel: playerLevel.level,
     orbMessage: equipment.orbMessage,
     buddyMessage: equipment.buddyMessage,
+    weaponMessage: equipment.weaponMessage,
     onToggleOrbEquipment: () =>
       void equipment.toggleOrbEquipment(playerLevel.level),
     onEquipOrbSkin: (skinId) =>
       void equipment.equipOrbSkin(skinId, playerLevel.level),
     onEquipBuddy: (buddyId) =>
       void equipment.equipBuddy(buddyId, playerLevel.level),
+    onEquipWeapon: (weaponId) => void equipment.equipWeapon(weaponId),
     isNew: newItems.isNew,
     hasNewItems: newItems.hasNew,
     onItemSeen: newItems.markSeen,

@@ -59,6 +59,7 @@ import {
     getProfileBorderPricing,
     getProfilePicturePricing,
     getSkinPricing,
+    getWeaponPricing,
     type StoreCurrency,
 } from "@/constants/store-pricing";
 import {
@@ -70,6 +71,10 @@ import {
     getOrbRarityColor,
     ORB_SKINS,
 } from "@/game/character/orb/orb-catalog";
+import {
+  getWeaponBonusSummary,
+  WEAPONS,
+} from "@/game/character/weapon/weapon-catalog";
 import { getRemoteAssetSource } from "@/services/assets";
 
 const backdrop = require("@/assets/images/background_1.png");
@@ -77,7 +82,14 @@ const storeIcon = getRemoteAssetSource("game/icons/shop_1.png");
 const coinIcon = getRemoteAssetSource("game/icons/coins_1.png");
 const diamondIcon = getRemoteAssetSource("game/icons/diamond_1.png");
 
-type StoreTab = "hero" | "skin" | "orb" | "buddy" | "border" | "picture";
+type StoreTab =
+  | "hero"
+  | "skin"
+  | "orb"
+  | "buddy"
+  | "weapon"
+  | "border"
+  | "picture";
 type Price = {
   price: number;
   discountPercent: number;
@@ -123,6 +135,7 @@ export default function StoreScreen() {
     requestedTab === "skin" ||
     requestedTab === "orb" ||
     requestedTab === "buddy" ||
+    requestedTab === "weapon" ||
     requestedTab === "border" ||
     requestedTab === "picture"
       ? requestedTab
@@ -242,6 +255,21 @@ export default function StoreScreen() {
       locked: playerLevel.level < 10,
       description: getBuddyBonusSummary(buddy),
     }));
+    const weapons = WEAPONS.map((weapon) => ({
+      key: `weapon:${weapon.id}`,
+      id: weapon.id,
+      kind: "weapon" as const,
+      name: weapon.name,
+      subtitle: `${weapon.baseDamage} base damage`,
+      rarity:
+        ITEM_RARITIES.find((rarityOption) => rarityOption === weapon.rarity) ??
+        "common",
+      image: weapon.weaponImage,
+      price: getWeaponPricing(weapon.id),
+      owned: inventory.weapons.includes(weapon.id),
+      locked: false,
+      description: getWeaponBonusSummary(weapon),
+    }));
     const borders = PROFILE_BORDERS.filter(
       (border) => border.id !== "none",
     ).map((border) => ({
@@ -268,7 +296,15 @@ export default function StoreScreen() {
       owned: inventory.profilePictures.includes(picture.id),
       locked: false,
     }));
-    return [...heroes, ...skins, ...orbs, ...buddies, ...borders, ...pictures];
+    return [
+      ...heroes,
+      ...skins,
+      ...orbs,
+      ...buddies,
+      ...weapons,
+      ...borders,
+      ...pictures,
+    ];
   }, [inventory, playerLevel.level]);
 
   const items = useMemo(() => {
@@ -356,6 +392,10 @@ export default function StoreScreen() {
           item.kind === "buddy"
             ? [...inventory.buddies, item.id]
             : inventory.buddies,
+        weapons:
+          item.kind === "weapon"
+            ? [...inventory.weapons, item.id]
+            : inventory.weapons,
         borders:
           item.kind === "border"
             ? [...inventory.borders, item.id]
@@ -390,6 +430,7 @@ export default function StoreScreen() {
     { id: "skin", label: "Skins" },
     { id: "orb", label: "Orbs" },
     { id: "buddy", label: "Buddies" },
+    { id: "weapon", label: "Weapons" },
     { id: "border", label: "Borders" },
     { id: "picture", label: "Pictures" },
   ];
@@ -726,7 +767,8 @@ export default function StoreScreen() {
                       <Text numberOfLines={2} style={styles.detailTitle}>
                         {selectedItem.name}
                       </Text>
-                      {selectedItem.kind === "skin" && (
+                      {(selectedItem.kind === "skin" ||
+                        selectedItem.kind === "weapon") && (
                         <Text style={styles.detailSubtitle}>
                           {selectedItem.subtitle}
                         </Text>

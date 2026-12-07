@@ -12,6 +12,7 @@ interface AnimatedSpriteProps {
   isAnimating?: boolean;
   animationSpeed?: number;
   style?: StyleProp<ImageStyle>;
+  overlayStyle?: StyleProp<ImageStyle>;
   displaySize: number;
   onError?: () => void;
   accessibilityLabel?: string;
@@ -27,6 +28,7 @@ export default function AnimatedSprite({
   isAnimating,
   animationSpeed = 100,
   style,
+  overlayStyle,
   displaySize,
   onError,
   accessibilityLabel,
@@ -50,6 +52,13 @@ export default function AnimatedSprite({
 
   const row = animationRow ?? (facing === 1 ? 0 : facing === -1 ? 1 : 2);
   const displayedFrame = shouldAnimate ? frame : 0;
+  const frameStyle = {
+    position: "absolute" as const,
+    width: frameSize * totalFrames,
+    height: frameSize * totalRows,
+    left: -(displayedFrame * frameSize),
+    top: -(row * frameSize),
+  };
 
   return (
     <View
@@ -69,17 +78,15 @@ export default function AnimatedSprite({
         pointerEvents="none"
         onError={onError}
         accessibilityLabel={accessibilityLabel}
-        style={[
-          {
-            position: "absolute",
-            width: frameSize * totalFrames,
-            height: frameSize * totalRows,
-            left: -(displayedFrame * frameSize),
-            top: -(row * frameSize),
-          },
-          style,
-        ]}
+        style={[frameStyle, style]}
       />
+      {overlayStyle ? (
+        <Image
+          source={source}
+          pointerEvents="none"
+          style={[frameStyle, overlayStyle]}
+        />
+      ) : null}
     </View>
   );
 }

@@ -49,6 +49,12 @@ export const DEFAULT_PLAYER_INVENTORY: PlayerInventory = {
 };
 
 export function initializeDefaultPlayerInventory() {
+  DEFAULT_PLAYER_INVENTORY.weapons.splice(
+    0,
+    DEFAULT_PLAYER_INVENTORY.weapons.length,
+    DEFAULT_WEAPON_ID,
+  );
+  DEFAULT_PLAYER_INVENTORY.equippedWeapon = DEFAULT_WEAPON_ID;
   DEFAULT_PLAYER_INVENTORY.heroes.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.heroes.length,

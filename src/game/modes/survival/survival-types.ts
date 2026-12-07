@@ -10,6 +10,21 @@ export type ArenaBossPattern = "artillery" | "charger";
 export type BossPhase = "idle" | "warning" | "entrance" | "active";
 export type BossAttackPhase = "cooldown" | "telegraph" | "dash";
 
+export type TimedEnemyEffect = { remaining: number };
+export type DamageOverTimeEnemyEffect = TimedEnemyEffect & {
+  damagePerSecond: number;
+  tickTimer: number;
+};
+export type SlowEnemyEffect = TimedEnemyEffect & {
+  speedReduction: number;
+};
+export type EnemyStatusEffects = {
+  burn?: DamageOverTimeEnemyEffect;
+  poison?: DamageOverTimeEnemyEffect;
+  freeze?: TimedEnemyEffect;
+  slow?: SlowEnemyEffect;
+};
+
 export type Enemy = {
   id: number;
   imageAsset: string;
@@ -33,6 +48,7 @@ export type Enemy = {
   knockbackY?: number;
   repositionTimer?: number;
   repositionTarget?: Vector | null;
+  statusEffects?: EnemyStatusEffects;
 };
 
 export type EnemyDeathEffect = {
@@ -94,6 +110,9 @@ export type Bullet = {
   vy: number;
   isHighDamage?: boolean;
   weaponId: WeaponId;
+  isCritical?: boolean;
+  piercing?: boolean;
+  hitEnemyIds?: number[];
 };
 
 export type GrenadeProjectile = {
@@ -142,6 +161,7 @@ export type DamageNumber = {
     | "rapidFirePickup"
     | "highDamagePickup";
   playerId?: "host" | "join";
+  isCritical?: boolean;
 };
 
 export type PlayerUpgradeStats = {

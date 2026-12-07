@@ -2,6 +2,10 @@
 
 import { getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
 import {
+  getWeaponAssets,
+  type WeaponId,
+} from "@/game/character/weapon/weapon-catalog";
+import {
   applyEnemyHit,
   getEnemyScoreReward,
   isInsideArenaFence,
@@ -11,7 +15,9 @@ import {
   GRENADE_BLAST_RADIUS,
   GRENADE_DAMAGE,
   GRENADE_SPEED,
+  getHeroBaseDamage,
   NORMAL_FIRE_COOLDOWN,
+  PLAYER_BASE_DAMAGE,
   RAPID_FIRE_COOLDOWN,
   SPEED_BOOST_MULTIPLIER,
 } from "@/game/modes/survival/survival-config";
@@ -155,13 +161,110 @@ export function getEffectiveFireCooldown(player: PlayerState) {
   );
 }
 
+export function applyWeaponStatusEffects(enemy: Enemy, weaponId: WeaponId) {
+  const { bonuses } = getWeaponAssets(weaponId);
+  const duration = Math.max(0, bonuses.duration ?? 0);
+  if (duration === 0) return enemy;
+
+  const statusEffects = { ...enemy.statusEffects };
+  if ((bonuses.burn ?? 0) > 0) {
+    statusEffects.burn = {
+      remaining: Math.max(statusEffects.burn?.remaining ?? 0, duration),
+      damagePerSecond: bonuses.burn ?? 0,
+      tickTimer: statusEffects.burn?.tickTimer ?? 1,
+    };
+  }
+  if ((bonuses.poison ?? 0) > 0) {
+    statusEffects.poison = {
+      remaining: Math.max(statusEffects.poison?.remaining ?? 0, duration),
+      damagePerSecond: bonuses.poison ?? 0,
+      tickTimer: statusEffects.poison?.tickTimer ?? 1,
+    };
+  }
+  if (bonuses.freeze !== undefined) {
+    statusEffects.freeze = {
+      remaining: Math.max(statusEffects.freeze?.remaining ?? 0, duration),
+    };
+  }
+  if ((bonuses.slow ?? 0) > 0) {
+    statusEffects.slow = {
+      remaining: Math.max(statusEffects.slow?.remaining ?? 0, duration),
+      speedReduction: bonuses.slow ?? 0,
+    };
+  }
+
+  return { ...enemy, statusEffects };
+}
+
+export function advanceEnemyStatusEffects(enemies: Enemy[], delta: number) {
+  const damageNumbers: DamageNumber[] = [];
+  const nextEnemies = enemies.map((enemy) => {
+    const currentEffects = enemy.statusEffects;
+    if (!currentEffects) return enemy;
+
+    let health = enemy.health;
+    let tookStatusDamage = false;
+    const statusEffects = { ...currentEffects };
+    for (const kind of ["burn", "poison"] as const) {
+      const effect = currentEffects[kind];
+      if (!effect) continue;
+
+      let tickTimer =
+        effect.tickTimer - Math.min(delta, Math.max(0, effect.remaining));
+      while (tickTimer <= 0) {
+        health -= effect.damagePerSecond;
+        tookStatusDamage = true;
+        damageNumbers.push({
+          id: Date.now() + Math.random(),
+          x: enemy.x + (Math.random() - 0.5) * enemy.radius * 0.6,
+          y: enemy.y + (Math.random() - 0.5) * enemy.radius * 0.6,
+          amount: effect.damagePerSecond,
+          life: 0.75,
+          target: "enemy",
+        });
+        tickTimer += 1;
+      }
+
+      const remaining = Math.max(0, effect.remaining - delta);
+      if (remaining > 0) {
+        statusEffects[kind] = { ...effect, remaining, tickTimer };
+      } else {
+        delete statusEffects[kind];
+      }
+    }
+
+    if (currentEffects.freeze) {
+      const remaining = Math.max(0, currentEffects.freeze.remaining - delta);
+      if (remaining > 0) statusEffects.freeze = { remaining };
+      else delete statusEffects.freeze;
+    }
+    if (currentEffects.slow) {
+      const remaining = Math.max(0, currentEffects.slow.remaining - delta);
+      if (remaining > 0) statusEffects.slow = { ...currentEffects.slow, remaining };
+      else delete statusEffects.slow;
+    }
+
+    return {
+      ...enemy,
+      health,
+      hitFlashTimer: tookStatusDamage ? 0.32 : enemy.hitFlashTimer,
+      statusEffects:
+        Object.values(statusEffects).some((effect) => effect !== undefined)
+          ? statusEffects
+          : undefined,
+    };
+  });
+
+  return { enemies: nextEnemies, damageNumbers };
+}
+
 export function advanceGrenadeProjectiles(
   projectiles: GrenadeProjectile[],
   enemies: Enemy[],
   delta: number,
-  getDamageMultiplier: (
+  getDamage: (
     playerId: GrenadeProjectile["playerId"],
-  ) => number = () => 1,
+  ) => number = () => GRENADE_DAMAGE,
 ) {
   const remainingProjectiles: GrenadeProjectile[] = [];
   const explosions: GrenadeExplosion[] = [];
@@ -191,9 +294,7 @@ export function advanceGrenadeProjectiles(
       radius: GRENADE_BLAST_RADIUS,
       life: 0.3,
     });
-    const grenadeDamage = Math.round(
-      GRENADE_DAMAGE * getDamageMultiplier(projectile.playerId),
-    );
+    const grenadeDamage = Math.round(getDamage(projectile.playerId));
     for (const enemy of nextEnemies) {
       if (enemy.health <= 0) continue;
       if (!isInsideArenaFence(enemy, enemy.radius)) continue;
@@ -265,14 +366,20 @@ export function getPreviewStats(
   );
   const criticalChancePercent = Math.min(
     previewPlayer.upgrades.criticalChancePercent +
-      getBuddyBonus(previewPlayer.buddyId, "criticalChance"),
+      getBuddyBonus(previewPlayer.buddyId, "criticalChance") +
+      (getWeaponAssets(previewPlayer.equippedWeaponId).bonuses.critical ?? 0),
     100,
   );
+  const weapon = getWeaponAssets(previewPlayer.equippedWeaponId);
+  const baseDamage =
+    weapon.baseDamage +
+    getHeroBaseDamage(previewPlayer.level) -
+    PLAYER_BASE_DAMAGE;
   return [
     { label: "MAX HEALTH", value: `${Math.round(previewPlayer.maxHealth)}` },
     {
       label: "DAMAGE",
-      value: `${Math.round(20 * (1 + getBuddyBonus(previewPlayer.buddyId, "attack") / 100) * (1 + previewPlayer.upgrades.damagePercent / 100))}`,
+      value: `${Math.round(baseDamage * (1 + getBuddyBonus(previewPlayer.buddyId, "attack") / 100) * (1 + previewPlayer.upgrades.damagePercent / 100))}`,
     },
     {
       label: "FIRE RATE",

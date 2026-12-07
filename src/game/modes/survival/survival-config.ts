@@ -83,10 +83,6 @@ export function getHeroBaseDamage(level: number) {
   );
 }
 
-export function getHeroBaseDamageMultiplier(level: number) {
-  return getHeroBaseDamage(level) / PLAYER_BASE_DAMAGE;
-}
-
 export function getHeroBaseHealth(level: number) {
   return (
     MAX_HEALTH +

@@ -23,11 +23,11 @@ import {
   isInsideArenaFence,
 } from "@/game/character/enemy/enemy-system";
 import { getWeaponAssets } from "@/game/character/weapon/weapon-catalog";
+import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import {
   getActiveBuffs,
   type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
-import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import {
   ENTITY_VISUAL_SCALE,
   HIGH_DAMAGE_DURATION,
@@ -73,6 +73,10 @@ const xpImage = getRemoteAssetSource("game/icons/xp_1.png");
 const playIcon = getRemoteAssetSource("game/icons/play_1.png");
 const homeIcon = getRemoteAssetSource("game/icons/home_1.png");
 const watchAdsImage = getRemoteAssetSource("game/icons/watch_ads_1.png");
+const burnStatusImage = getRemoteAssetSource("game/effects/burn_1.png");
+const poisonStatusImage = getRemoteAssetSource("game/effects/poison_1.png");
+const freezeStatusImage = getRemoteAssetSource("game/effects/freeze_1.png");
+const slowStatusImage = getRemoteAssetSource("game/effects/shock_1.png");
 
 export function SurvivalLobbyScreen({
   styles,
@@ -797,9 +801,47 @@ export function SurvivalEnemyLayer({
               healthBarLowerOffset * ENTITY_VISUAL_SCALE,
           ),
         );
+        const healthBarVisualLeft =
+          healthBarLeft +
+          (healthBarWidth * (1 - ENTITY_VISUAL_SCALE)) / 2;
+        const healthBarVisualTop =
+          healthBarTop + (8 * (1 - ENTITY_VISUAL_SCALE)) / 2;
         const isHitFlashOn =
           (enemy.hitFlashTimer ?? 0) > 0 &&
           Math.floor((enemy.hitFlashTimer ?? 0) * 24) % 2 === 0;
+        const isBurning = (enemy.statusEffects?.burn?.remaining ?? 0) > 0;
+        const isPoisoned = (enemy.statusEffects?.poison?.remaining ?? 0) > 0;
+        const isFrozen = (enemy.statusEffects?.freeze?.remaining ?? 0) > 0;
+        const isSlowed = (enemy.statusEffects?.slow?.remaining ?? 0) > 0;
+        const statusFlickerOn =
+          Math.floor(animationTime * 12 + enemy.id) % 2 === 0;
+        const showStatusMask =
+          isFrozen ||
+          (statusFlickerOn && (isBurning || isPoisoned || isSlowed));
+        const statusMaskStyle = showStatusMask
+          ? [
+              styles.enemyStatusLowOpacity,
+              isFrozen && styles.enemyFreezeStatus,
+              !isFrozen &&
+                isBurning &&
+                statusFlickerOn &&
+                styles.enemyBurnStatus,
+              !isFrozen &&
+                isPoisoned &&
+                statusFlickerOn &&
+                styles.enemyPoisonStatus,
+              !isFrozen &&
+                isSlowed &&
+                statusFlickerOn &&
+                styles.enemySlowStatus,
+            ]
+          : undefined;
+        const statusBadges = [
+          { id: "burn", active: isBurning, source: burnStatusImage },
+          { id: "poison", active: isPoisoned, source: poisonStatusImage },
+          { id: "freeze", active: isFrozen, source: freezeStatusImage },
+          { id: "slow", active: isSlowed, source: slowStatusImage },
+        ].filter((badge) => badge.active);
         const dashDirection =
           isArenaBoss &&
           game.bossAttackPhase === "dash" &&
@@ -870,6 +912,22 @@ export function SurvivalEnemyLayer({
                 {isArenaBoss ? bossConfig.name : ""}
               </Text>
             </View>
+            {statusBadges.map((badge, index) => (
+              <Image
+                key={`${enemy.id}-${badge.id}-badge`}
+                pointerEvents="none"
+                source={badge.source}
+                contentFit="contain"
+                style={{
+                  position: "absolute",
+                  left: healthBarVisualLeft + index * 7,
+                  top: Math.max(0, healthBarVisualTop - 6),
+                  width: 6,
+                  height: 6,
+                  zIndex: 8,
+                }}
+              />
+            ))}
             <View
               style={[
                 styles.enemy,
@@ -903,6 +961,7 @@ export function SurvivalEnemyLayer({
                     styles.enemyHitFlash,
                   isFenceFlickering && styles.enemyFenceFlicker,
                 ]}
+                overlayStyle={statusMaskStyle}
               />
               {(enemy.bulletImpactTimer ?? 0) > 0 && (
                 <Image

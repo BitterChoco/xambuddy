@@ -12,6 +12,7 @@ import type { ItemKind } from "@/constants/new-items";
 import type { PlayerInventory } from "@/constants/player-inventory";
 import { getBuddy } from "@/game/character/buddy/buddy-catalog";
 import { getOrbSkin } from "@/game/character/orb/orb-catalog";
+import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
 import {
   HeroSelectionScreen,
   type HeroSelectionTab,
@@ -49,9 +50,11 @@ type LoadoutScreenProps = {
   playerLevel: number;
   orbMessage: string;
   buddyMessage: string;
+  weaponMessage: string;
   onToggleOrbEquipment: () => void;
   onEquipOrbSkin: (skinId: string) => void;
   onEquipBuddy: (buddyId: string) => void;
+  onEquipWeapon: (weaponId: WeaponId) => void;
   isNew: (kind: ItemKind, id: string) => boolean;
   hasNewItems: Record<ItemKind, boolean>;
   onItemSeen: (kind: ItemKind, id: string) => void;
@@ -210,9 +213,11 @@ export function LoadoutScreen({
   playerLevel,
   orbMessage,
   buddyMessage,
+  weaponMessage,
   onToggleOrbEquipment,
   onEquipOrbSkin,
   onEquipBuddy,
+  onEquipWeapon,
   isNew,
   hasNewItems,
   onItemSeen,
@@ -258,6 +263,7 @@ export function LoadoutScreen({
         <MainMenuScreen
           hasNewItems={hasNewPlayableItems}
           heroId={hero.id}
+          equippedWeaponId={inventory.equippedWeapon}
           orbImage={
             inventory.equippedOrb && playerLevel >= 5
               ? getOrbSkin(inventory.equippedOrbSkin).orbImage
@@ -290,9 +296,11 @@ export function LoadoutScreen({
           playerLevel={playerLevel}
           orbMessage={orbMessage}
           buddyMessage={buddyMessage}
+          weaponMessage={weaponMessage}
           onToggleOrbEquipment={onToggleOrbEquipment}
           onEquipOrbSkin={onEquipOrbSkin}
           onEquipBuddy={onEquipBuddy}
+          onEquipWeapon={onEquipWeapon}
           onOpenStore={(tab) =>
             router.push({ pathname: "/store", params: { tab } } as Href)
           }

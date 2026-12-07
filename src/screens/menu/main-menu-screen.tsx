@@ -2,6 +2,7 @@ import EntityShadow from "@/components/ui/entity-shadow";
 import { NewBadge } from "@/components/ui/new-badge";
 import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
+import { getWeaponAssets, type WeaponId } from "@/game/character/weapon/weapon-catalog";
 import { Image } from "expo-image";
 import { useEffect, useState } from "react";
 import {
@@ -17,6 +18,7 @@ import type { BundledImage } from "@/constants/game-catalog";
 type MainMenuScreenProps = {
   hasNewItems?: boolean;
   heroId: string;
+  equippedWeaponId: WeaponId;
   orbImage?: BundledImage;
   buddyImage?: BundledImage;
   onHeroPress: () => void;
@@ -29,6 +31,7 @@ type MainMenuScreenProps = {
 export function MainMenuScreen({
   hasNewItems,
   heroId,
+  equippedWeaponId,
   orbImage,
   buddyImage,
   onHeroPress,
@@ -45,6 +48,7 @@ export function MainMenuScreen({
   const spriteWidth = spriteHeight * 0.70;
   const buddyWidth = spriteHeight * 0.28;
   const buddyHeight = spriteHeight * 0.25;
+  const equippedWeapon = getWeaponAssets(equippedWeaponId);
 
   useEffect(() => {
     const orbDrift = Animated.loop(
@@ -134,7 +138,6 @@ export function MainMenuScreen({
     inputRange: [-1, 0, 1],
     outputRange: ["-5deg", "0deg", "5deg"],
   });
-
   return (
     <View style={[styles.page, isModePickerOpen && styles.pageModePickerOpen]}>
       {isModePickerOpen && (
@@ -191,6 +194,29 @@ export function MainMenuScreen({
               displaySize={spriteWidth}
               fallbackScaleX={1}
               accessibilityLabel="Selected hero"
+            />
+          </View>
+        )}
+        {equippedWeaponId && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.weaponSprite,
+              {
+                left: "50%",
+                marginLeft: -spriteWidth * 0.96,
+                bottom: 0,
+                width: spriteWidth * 0.3,
+                height: spriteWidth * 0.18,
+                transform: [{ scaleX: -1 }, { rotate: "-8deg" }],
+              },
+            ]}
+          >
+            <Image
+              source={equippedWeapon.weaponImage}
+              contentFit="contain"
+              style={{ width: "100%", height: "100%" }}
+              accessibilityLabel={`Equipped weapon: ${equippedWeapon.name}`}
             />
           </View>
         )}
@@ -354,6 +380,10 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   buddySprite: {
+    position: "absolute",
+    zIndex: 3,
+  },
+  weaponSprite: {
     position: "absolute",
     zIndex: 3,
   },

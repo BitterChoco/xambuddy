@@ -23,9 +23,15 @@ import {
     getBuddyBonusSummary,
 } from "@/game/character/buddy/buddy-catalog";
 import { ORB_SKINS } from "@/game/character/orb/orb-catalog";
+import {
+  getWeaponAssets,
+  getWeaponBonusSummary,
+  WEAPONS,
+  type WeaponId,
+} from "@/game/character/weapon/weapon-catalog";
 import { getRemoteAssetSource } from "@/services/assets";
 
-export type HeroSelectionTab = "hero" | "orb" | "buddy";
+export type HeroSelectionTab = "hero" | "orb" | "buddy" | "weapon";
 
 type HeroSelectionScreenProps = {
   coinBalance: number;
@@ -44,10 +50,12 @@ type HeroSelectionScreenProps = {
   playerLevel: number;
   orbMessage: string;
   buddyMessage: string;
+  weaponMessage: string;
   onToggleOrbEquipment: () => void;
   onEquipOrbSkin: (skinId: string) => void;
   onEquipBuddy: (buddyId: string) => void;
-  onOpenStore: (tab: "skin" | "buddy") => void;
+  onEquipWeapon: (weaponId: WeaponId) => void;
+  onOpenStore: (tab: "skin" | "buddy" | "weapon") => void;
   isNew: (kind: ItemKind, id: string) => boolean;
   hasNew: Record<ItemKind, boolean>;
   onItemSeen: (kind: ItemKind, id: string) => void;
@@ -96,9 +104,11 @@ export function HeroSelectionScreen({
   playerLevel,
   orbMessage,
   buddyMessage,
+  weaponMessage,
   onToggleOrbEquipment,
   onEquipOrbSkin,
   onEquipBuddy,
+  onEquipWeapon,
   onOpenStore,
   isNew,
   hasNew,
@@ -107,10 +117,12 @@ export function HeroSelectionScreen({
 }: HeroSelectionScreenProps) {
   const { width } = useWindowDimensions();
   const isCompact = width < 760;
+  const equippedWeapon = getWeaponAssets(inventory.equippedWeapon);
   const tabs: { id: HeroSelectionTab; label: string; badge: boolean }[] = [
     { id: "hero", label: "Heroes", badge: hasNew.hero || hasNew.skin },
     { id: "orb", label: "Orb", badge: hasNew.orb },
     { id: "buddy", label: "Buddies", badge: hasNew.buddy },
+    { id: "weapon", label: "Weapons", badge: false },
   ];
 
   const renderCatalog = () => {
@@ -390,6 +402,77 @@ export function HeroSelectionScreen({
       );
     }
 
+    if (selectionTab === "weapon") {
+      const weapons = WEAPONS.filter((weapon) =>
+        inventory.weapons.includes(weapon.id),
+      );
+      return (
+        <View style={styles.weaponContent}>
+          <Text style={styles.sectionLabel}>YOUR WEAPONS</Text>
+          <View style={styles.catalogGrid}>
+            {weapons.map((weapon) => {
+              const selected = inventory.equippedWeapon === weapon.id;
+              return (
+                <Pressable
+                  key={weapon.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${weapon.name}, ${selected ? "equipped" : "equip"}; ${weapon.baseDamage} base damage`}
+                  accessibilityState={{ selected }}
+                  onPress={() => onEquipWeapon(weapon.id)}
+                  style={[
+                    styles.itemCard,
+                    selected && styles.itemCardSelected,
+                  ]}
+                >
+                  <Image
+                    source={getRemoteAssetSource(
+                      `game/functions/card/hero_card_${weapon.rarity}.png`,
+                    )}
+                    style={styles.itemCardBackground}
+                    contentFit="fill"
+                    pointerEvents="none"
+                  />
+                  <View
+                    pointerEvents="none"
+                    style={styles.itemCardArtwork}
+                  >
+                    <Image
+                      source={weapon.weaponImage}
+                      style={styles.itemCardArtworkImage}
+                      contentFit="contain"
+                    />
+                  </View>
+                  <View
+                    pointerEvents="none"
+                    style={styles.itemCardInfoOverlay}
+                  >
+                    <Text numberOfLines={1} style={styles.itemName}>
+                      {weapon.name}
+                    </Text>
+                    <Text
+                      style={selected ? styles.selectedLabel : styles.itemMeta}
+                    >
+                      {selected ? "EQUIPPED" : "EQUIP"}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onOpenStore("weapon")}
+            style={styles.secondaryButton}
+          >
+            <Text style={styles.secondaryButtonText}>VISIT WEAPON STORE</Text>
+          </Pressable>
+          {!!weaponMessage && (
+            <Text style={styles.statusMessage}>{weaponMessage}</Text>
+          )}
+        </View>
+      );
+    }
+
     const buddies = inventory.buddies
       .map((id) => getBuddy(id))
       .filter((buddy) => buddy !== undefined);
@@ -557,46 +640,73 @@ export function HeroSelectionScreen({
           <View
             style={[styles.detailPane, isCompact && styles.detailPaneCompact]}
           >
-            <View style={styles.detailContent}>
-              <View style={styles.detailImageFrame}>
-                <View style={styles.heroSpritePreviewFrame}>
-                  <PlayerSprite
-                    hero={hero.id}
-                    row={4}
-                    displaySize={100}
-                    fallbackScaleX={1}
-                    accessibilityLabel={`${hero.name} preview`}
+            {selectionTab === "weapon" ? (
+              <View style={styles.detailContent}>
+                <View style={styles.detailImageFrame}>
+                  <Image
+                    source={equippedWeapon.weaponImage}
+                    style={styles.weaponDetailImage}
+                    contentFit="contain"
+                    accessibilityLabel={`${equippedWeapon.name} preview`}
                   />
                 </View>
-              </View>
-              <View style={styles.detailInfo}>
-                <Text style={[styles.detailRarity, { color: hero.accent }]}>
-                  {hero.type.toUpperCase()} ·{" "}
-                  {(hero.rarity ?? "common").toUpperCase()}
-                </Text>
-                <Text numberOfLines={2} style={styles.detailTitle}>
-                  {hero.name}
-                </Text>
-                <Text style={styles.detailSubtitle}>
-                  {selectedSkin.id
-                    ? `${selectedSkin.name} equipped`
-                    : "Default appearance"}
-                </Text>
-                <Text numberOfLines={4} style={styles.detailDescription}>
-                  {hero.ability}
-                </Text>
-                <View style={styles.statRow}>
-                  {(["power", "speed", "defense"] as const).map((stat) => (
-                    <View key={stat} style={styles.statBox}>
-                      <Text style={styles.statLabel}>{stat.toUpperCase()}</Text>
-                      <Text style={styles.statValue}>
-                        {hero.stats[stat]}
-                      </Text>
-                    </View>
-                  ))}
+                <View style={styles.detailInfo}>
+                  <Text style={styles.detailRarity}>
+                    {equippedWeapon.rarity.toUpperCase()} · WEAPON
+                  </Text>
+                  <Text numberOfLines={2} style={styles.detailTitle}>
+                    {equippedWeapon.name}
+                  </Text>
+                  <Text style={styles.detailSubtitle}>
+                    {equippedWeapon.baseDamage} base damage
+                  </Text>
+                  <Text numberOfLines={5} style={styles.detailDescription}>
+                    {getWeaponBonusSummary(equippedWeapon) || "Standard shots"}
+                  </Text>
                 </View>
               </View>
-            </View>
+            ) : (
+              <View style={styles.detailContent}>
+                <View style={styles.detailImageFrame}>
+                  <View style={styles.heroSpritePreviewFrame}>
+                    <PlayerSprite
+                      hero={hero.id}
+                      row={4}
+                      displaySize={100}
+                      fallbackScaleX={1}
+                      accessibilityLabel={`${hero.name} preview`}
+                    />
+                  </View>
+                </View>
+                <View style={styles.detailInfo}>
+                  <Text style={[styles.detailRarity, { color: hero.accent }]}>
+                    {hero.type.toUpperCase()} ·{" "}
+                    {(hero.rarity ?? "common").toUpperCase()}
+                  </Text>
+                  <Text numberOfLines={2} style={styles.detailTitle}>
+                    {hero.name}
+                  </Text>
+                  <Text style={styles.detailSubtitle}>
+                    {selectedSkin.id
+                      ? `${selectedSkin.name} equipped`
+                      : "Default appearance"}
+                  </Text>
+                  <Text numberOfLines={4} style={styles.detailDescription}>
+                    {hero.ability}
+                  </Text>
+                  <View style={styles.statRow}>
+                    {(["power", "speed", "defense"] as const).map((stat) => (
+                      <View key={stat} style={styles.statBox}>
+                        <Text style={styles.statLabel}>{stat.toUpperCase()}</Text>
+                        <Text style={styles.statValue}>
+                          {hero.stats[stat]}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </View>
+            )}
           </View>
         </View>
       </View>
@@ -939,4 +1049,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   buddyCard: { minHeight: 154 },
+  weaponContent: { alignItems: "center", gap: 10, paddingBottom: 10 },
+  weaponDetailImage: { width: 110, height: 110 },
 });

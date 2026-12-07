@@ -4,6 +4,7 @@
  */
 
 import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
+import type { EnemyStatusEffects } from "@/game/modes/survival/survival-types";
 import { getRemoteAssetSource, hasRemoteAsset } from "@/services/assets";
 
 export type Vector = { x: number; y: number };
@@ -31,6 +32,7 @@ export type Enemy = {
   hitFlashTimer?: number;
   knockbackX?: number;
   knockbackY?: number;
+  statusEffects?: EnemyStatusEffects;
 };
 
 export type EnemyDeathEffect = {
@@ -525,6 +527,13 @@ export function advanceEnemyPositions({
 
     if (enemy.arenaBossId) {
       const arenaBossConfig = getArenaBossById(enemy.arenaBossId);
+      if ((enemy.statusEffects?.freeze?.remaining ?? 0) > 0) {
+        return { ...enemy, ...hitMotion };
+      }
+      const speedReduction =
+        (enemy.statusEffects?.slow?.remaining ?? 0) > 0
+          ? (enemy.statusEffects?.slow?.speedReduction ?? 0)
+          : 0;
       if (previousBossPhase === "entrance" && bossEntrancePoint) {
         const progress = clampEnemyValue(
           1 - bossPhaseTimer / BOSS_ENTRANCE_DURATION,
@@ -565,7 +574,7 @@ export function advanceEnemyPositions({
             )
           : Number.POSITIVE_INFINITY;
         const dashDistance = Math.min(
-          BOSS_DASH_SPEED * delta,
+          Math.max(0, BOSS_DASH_SPEED - speedReduction) * delta,
           Math.max(0, targetDistance - BOSS_AREA_RADIUS / 2),
         );
         const { x: nextX, y: nextY } = constrainEnemyMovement(
@@ -616,7 +625,8 @@ export function advanceEnemyPositions({
           const dx = repositionTarget.x - enemy.x;
           const dy = repositionTarget.y - enemy.y;
           const distance = Math.hypot(dx, dy);
-          const step = BOSS_REPOSITION_SPEED * delta;
+          const step =
+            Math.max(0, BOSS_REPOSITION_SPEED - speedReduction) * delta;
           if (distance <= step || distance === 0) {
             x = repositionTarget.x;
             y = repositionTarget.y;
@@ -666,8 +676,16 @@ export function advanceEnemyPositions({
     const dx = target.x - enemy.x;
     const dy = target.y - enemy.y;
     const distance = Math.hypot(dx, dy) || 1;
-    const newX = enemy.x + (dx / distance) * enemy.speed * delta;
-    const newY = enemy.y + (dy / distance) * enemy.speed * delta;
+    if ((enemy.statusEffects?.freeze?.remaining ?? 0) > 0) {
+      return { ...enemy, ...hitMotion };
+    }
+    const speedReduction =
+      (enemy.statusEffects?.slow?.remaining ?? 0) > 0
+        ? (enemy.statusEffects?.slow?.speedReduction ?? 0)
+        : 0;
+    const movementSpeed = Math.max(0, enemy.speed - speedReduction);
+    const newX = enemy.x + (dx / distance) * movementSpeed * delta;
+    const newY = enemy.y + (dy / distance) * movementSpeed * delta;
     return applyHitMotion({
       ...enemy,
       x: newX,

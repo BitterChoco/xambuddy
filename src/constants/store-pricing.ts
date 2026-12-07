@@ -15,11 +15,13 @@ type StorePricing = {
     skin: PriceRule;
     orb?: PriceRule;
     buddy?: PriceRule;
+    weapon?: PriceRule;
   };
   heroes: Record<string, PriceRule>;
   skins: Record<string, Record<string, PriceRule>>;
   orbs?: Record<string, PriceRule>;
   buddies?: Record<string, PriceRule>;
+  weapons?: Record<string, PriceRule>;
   buddyItems?: Record<string, PriceRule>;
   profileBorders?: Record<string, PriceRule>;
   profilePictures?: Record<string, PriceRule>;
@@ -87,6 +89,13 @@ export function getBuddyPricing(buddyId: string, rarity: string) {
   return sanitizeRule(
     pricing.buddyItems?.[buddyId] ?? pricing.buddies?.[rarity],
     pricing.defaults.buddy ?? { price: 250, discountPercent: 0 },
+  );
+}
+
+export function getWeaponPricing(weaponId: string) {
+  return sanitizeRule(
+    pricing.weapons?.[weaponId],
+    pricing.defaults.weapon ?? { price: 5000, discountPercent: 0 },
   );
 }
 

@@ -75,7 +75,9 @@ import {
 } from "@/game/modes/survival/levels/normal";
 import { SurvivalArenaFrame } from "@/game/modes/survival/survival-arena-frame";
 import {
+  advanceEnemyStatusEffects,
   advanceGrenadeProjectiles,
+  applyWeaponStatusEffects,
   applyPowerUp,
   createPowerUpChoices,
   getActiveBuffs,
@@ -102,6 +104,7 @@ import {
   ENTITY_VISUAL_SCALE,
   GHOST_SIZE,
   GRENADE_BLAST_RADIUS,
+  GRENADE_DAMAGE,
   GRENADE_MAX_RANGE,
   GRENADE_MIN_RANGE,
   GRENADE_RANGE_DRAG_DISTANCE,
@@ -117,6 +120,7 @@ import {
   ORB_FLOAT_DISTANCE,
   ORB_FLOAT_SPEED,
   PLAYER_HURT_SOUND_COOLDOWN_MS,
+  PLAYER_BASE_DAMAGE,
   PLAYER_RADIUS,
   PLAYER_SPEED,
   RAPID_FIRE_DURATION,
@@ -127,7 +131,6 @@ import {
   SPEED_BOOST_DURATION,
   WARP_TRANSITION_DURATION,
   getHeroBaseDamage,
-  getHeroBaseDamageMultiplier,
   getHeroBaseHealth,
 } from "@/game/modes/survival/survival-config";
 import {
@@ -454,27 +457,35 @@ function getPlayerDamageBuffMultiplier(player: PlayerState) {
   );
 }
 
-function getEffectivePlayerDamageMultiplier(player: PlayerState) {
+function getPlayerLevelDamageBonus(player: PlayerState) {
+  return getHeroBaseDamage(player.level) - PLAYER_BASE_DAMAGE;
+}
+
+function getPlayerAttackDamage(player: PlayerState, baseDamage: number) {
   return (
-    getHeroBaseDamageMultiplier(player.level) *
+    (baseDamage + getPlayerLevelDamageBonus(player)) *
     getPlayerDamageBuffMultiplier(player)
   );
 }
 
 function getEffectiveBulletDamage(player: PlayerState) {
-  const attackDamage =
-    getHeroBaseDamage(player.level) * getPlayerDamageBuffMultiplier(player);
+  const weapon = getWeaponAssets(player.equippedWeaponId);
+  const attackDamage = getPlayerAttackDamage(player, weapon.baseDamage);
   const criticalChance =
     getBuddyBonus(player.buddyId, "criticalChance") +
-    player.upgrades.criticalChancePercent;
-  return Math.round(
-    attackDamage * (Math.random() * 100 < criticalChance ? 1.5 : 1),
-  );
+    player.upgrades.criticalChancePercent +
+    (weapon.bonuses.critical ?? 0);
+  const isCritical = Math.random() * 100 < criticalChance;
+  return {
+    damage: Math.round(attackDamage * (isCritical ? 1.5 : 1)),
+    isCritical,
+  };
 }
 
 function getPlayerPopupStats(player: PlayerState) {
   const baseHealth = getHeroBaseHealth(player.level);
-  const baseDamage = getHeroBaseDamage(player.level);
+  const weapon = getWeaponAssets(player.equippedWeaponId);
+  const baseDamage = weapon.baseDamage + getPlayerLevelDamageBonus(player);
   const baseFireRate = Math.round(1 / NORMAL_FIRE_COOLDOWN);
   const fireRate = Math.round(1 / getEffectiveFireCooldown(player));
   const baseSpeed = Math.round(player.speed);
@@ -484,7 +495,8 @@ function getPlayerPopupStats(player: PlayerState) {
     player.upgrades.defensePercent;
   const critical =
     getBuddyBonus(player.buddyId, "criticalChance") +
-    player.upgrades.criticalChancePercent;
+    player.upgrades.criticalChancePercent +
+    (weapon.bonuses.critical ?? 0);
   const bonusText = (base: number, effective: number) =>
     effective > base ? `+${effective - base}` : "";
 
@@ -499,7 +511,7 @@ function getPlayerPopupStats(player: PlayerState) {
       value: `${baseDamage}`,
       bonus: bonusText(
         baseDamage,
-        Math.round(baseDamage * getPlayerDamageBuffMultiplier(player)),
+        Math.round(getPlayerAttackDamage(player, weapon.baseDamage)),
       ),
     },
     {
@@ -654,6 +666,7 @@ function DamageNumberLayer({
                   : damageNumber.target === "player"
                     ? styles.playerDamageNumber
                     : styles.enemyDamageNumber,
+              damageNumber.isCritical && styles.criticalDamageNumber,
               {
                 left:
                   damageNumber.x -
@@ -902,9 +915,7 @@ function fireOrbAtNearestEnemy(
     getBuddyBonus(player.buddyId, "criticalChance") +
       player.upgrades.criticalChancePercent;
   const damage = Math.round(
-    ORB_ATTACK_DAMAGE *
-      getHeroBaseDamageMultiplier(player.level) *
-      getPlayerDamageBuffMultiplier(player) *
+    getPlayerAttackDamage(player, ORB_ATTACK_DAMAGE) *
       (criticalHit ? 1.5 : 1),
   );
   const hitTarget = applyEnemyHit(target, orbPosition, 0);
@@ -3451,9 +3462,13 @@ export function SurvivalGame({
               y: player.y + direction.y * (player.radius + 10),
               radius: 5,
               speed: BULLET_SPEED,
-              damage: getEffectiveBulletDamage(player),
+              ...getEffectiveBulletDamage(player),
               isHighDamage: player.highDamageTimer > 0,
               weaponId: player.equippedWeaponId,
+              piercing:
+                getWeaponAssets(player.equippedWeaponId).bonuses.pierce !==
+                undefined,
+              hitEnemyIds: [],
               vx: direction.x,
               vy: direction.y,
             },
@@ -3479,9 +3494,14 @@ export function SurvivalGame({
                 y: joinPlayer.y + direction.y * (joinPlayer.radius + 10),
                 radius: 5,
                 speed: BULLET_SPEED,
-                damage: getEffectiveBulletDamage(joinPlayer),
+                ...getEffectiveBulletDamage(joinPlayer),
                 isHighDamage: joinPlayer.highDamageTimer > 0,
                 weaponId: joinPlayer.equippedWeaponId,
+                piercing:
+                  getWeaponAssets(
+                    joinPlayer.equippedWeaponId,
+                  ).bonuses.pierce !== undefined,
+                hitEnemyIds: [],
                 vx: direction.x,
                 vy: direction.y,
               },
@@ -3771,8 +3791,12 @@ export function SurvivalGame({
       }
 
       const entranceBoss = previous.enemies.find((enemy) => enemy.arenaBossId);
+      const enemyStatusUpdate = advanceEnemyStatusEffects(
+        previous.enemies,
+        delta,
+      );
       const enemyPositionUpdate = advanceEnemyPositions({
-        enemies: previous.enemies,
+        enemies: enemyStatusUpdate.enemies,
         livingPlayers,
         delta,
         collisionScale: ENTITY_VISUAL_SCALE,
@@ -3856,9 +3880,13 @@ export function SurvivalGame({
             y: player.y + direction.y * (player.radius + 10),
             radius: 5,
             speed: BULLET_SPEED,
-            damage: getEffectiveBulletDamage(player),
+            ...getEffectiveBulletDamage(player),
             isHighDamage: player.highDamageTimer > 0,
             weaponId: player.equippedWeaponId,
+            piercing:
+              getWeaponAssets(player.equippedWeaponId).bonuses.pierce !==
+              undefined,
+            hitEnemyIds: [],
             vx: direction.x,
             vy: direction.y,
           },
@@ -3884,9 +3912,13 @@ export function SurvivalGame({
               y: joinPlayer.y + direction.y * (joinPlayer.radius + 10),
               radius: 5,
               speed: BULLET_SPEED,
-              damage: getEffectiveBulletDamage(joinPlayer),
+              ...getEffectiveBulletDamage(joinPlayer),
               isHighDamage: joinPlayer.highDamageTimer > 0,
               weaponId: joinPlayer.equippedWeaponId,
+              piercing:
+                getWeaponAssets(joinPlayer.equippedWeaponId).bonuses.pierce !==
+                undefined,
+              hitEnemyIds: [],
               vx: direction.x,
               vy: direction.y,
             },
@@ -3915,6 +3947,7 @@ export function SurvivalGame({
           life: damageNumber.life - delta,
         }))
         .filter((damageNumber) => damageNumber.life > 0);
+      damageNumbers.push(...enemyStatusUpdate.damageNumbers);
       let orbBeams = previous.orbBeams
         .map((beam) => ({ ...beam, life: beam.life - delta }))
         .filter((beam) => beam.life > 0);
@@ -3926,8 +3959,54 @@ export function SurvivalGame({
         .map((effect) => ({ ...effect, life: effect.life - delta }))
         .filter((effect) => effect.life > 0);
 
+      const statusDefeatedEnemies = enemies.filter(
+        (enemy) => enemy.health <= 0,
+      );
+      for (const enemy of statusDefeatedEnemies) {
+        score += getEnemyScoreReward(enemy);
+        enemyDeathEffects.push(makeEnemyDeathEffect(enemy));
+        itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+        if (enemy.arenaBossId) {
+          const config = getArenaBossById(enemy.arenaBossId);
+          message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
+          bossDefeatedThisTick = true;
+        } else {
+          message = enemy.isBoss ? "Boss defeated!" : "Plant down!";
+        }
+      }
+      enemies = enemies.filter((enemy) => enemy.health > 0);
+
       const bulletHitIds = new Set<number>();
       const survivingEnemies: Enemy[] = [];
+      const explosionDamageByEnemy = new Map<
+        number,
+        {
+          damage: number;
+          x: number;
+          y: number;
+          weaponId: WeaponId;
+          playerId: "host" | "join";
+          knockback: number;
+        }
+      >();
+      const healShooter = (playerId: "host" | "join", amount: number) => {
+        const shooter = playerId === "join" ? joinPlayer : player;
+        if (!shooter || shooter.isDead || amount <= 0) return;
+        const healedAmount = Math.min(
+          amount,
+          shooter.maxHealth - shooter.health,
+        );
+        if (healedAmount <= 0) return;
+        shooter.health += healedAmount;
+        damageNumbers.push({
+          id: Date.now() + Math.random(),
+          x: shooter.x,
+          y: shooter.y - shooter.radius - 10,
+          amount: healedAmount,
+          life: 1,
+          target: "heal",
+        });
+      };
 
       for (let enemy of enemies) {
         let enemyHit = false;
@@ -3935,6 +4014,9 @@ export function SurvivalGame({
 
         for (const bullet of bullets) {
           if (bulletHitIds.has(bullet.id)) {
+            continue;
+          }
+          if (bullet.hitEnemyIds?.includes(enemy.id)) {
             continue;
           }
           if (!isInsideArenaFence(enemy, enemy.radius)) {
@@ -3948,11 +4030,19 @@ export function SurvivalGame({
             (bullet.radius + enemy.radius) * ENTITY_VISUAL_SCALE;
 
           if (hitDistanceSquared <= radiusSum * radiusSum) {
-            enemy = applyEnemyHit(enemy, bullet, enemy.isBoss ? 20 : 130);
+            const weapon = getWeaponAssets(bullet.weaponId);
+            const knockback =
+              (enemy.isBoss ? 20 : 130) + (weapon.bonuses.knockback ?? 0);
+            enemy = applyEnemyHit(enemy, bullet, knockback);
+            enemy = applyWeaponStatusEffects(enemy, bullet.weaponId);
             enemy.health -= bullet.damage;
             enemy.bulletImpactTimer = BULLET_IMPACT_DURATION;
             enemy.bulletImpactWeaponId = bullet.weaponId;
-            bulletHitIds.add(bullet.id);
+            if (bullet.piercing) {
+              bullet.hitEnemyIds = [...(bullet.hitEnemyIds ?? []), enemy.id];
+            } else {
+              bulletHitIds.add(bullet.id);
+            }
             enemyHit = true;
             const previousEnemy = previous.enemies.find(
               (candidate) => candidate.id === enemy.id,
@@ -3973,7 +4063,44 @@ export function SurvivalGame({
                     : -1
                   : 0,
               target: "enemy",
+              isCritical: bullet.isCritical,
             });
+
+            healShooter(bullet.playerId, weapon.bonuses.lifesteal ?? 0);
+            if ((weapon.bonuses.explosion ?? 0) > 0) {
+              // Catalog radius values are scaled by the struck enemy's radius.
+              const blastRadius =
+                Math.max(1, weapon.bonuses.radius ?? 1) * enemy.radius;
+              grenadeExplosions.push({
+                id: Date.now() + Math.random(),
+                playerId: bullet.playerId,
+                x: enemy.x,
+                y: enemy.y,
+                radius: blastRadius,
+                life: 0.3,
+              });
+              for (const target of enemies) {
+                if (
+                  target.id === enemy.id ||
+                  target.health <= 0 ||
+                  !isInsideArenaFence(target, target.radius) ||
+                  Math.hypot(target.x - enemy.x, target.y - enemy.y) >
+                    blastRadius
+                ) {
+                  continue;
+                }
+                const pending = explosionDamageByEnemy.get(target.id);
+                explosionDamageByEnemy.set(target.id, {
+                  damage:
+                    (pending?.damage ?? 0) + (weapon.bonuses.explosion ?? 0),
+                  x: enemy.x,
+                  y: enemy.y,
+                  weaponId: bullet.weaponId,
+                  playerId: bullet.playerId,
+                  knockback,
+                });
+              }
+            }
 
             if (enemy.health <= 0) {
               enemyAlive = false;
@@ -4002,15 +4129,59 @@ export function SurvivalGame({
       }
 
       bullets = bullets.filter((bullet) => !bulletHitIds.has(bullet.id));
-      enemies = survivingEnemies;
+      enemies = [];
+      for (let enemy of survivingEnemies) {
+        const explosion = explosionDamageByEnemy.get(enemy.id);
+        if (!explosion) {
+          enemies.push(enemy);
+          continue;
+        }
+
+        enemy = applyEnemyHit(
+          enemy,
+          { x: explosion.x, y: explosion.y },
+          explosion.knockback,
+        );
+        enemy = applyWeaponStatusEffects(enemy, explosion.weaponId);
+        enemy.health -= explosion.damage;
+        enemy.bulletImpactTimer = BULLET_IMPACT_DURATION;
+        enemy.bulletImpactWeaponId = explosion.weaponId;
+        damageNumbers.push({
+          id: Date.now() + Math.random(),
+          x: enemy.x,
+          y: enemy.y - enemy.radius - 12,
+          amount: explosion.damage,
+          life: 0.75,
+          target: "enemy",
+        });
+        healShooter(
+          explosion.playerId,
+          getWeaponAssets(explosion.weaponId).bonuses.lifesteal ?? 0,
+        );
+        if (enemy.health <= 0) {
+          score += getEnemyScoreReward(enemy);
+          enemyDeathEffects.push(makeEnemyDeathEffect(enemy));
+          itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+          if (enemy.arenaBossId) {
+            const config = getArenaBossById(enemy.arenaBossId);
+            message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
+            bossDefeatedThisTick = true;
+          } else {
+            message = enemy.isBoss ? "Boss defeated!" : "Plant down!";
+          }
+        } else {
+          enemies.push(enemy);
+        }
+      }
 
       const grenadeUpdate = advanceGrenadeProjectiles(
         previous.grenadeProjectiles,
         enemies,
         delta,
         (projectilePlayerId) =>
-          getEffectivePlayerDamageMultiplier(
+          getPlayerAttackDamage(
             projectilePlayerId === "join" ? (joinPlayer ?? player) : player,
+            GRENADE_DAMAGE,
           ),
       );
       enemies = grenadeUpdate.enemies;
@@ -5201,8 +5372,8 @@ export function SurvivalGame({
               style={[
                 styles.bullet,
                 {
-                  left: bullet.x - 12,
-                  top: bullet.y - 9,
+                  left: bullet.x - 8,
+                  top: bullet.y - 6,
                   transform: [
                     { rotate: `${Math.atan2(bullet.vy, bullet.vx)}rad` },
                     { scale: ENTITY_VISUAL_SCALE },
@@ -7024,6 +7195,21 @@ const styles = StyleSheet.create({
   enemyHitFlash: {
     tintColor: "#ef4444",
   },
+  enemyStatusLowOpacity: {
+    opacity: 0.24,
+  },
+  enemyBurnStatus: {
+    tintColor: "#ef4444",
+  },
+  enemyPoisonStatus: {
+    tintColor: "#22c55e",
+  },
+  enemyFreezeStatus: {
+    tintColor: "#60a5fa",
+  },
+  enemySlowStatus: {
+    tintColor: "#38bdf8",
+  },
   enemyFenceFlicker: {
     tintColor: "#fff",
   },
@@ -7110,6 +7296,10 @@ const styles = StyleSheet.create({
   },
   enemyDamageNumber: {
     color: "#ff3b30",
+  },
+  criticalDamageNumber: {
+    color: "#facc15",
+    fontWeight: "900",
   },
   consumableDrop: {
     position: "absolute",
@@ -7502,8 +7692,8 @@ const styles = StyleSheet.create({
   },
   bullet: {
     position: "absolute",
-    width: 24,
-    height: 18,
+    width: 16,
+    height: 12,
   },
   grenadeProjectile: {
     position: "absolute",

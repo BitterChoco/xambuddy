@@ -6,6 +6,7 @@ import {
     type PlayerInventory,
 } from "@/constants/player-inventory";
 import {
+    equipWeapon as persistWeaponEquipment,
     getEquippedBuddyName,
     getEquippedOrbSkinName,
     equipBuddy as persistBuddyEquipment,
@@ -13,6 +14,7 @@ import {
     equipOrbSkin as persistOrbSkinEquipment,
     selectSkin as toggleSkinSelection,
 } from "@/screens/loadout/loadout-controller";
+import { getWeaponAssets, type WeaponId } from "@/game/character/weapon/weapon-catalog";
 import { useCallback, useEffect, useState } from "react";
 
 export function useLoadoutEquipment() {
@@ -26,6 +28,7 @@ export function useLoadoutEquipment() {
   );
   const [orbMessage, setOrbMessage] = useState("");
   const [buddyMessage, setBuddyMessage] = useState("");
+  const [weaponMessage, setWeaponMessage] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -117,6 +120,26 @@ export function useLoadoutEquipment() {
     [inventory, inventoryLoaded],
   );
 
+  const equipWeapon = useCallback(
+    async (weaponId: WeaponId) => {
+      try {
+        const result = await persistWeaponEquipment(
+          inventory,
+          inventoryLoaded,
+          weaponId,
+        );
+        if (!result.ok) return;
+        setInventory(result.inventory);
+        setWeaponMessage(`${getWeaponAssets(weaponId).name} equipped.`);
+      } catch {
+        setWeaponMessage(
+          "Could not save your weapon equipment. Please try again.",
+        );
+      }
+    },
+    [inventory, inventoryLoaded],
+  );
+
   const selectSkin = useCallback(
     (heroId: string, skinId: string) => {
       const next = toggleSkinSelection(
@@ -138,9 +161,11 @@ export function useLoadoutEquipment() {
     selectedSkins,
     orbMessage,
     buddyMessage,
+    weaponMessage,
     toggleOrbEquipment,
     equipOrbSkin,
     equipBuddy,
+    equipWeapon,
     selectSkin,
   };
 }
