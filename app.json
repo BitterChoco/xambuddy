@@ -2,7 +2,7 @@
   "expo": {
     "name": "Wild Paw: Bloom Wars",
     "slug": "wild-paw",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "landscape",
     "icon": "./assets/images/icon_1.png",
     "scheme": "wild-paw-bloom-wars",
@@ -10,7 +10,7 @@
     "ios": {
       "icon": "./assets/images/icon_1.png",
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "Wild Paw uses your local network to connect to nearby multiplayer matches.",
+        "NSLocalNetworkUsageDescription": "Allow Wild Paw to host or join nearby multiplayer matches over your local Wi-Fi network.",
         "UISupportedInterfaceOrientations": [
           "UIInterfaceOrientationLandscapeLeft",
           "UIInterfaceOrientationLandscapeRight"

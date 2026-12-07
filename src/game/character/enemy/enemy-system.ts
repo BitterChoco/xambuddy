@@ -17,6 +17,12 @@ export type ShieldTowerObstacle = {
   shieldRemaining: number;
 };
 export type EnemyTowerTarget = { x: number; y: number };
+export type TowerCollisionTarget = {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+};
 export const TOWER_HUNTER_ATTACK_RADIUS = 20;
 export const TOWER_HUNTER_SPAWN_CHANCE = 0.1;
 
@@ -755,6 +761,7 @@ export function advanceBossProjectiles({
   projectiles,
   livingPlayers,
   shieldTowers,
+  towerTargets,
   delta,
   collisionScale,
   getDefenseMultiplier,
@@ -762,6 +769,7 @@ export function advanceBossProjectiles({
   projectiles: BossProjectile[];
   livingPlayers: EnemyTarget[];
   shieldTowers: ShieldTowerObstacle[];
+  towerTargets: TowerCollisionTarget[];
   delta: number;
   collisionScale: number;
   getDefenseMultiplier: (buddyId: string) => number;
@@ -780,6 +788,7 @@ export function advanceBossProjectiles({
     sourceRadius: number;
     trailDirection: -1 | 0 | 1;
   }[] = [];
+  const towerDamage = new Map<number, number>();
 
   for (const projectile of projectiles) {
     const start = { x: projectile.x, y: projectile.y };
@@ -831,7 +840,25 @@ export function advanceBossProjectiles({
       }
     }
 
-    if (shieldHit && (!playerHit || shieldHit.time <= playerHit.time)) {
+    let towerHit: { towerId: number; time: number } | null = null;
+    for (const tower of towerTargets) {
+      const towerRadius = tower.radius + projectile.radius;
+      const startDistance = Math.hypot(start.x - tower.x, start.y - tower.y);
+      const endDistance = Math.hypot(end.x - tower.x, end.y - tower.y);
+      if (startDistance <= towerRadius && endDistance > startDistance) {
+        continue;
+      }
+      const time = getSegmentCircleEntryTime(start, end, tower, towerRadius);
+      if (time !== null && (!towerHit || time < towerHit.time)) {
+        towerHit = { towerId: tower.id, time };
+      }
+    }
+
+    if (
+      shieldHit &&
+      (!playerHit || shieldHit.time <= playerHit.time) &&
+      (!towerHit || shieldHit.time <= towerHit.time)
+    ) {
       const remainingShield =
         remainingShieldByTower.get(shieldHit.towerId) ?? 0;
       const absorbedDamage = Math.min(remainingShield, projectile.damage);
@@ -848,6 +875,15 @@ export function advanceBossProjectiles({
         trailDirection:
           projectile.vx > 0 ? 1 : projectile.vx < 0 ? -1 : 0,
       });
+      hitIds.add(projectile.id);
+      continue;
+    }
+
+    if (towerHit && (!playerHit || towerHit.time <= playerHit.time)) {
+      towerDamage.set(
+        towerHit.towerId,
+        (towerDamage.get(towerHit.towerId) ?? 0) + projectile.damage,
+      );
       hitIds.add(projectile.id);
       continue;
     }
@@ -880,6 +916,10 @@ export function advanceBossProjectiles({
     damageHost,
     damageJoin,
     shieldDamage,
+    towerDamage: Array.from(towerDamage, ([towerId, damage]) => ({
+      towerId,
+      damage,
+    })),
   };
 }
 

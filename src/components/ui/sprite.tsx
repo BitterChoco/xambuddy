@@ -1,5 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Image, ImageStyle, StyleProp, View } from "react-native";
+
+const animationSubscribers = new Map<number, Set<() => void>>();
+const animationTimers = new Map<number, ReturnType<typeof setInterval>>();
+
+function subscribeToAnimation(
+  animationSpeed: number,
+  subscriber: () => void,
+) {
+  let subscribers = animationSubscribers.get(animationSpeed);
+  if (!subscribers) {
+    subscribers = new Set();
+    animationSubscribers.set(animationSpeed, subscribers);
+  }
+  subscribers.add(subscriber);
+
+  if (!animationTimers.has(animationSpeed)) {
+    animationTimers.set(
+      animationSpeed,
+      setInterval(() => {
+        subscribers?.forEach((tick) => tick());
+      }, animationSpeed),
+    );
+  }
+
+  const unsubscribe = () => {
+    subscribers?.delete(subscriber);
+    if (subscribers?.size === 0) {
+      const timer = animationTimers.get(animationSpeed);
+      if (timer !== undefined) clearInterval(timer);
+      animationTimers.delete(animationSpeed);
+      animationSubscribers.delete(animationSpeed);
+    }
+  };
+  return unsubscribe;
+}
 
 /** Sprite rendering component that combines remote/bundled image sources with animation state. */
 interface AnimatedSpriteProps {
@@ -35,7 +70,14 @@ export default function AnimatedSprite({
   onError,
   accessibilityLabel,
 }: AnimatedSpriteProps) {
-  const [frame, setFrame] = useState(0);
+  const animationId = useId();
+  const [frame, setFrame] = useState(() => {
+    let phase = 0;
+    for (const character of animationId) {
+      phase = (phase * 31 + character.charCodeAt(0)) >>> 0;
+    }
+    return phase % totalFrames;
+  });
   const shouldAnimate = isAnimating ?? facing !== 2;
 
   useEffect(() => {
@@ -43,11 +85,9 @@ export default function AnimatedSprite({
       return;
     }
 
-    const interval = setInterval(() => {
+    return subscribeToAnimation(animationSpeed, () => {
       setFrame((prev) => (prev + 1) % totalFrames);
-    }, animationSpeed);
-
-    return () => clearInterval(interval);
+    });
   }, [shouldAnimate, totalFrames, animationSpeed]);
 
   const scale: number = (displaySize ?? 100) / 100;

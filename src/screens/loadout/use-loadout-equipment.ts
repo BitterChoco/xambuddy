@@ -6,6 +6,10 @@ import {
     type PlayerInventory,
 } from "@/constants/player-inventory";
 import {
+  getSelectedHeroId,
+  saveSelectedHeroId,
+} from "@/constants/player-settings";
+import {
     equipWeapon as persistWeaponEquipment,
     getEquippedBuddyName,
     getEquippedOrbSkinName,
@@ -18,7 +22,7 @@ import {
 } from "@/screens/loadout/loadout-controller";
 import { getWeaponAssets, type WeaponId } from "@/game/character/weapon/weapon-catalog";
 import { MAX_EQUIPPED_TOWERS, type TowerId } from "@/game/character/tower/tower-catalog";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useLoadoutEquipment() {
   const [inventory, setInventory] = useState<PlayerInventory>(
@@ -26,6 +30,7 @@ export function useLoadoutEquipment() {
   );
   const [inventoryLoaded, setInventoryLoaded] = useState(false);
   const [selectedHero, setSelectedHero] = useState(DEFAULT_HERO_ID);
+  const [heroMessage, setHeroMessage] = useState("");
   const [selectedSkins, setSelectedSkins] = useState<Record<string, string>>(
     {},
   );
@@ -33,30 +38,80 @@ export function useLoadoutEquipment() {
   const [buddyMessage, setBuddyMessage] = useState("");
   const [weaponMessage, setWeaponMessage] = useState("");
   const [towerMessage, setTowerMessage] = useState("");
+  const selectedHeroRef = useRef(DEFAULT_HERO_ID);
+  const selectedHeroSaveQueue = useRef(Promise.resolve());
+  const mountedRef = useRef(false);
 
   useEffect(() => {
     let mounted = true;
+    mountedRef.current = true;
     const unsubscribe = subscribeToPlayerInventory(setInventory);
     void loadPlayerInventory()
-      .then((loadedInventory) => {
+      .then(async (loadedInventory) => {
         if (!mounted) return;
         setInventory(loadedInventory);
-        setSelectedHero((currentHero) =>
-          loadedInventory.heroes.includes(currentHero)
-            ? currentHero
-            : DEFAULT_HERO_ID,
-        );
+        let savedHeroId: string;
+        try {
+          savedHeroId = await getSelectedHeroId();
+        } catch {
+          if (mounted) {
+            selectedHeroRef.current = DEFAULT_HERO_ID;
+            setSelectedHero(DEFAULT_HERO_ID);
+            setHeroMessage(
+              "Could not load your saved hero selection. Using the default hero.",
+            );
+          }
+          return;
+        }
+        if (!mounted) return;
+        const nextHeroId = loadedInventory.heroes.includes(savedHeroId)
+          ? savedHeroId
+          : DEFAULT_HERO_ID;
+        selectedHeroRef.current = nextHeroId;
+        setSelectedHero(nextHeroId);
+        if (nextHeroId !== savedHeroId) {
+          selectedHeroSaveQueue.current = selectedHeroSaveQueue.current
+            .catch(() => undefined)
+            .then(() => saveSelectedHeroId(nextHeroId))
+            .catch(() => {
+              if (selectedHeroRef.current === nextHeroId && mounted) {
+                setHeroMessage(
+                  "Could not save your selected hero. Please try again.",
+                );
+              }
+            });
+        }
       })
       .catch(() => undefined)
       .finally(() => {
         if (mounted) setInventoryLoaded(true);
       });
-
     return () => {
       mounted = false;
+      mountedRef.current = false;
       unsubscribe();
     };
   }, []);
+
+  const selectHero = useCallback(
+    (heroId: string) => {
+      if (!inventoryLoaded || !inventory.heroes.includes(heroId)) return;
+      selectedHeroRef.current = heroId;
+      setSelectedHero(heroId);
+      setHeroMessage("");
+      selectedHeroSaveQueue.current = selectedHeroSaveQueue.current
+        .catch(() => undefined)
+        .then(() => saveSelectedHeroId(heroId))
+        .catch(() => {
+          if (mountedRef.current && selectedHeroRef.current === heroId) {
+            setHeroMessage(
+              "Could not save your selected hero. Please try again.",
+            );
+          }
+        });
+    },
+    [inventory.heroes, inventoryLoaded],
+  );
 
   const toggleOrbEquipment = useCallback(
     async (playerLevel: number) => {
@@ -212,8 +267,9 @@ export function useLoadoutEquipment() {
     inventory,
     inventoryLoaded,
     selectedHero,
-    setSelectedHero,
+    selectHero,
     selectedSkins,
+    heroMessage,
     orbMessage,
     buddyMessage,
     weaponMessage,

@@ -229,11 +229,12 @@ export function applyTowerStatusEffects(
   tower: TowerRecord,
   includeFreeze = true,
 ) {
+  const { burn, freeze, poison, slow } = tower.bonuses;
   if (
-    !includeFreeze &&
-    (tower.bonuses.burn ?? 0) <= 0 &&
-    (tower.bonuses.poison ?? 0) <= 0 &&
-    (tower.bonuses.slow ?? 0) <= 0
+    (burn ?? 0) <= 0 &&
+    (poison ?? 0) <= 0 &&
+    (slow ?? 0) <= 0 &&
+    (!includeFreeze || freeze === undefined)
   ) {
     return enemy;
   }

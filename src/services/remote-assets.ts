@@ -39,6 +39,10 @@ let availableAssetPaths = new Set<string>();
 let availableAssetEntries = new Map<string, ManifestFile>();
 let availableAssetManifestVersion = "";
 let hasLoadedAssetManifest = false;
+const remoteAssetSources = new Map<
+  string,
+  { readonly uri: string; readonly cacheKey: string }
+>();
 
 function setAvailableManifest(manifest: AssetManifest) {
   availableAssetPaths = new Set(manifest.files.map((entry) => entry.path));
@@ -217,12 +221,15 @@ export function getEnemySpriteAssetSource(enemyPath: string) {
 
 export function getRemoteAssetSource(path: string) {
   const safePath = path.replace(/^\/+/, "");
+  const cachedSource = remoteAssetSources.get(safePath);
+  if (cachedSource) return cachedSource;
+
   const localFile =
     Platform.OS === "web"
       ? null
       : new File(getAssetDirectory(), ...safePath.split("/"));
 
-  return {
+  const source = {
     get uri() {
       if (Platform.OS !== "web") return localFile!.uri;
       const baseUri = `${REMOTE_ASSET_BASE_URL}/${encodePath(safePath)}`;
@@ -235,6 +242,8 @@ export function getRemoteAssetSource(path: string) {
       return `${safePath}:${getAssetRevision(safePath)}`;
     },
   };
+  remoteAssetSources.set(safePath, source);
+  return source;
 }
 
 export async function fetchRemoteAssetJson<T>(path: string): Promise<T> {

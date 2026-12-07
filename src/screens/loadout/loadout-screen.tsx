@@ -41,6 +41,7 @@ type LoadoutScreenProps = {
   ownedHeroes: HeroRecord[];
   selectedHero: string;
   onSelectHero: (heroId: string) => void;
+  heroMessage: string;
   ownedSkins: SkinRecord[];
   selectedSkin: SkinRecord;
   onSelectSkin: (skinId: string) => void;
@@ -207,6 +208,7 @@ export function LoadoutScreen({
   ownedHeroes,
   selectedHero,
   onSelectHero,
+  heroMessage,
   ownedSkins,
   selectedSkin,
   onSelectSkin,
@@ -293,6 +295,7 @@ export function LoadoutScreen({
           ownedHeroes={ownedHeroes}
           selectedHero={selectedHero}
           onSelectHero={onSelectHero}
+          heroMessage={heroMessage}
           ownedSkins={ownedSkins}
           selectedSkin={selectedSkin}
           onSelectSkin={onSelectSkin}

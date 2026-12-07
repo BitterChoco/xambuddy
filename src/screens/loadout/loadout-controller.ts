@@ -18,6 +18,7 @@ import {
   getLocalHostAddresses,
   probeLocalServer,
   startLocalHostServer,
+  stopLocalHostServer,
 } from "@/services/network";
 
 import type { Href } from "expo-router";
@@ -211,7 +212,7 @@ export async function refreshLocalHosts(
   const addresses = Array.from(candidateAddresses);
   const discovered: LocalHost[] = [];
   let nextAddressIndex = 0;
-  const workerCount = Math.min(32, addresses.length);
+  const workerCount = Math.min(8, addresses.length);
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
       while (nextAddressIndex < addresses.length) {
@@ -272,6 +273,17 @@ export async function connectToLocalLobby(
       await startLocalHostServer();
       const hostAddresses = await getLocalHostAddresses();
       const hostIpAddress = hostAddresses[0]?.address ?? "";
+      if (
+        hostIpAddress &&
+        !(await probeLocalServer(hostIpAddress, 1500, 1))
+      ) {
+        const reason = getLastProbeError();
+        stopLocalHostServer();
+        return {
+          pushed: false,
+          message: `Hosting started, but this phone could not reach its own LAN address ${hostIpAddress}:8765${reason ? ` (${reason})` : ""}. Check the active Wi-Fi or hotspot connection and try again.`,
+        };
+      }
       return {
         pushed: true,
         message: hostIpAddress

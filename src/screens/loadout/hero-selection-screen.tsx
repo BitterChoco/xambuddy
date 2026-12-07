@@ -45,6 +45,7 @@ type HeroSelectionScreenProps = {
   ownedHeroes: HeroRecord[];
   selectedHero: string;
   onSelectHero: (heroId: string) => void;
+  heroMessage: string;
   ownedSkins: SkinRecord[];
   selectedSkin: SkinRecord;
   onSelectSkin: (skinId: string) => void;
@@ -102,6 +103,7 @@ export function HeroSelectionScreen({
   ownedHeroes,
   selectedHero,
   onSelectHero,
+  heroMessage,
   ownedSkins,
   selectedSkin,
   onSelectSkin,
@@ -149,6 +151,9 @@ export function HeroSelectionScreen({
     if (selectionTab === "hero") {
       return (
         <View style={styles.heroCollection}>
+          {!!heroMessage && (
+            <Text style={styles.errorMessage}>{heroMessage}</Text>
+          )}
           <View style={styles.heroCollectionSection}>
             <Text style={styles.sectionLabel}>YOUR HEROES</Text>
             <ScrollView
@@ -1191,6 +1196,12 @@ const styles = StyleSheet.create({
   helperText: { color: "#cbd5e1", fontSize: 10, textAlign: "center" },
   statusMessage: {
     color: "#bef264",
+    fontSize: 10,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  errorMessage: {
+    color: "#fca5a5",
     fontSize: 10,
     fontWeight: "700",
     textAlign: "center",

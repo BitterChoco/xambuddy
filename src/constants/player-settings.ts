@@ -1,10 +1,12 @@
 import { storage } from "@/services/storage";
+import { DEFAULT_HERO_ID, HEROES } from "@/constants/game-catalog";
 
 const VIBRATION_ENABLED_KEY = "wild-paw.settings.vibration-enabled";
 const SOUND_EFFECTS_ENABLED_KEY = "wild-paw.settings.sound-effects-enabled";
 const SOUND_EFFECTS_VOLUME_KEY = "wild-paw.settings.sound-effects-volume";
 const MUSIC_VOLUME_KEY = "wild-paw.settings.music-volume";
 const BATTLE_CONTROLS_KEY = "wild-paw.settings.battle-controls";
+const SELECTED_HERO_KEY = "wild-paw.settings.selected-hero";
 const DEFAULT_MUSIC_VOLUME = 0.5;
 const DEFAULT_SOUND_EFFECTS_VOLUME = 0.75;
 const musicVolumeListeners = new Set<(volume: number) => void>();
@@ -56,6 +58,20 @@ export const DEFAULT_BATTLE_CONTROLS: BattleControlSettings = {
   mode: "righty",
   controls: RIGHTY_CONTROL_POSITIONS,
 };
+
+export async function getSelectedHeroId(): Promise<string> {
+  const selectedHeroId = await storage.getItem(SELECTED_HERO_KEY);
+  return (
+    HEROES.find((hero) => hero.id === selectedHeroId)?.id ?? DEFAULT_HERO_ID
+  );
+}
+
+export async function saveSelectedHeroId(heroId: string): Promise<void> {
+  if (!HEROES.some((hero) => hero.id === heroId)) {
+    throw new Error(`Unknown hero ID: ${heroId}`);
+  }
+  await storage.setItem(SELECTED_HERO_KEY, heroId);
+}
 
 export function createBattleControlPreset(
   mode: "lefty" | "righty",

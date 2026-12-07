@@ -40,7 +40,6 @@ import {
   BOSS_WARNING_DURATION,
   MAX_ACTIVE_ENEMIES,
   NORMAL_ENEMY_RADIUS,
-  TOWER_HUNTER_ATTACK_RADIUS,
   TOWER_HUNTER_SPAWN_CHANCE,
   WAVES_PER_ARENA,
   advanceBossProjectiles,
@@ -62,6 +61,7 @@ import {
   type Enemy,
   type EnemyDeathEffect,
   type ShieldTowerObstacle,
+  type TowerCollisionTarget,
   type Vector,
 } from "@/game/character/enemy/enemy-system";
 import {
@@ -585,6 +585,19 @@ function getShieldTowerObstacles(
   });
 }
 
+const TOWER_COLLISION_RADIUS = 20;
+
+function getTowerCollisionTargets(
+  towers: PlacedTower[],
+): TowerCollisionTarget[] {
+  return towers.map((tower) => ({
+    id: tower.id,
+    x: tower.x,
+    y: tower.y,
+    radius: TOWER_COLLISION_RADIUS,
+  }));
+}
+
 function consumeTowerShield(
   tower: PlacedTower,
   damage: number,
@@ -618,10 +631,11 @@ function advanceTowerShieldRecharge(towers: PlacedTower[], delta: number) {
   });
 }
 
-function blockEnemiesAtShieldTowers({
+function blockEnemiesAtTowers({
   enemies,
   previousEnemies,
   shieldTowers,
+  towerTargets,
   livingPlayers,
   delta,
   collisionScale,
@@ -630,6 +644,7 @@ function blockEnemiesAtShieldTowers({
   enemies: Enemy[];
   previousEnemies: Enemy[];
   shieldTowers: ShieldTowerObstacle[];
+  towerTargets: TowerCollisionTarget[];
   livingPlayers: PlayerState[];
   delta: number;
   collisionScale: number;
@@ -642,6 +657,7 @@ function blockEnemiesAtShieldTowers({
   const remainingShieldByTower = new Map(
     shieldTowers.map((tower) => [tower.id, tower.shieldRemaining]),
   );
+  const towerDamageByTower = new Map<number, number>();
   const damageNumbers: DamageNumber[] = [];
   const blockedBossDamage = new Set<"host" | "join">();
   const nextEnemies = enemies.map((enemy) => {
@@ -711,7 +727,66 @@ function blockEnemiesAtShieldTowers({
       }
     }
 
-    if (!towerCollision) return updateShieldDamagePopup(enemy);
+    if (!towerCollision) {
+      let bodyCollision: {
+        tower: TowerCollisionTarget;
+        time: number;
+        radius: number;
+      } | null = null;
+      for (const candidate of towerTargets) {
+        const radius = candidate.radius + enemy.radius * collisionScale;
+        const startDistance = Math.hypot(
+          start.x - candidate.x,
+          start.y - candidate.y,
+        );
+        const endDistance = Math.hypot(
+          end.x - candidate.x,
+          end.y - candidate.y,
+        );
+        if (startDistance <= radius && endDistance > startDistance) continue;
+
+        const time = getSegmentCircleEntryTime(
+          start,
+          end,
+          candidate,
+          radius,
+        );
+        if (time !== null && (!bodyCollision || time < bodyCollision.time)) {
+          bodyCollision = { tower: candidate, time, radius };
+        }
+      }
+
+      if (!bodyCollision) return updateShieldDamagePopup(enemy);
+
+      const { tower, time, radius } = bodyCollision;
+      const contactX = start.x + (end.x - start.x) * time;
+      const contactY = start.y + (end.y - start.y) * time;
+      let directionX = contactX - tower.x;
+      let directionY = contactY - tower.y;
+      let directionLength = Math.hypot(directionX, directionY);
+      if (directionLength === 0) {
+        directionX = end.x - tower.x;
+        directionY = end.y - tower.y;
+        directionLength = Math.hypot(directionX, directionY);
+      }
+      if (directionLength === 0) {
+        directionX = Math.cos(enemy.id);
+        directionY = Math.sin(enemy.id);
+        directionLength = 1;
+      }
+      const damage = Math.max(0, enemy.damage * delta);
+      if (damage > 0) {
+        towerDamageByTower.set(
+          tower.id,
+          (towerDamageByTower.get(tower.id) ?? 0) + damage,
+        );
+      }
+      return updateShieldDamagePopup({
+        ...enemy,
+        x: tower.x + (directionX / directionLength) * (radius + 0.25),
+        y: tower.y + (directionY / directionLength) * (radius + 0.25),
+      });
+    }
 
     const { tower, time, radius } = towerCollision;
     let contactX = start.x + (end.x - start.x) * time;
@@ -781,6 +856,10 @@ function blockEnemiesAtShieldTowers({
   return {
     enemies: nextEnemies,
     shieldDamage: Array.from(shieldDamageByTower, ([towerId, damage]) => ({
+      towerId,
+      damage,
+    })),
+    towerDamage: Array.from(towerDamageByTower, ([towerId, damage]) => ({
       towerId,
       damage,
     })),
@@ -4534,6 +4613,7 @@ export function SurvivalGame({
         .filter((effect) => effect.life > 0);
       let bossDamageHost = 0;
       let bossDamageJoin = 0;
+      const bossAreaImpacts: { x: number; y: number; damage: number }[] = [];
       let bossDefeatedThisTick = false;
 
       if (bossPhase === "warning") {
@@ -4635,6 +4715,11 @@ export function SurvivalGame({
                   else bossDamageJoin += damage;
                 }
               }
+              bossAreaImpacts.push({
+                x: target.x,
+                y: target.y,
+                damage: config.areaDamage,
+              });
             }
             bossAttackPhase = "cooldown";
             bossAttackTimer = 1.65;
@@ -4773,6 +4858,82 @@ export function SurvivalGame({
           );
         });
       };
+      const applyTowerHealthDamage = (
+        impacts: { towerId: number; damage: number }[],
+      ) => {
+        if (impacts.length === 0) return;
+        const damageByTower = new Map<number, number>();
+        for (const impact of impacts) {
+          damageByTower.set(
+            impact.towerId,
+            (damageByTower.get(impact.towerId) ?? 0) + impact.damage,
+          );
+        }
+        const damagedTowers = towers.map((tower) => {
+          const healthDamage = damageByTower.get(tower.id) ?? 0;
+          if (healthDamage <= 0) return tower;
+          return {
+            ...tower,
+            health: Math.max(0, tower.health - healthDamage),
+            healthHitFlashTimer:
+              (tower.healthHitFlashTimer ?? 0) <= 0
+                ? 0.32
+                : tower.healthHitFlashTimer,
+          };
+        });
+        const destroyedTowers = damagedTowers.filter(
+          (tower) => tower.health <= 0,
+        );
+        towers = damagedTowers.filter((tower) => tower.health > 0);
+        for (const destroyedTower of destroyedTowers) {
+          const towerRecord = getTowerById(destroyedTower.towerId);
+          towerSlotStates = setTowerSlotState(towerSlotStates, {
+            ownerId: destroyedTower.ownerId,
+            slot: destroyedTower.slot,
+            health: towerRecord?.health ?? destroyedTower.maxHealth,
+            cooldown: towerRecord?.cooldown ?? 0,
+          });
+          towerActions = towerActions.filter(
+            (towerAction) =>
+              towerAction.playerId !== destroyedTower.ownerId ||
+              towerAction.slot !== destroyedTower.slot,
+          );
+        }
+        if (destroyedTowers.length > 0) {
+          message = "A tower was destroyed!";
+        }
+      };
+      const bossAreaShieldDamage: { towerId: number; damage: number }[] = [];
+      const bossAreaHealthDamage: { towerId: number; damage: number }[] = [];
+      for (const impact of bossAreaImpacts) {
+        for (const tower of towers) {
+          const towerRecord = getTowerById(tower.towerId);
+          if (
+            !towerRecord ||
+            Math.hypot(tower.x - impact.x, tower.y - impact.y) >
+              BOSS_AREA_RADIUS + TOWER_COLLISION_RADIUS
+          ) {
+            continue;
+          }
+          const hasActiveShield =
+            tower.shieldRemaining > 0 && tower.shieldRechargeTimer <= 0;
+          if (
+            hasActiveShield &&
+            Math.hypot(tower.x - impact.x, tower.y - impact.y) <=
+              BOSS_AREA_RADIUS + towerRecord.range
+          ) {
+            bossAreaShieldDamage.push({
+              towerId: tower.id,
+              damage: impact.damage,
+            });
+          } else {
+            bossAreaHealthDamage.push({
+              towerId: tower.id,
+              damage: impact.damage,
+            });
+          }
+        }
+      }
       bossDashHasHit = enemyPositionUpdate.dashHasHit;
       bossDamageHost += enemyPositionUpdate.bossDamageHost;
       bossDamageJoin += enemyPositionUpdate.bossDamageJoin;
@@ -4788,10 +4949,11 @@ export function SurvivalGame({
         }
       }
 
-      const enemyShieldUpdate = blockEnemiesAtShieldTowers({
+      const enemyShieldUpdate = blockEnemiesAtTowers({
         enemies,
         previousEnemies: previous.enemies,
         shieldTowers: getShieldTowerObstacles(towers),
+        towerTargets: getTowerCollisionTargets(towers),
         livingPlayers,
         delta,
         collisionScale: ENTITY_VISUAL_SCALE,
@@ -4806,11 +4968,13 @@ export function SurvivalGame({
         bossDamageJoin = 0;
       }
       applyTowerShieldDamage(enemyShieldUpdate.shieldDamage);
+      applyTowerHealthDamage(enemyShieldUpdate.towerDamage);
 
       const projectileUpdate = advanceBossProjectiles({
         projectiles: bossProjectiles,
         livingPlayers,
         shieldTowers: getShieldTowerObstacles(towers),
+        towerTargets: getTowerCollisionTargets(towers),
         delta,
         collisionScale: ENTITY_VISUAL_SCALE,
         getDefenseMultiplier: (buddyId) =>
@@ -4819,7 +4983,12 @@ export function SurvivalGame({
       bossProjectiles = projectileUpdate.projectiles;
       bossDamageHost += projectileUpdate.damageHost;
       bossDamageJoin += projectileUpdate.damageJoin;
-      applyTowerShieldDamage(projectileUpdate.shieldDamage);
+      applyTowerShieldDamage([
+        ...projectileUpdate.shieldDamage,
+        ...bossAreaShieldDamage,
+      ]);
+      applyTowerHealthDamage(projectileUpdate.towerDamage);
+      applyTowerHealthDamage(bossAreaHealthDamage);
 
       let bullets = previous.bullets
         .map((bullet) => ({
@@ -5216,67 +5385,6 @@ export function SurvivalGame({
         if (guestOrbAttack.beam) orbBeams.push(guestOrbAttack.beam);
         if (guestOrbAttack.deathEffect) {
           enemyDeathEffects.push(guestOrbAttack.deathEffect);
-        }
-      }
-
-      const towerHunterDamage = new Map<number, number>();
-      for (const enemy of enemies) {
-        if (!enemy.isTowerHunter || towers.length === 0) continue;
-        const target = towers.reduce((closest, candidate) =>
-          Math.hypot(candidate.x - enemy.x, candidate.y - enemy.y) <
-          Math.hypot(closest.x - enemy.x, closest.y - enemy.y)
-            ? candidate
-            : closest,
-        );
-        const targetHasActiveShield =
-          target.shieldRemaining > 0 && target.shieldRechargeTimer <= 0;
-        const targetDistance = Math.hypot(
-          target.x - enemy.x,
-          target.y - enemy.y,
-        );
-        const attackRange =
-          TOWER_HUNTER_ATTACK_RADIUS +
-          enemy.radius * ENTITY_VISUAL_SCALE;
-        if (targetHasActiveShield || targetDistance > attackRange) {
-          continue;
-        }
-        towerHunterDamage.set(
-          target.id,
-          (towerHunterDamage.get(target.id) ?? 0) + enemy.damage * delta,
-        );
-      }
-      if (towerHunterDamage.size > 0) {
-        const damagedTowers = towers.map((tower) => {
-          const healthDamage = towerHunterDamage.get(tower.id) ?? 0;
-          return {
-            ...tower,
-            health: Math.max(0, tower.health - healthDamage),
-            healthHitFlashTimer:
-              healthDamage > 0 && (tower.healthHitFlashTimer ?? 0) <= 0
-                ? 0.32
-                : tower.healthHitFlashTimer,
-          };
-        });
-        const destroyedTowers = damagedTowers.filter(
-          (tower) => tower.health <= 0,
-        );
-        towers = damagedTowers.filter((tower) => tower.health > 0);
-        for (const destroyedTower of destroyedTowers) {
-          const towerRecord = getTowerById(destroyedTower.towerId);
-          towerSlotStates = setTowerSlotState(towerSlotStates, {
-            ownerId: destroyedTower.ownerId,
-            slot: destroyedTower.slot,
-            health: towerRecord?.health ?? destroyedTower.maxHealth,
-            cooldown: towerRecord?.cooldown ?? 0,
-          });
-          towerActions = towerActions.filter(
-            (towerAction) =>
-              towerAction.playerId !== destroyedTower.ownerId ||
-              towerAction.slot !== destroyedTower.slot,
-          );
-        }
-        if (destroyedTowers.length > 0) {
-          message = "A tower was destroyed!";
         }
       }
 
@@ -5818,7 +5926,7 @@ export function SurvivalGame({
 
     movementRef.current = nextVector;
     const now = Date.now();
-    if (now - lastJoystickVisualUpdateRef.current >= 1000 / 60) {
+    if (now - lastJoystickVisualUpdateRef.current >= 1000 / 30) {
       lastJoystickVisualUpdateRef.current = now;
       setJoystick({ ...nextVector, active: true });
     }
