@@ -5,9 +5,20 @@
 
 import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
 import type { EnemyStatusEffects } from "@/game/modes/survival/survival-types";
+import { getSegmentCircleEntryTime } from "@/game/modes/survival/survival-math";
 import { getRemoteAssetSource, hasRemoteAsset } from "@/services/assets";
 
 export type Vector = { x: number; y: number };
+export type ShieldTowerObstacle = {
+  id: number;
+  x: number;
+  y: number;
+  range: number;
+  shieldRemaining: number;
+};
+export type EnemyTowerTarget = { x: number; y: number };
+export const TOWER_HUNTER_ATTACK_RADIUS = 20;
+export const TOWER_HUNTER_SPAWN_CHANCE = 0.1;
 
 export type Enemy = {
   id: number;
@@ -21,6 +32,7 @@ export type Enemy = {
   damage: number;
   color: string;
   isBoss: boolean;
+  isTowerHunter?: boolean;
   level?: number;
   bulletImpactTimer?: number;
   bulletImpactWeaponId?: WeaponId;
@@ -32,7 +44,10 @@ export type Enemy = {
   hitFlashTimer?: number;
   knockbackX?: number;
   knockbackY?: number;
+  towerShieldDamagePopupTimer?: number;
+  towerShieldDamagePopupAmount?: number;
   statusEffects?: EnemyStatusEffects;
+  towerFreezeCooldowns?: Record<string, number>;
 };
 
 export type EnemyDeathEffect = {
@@ -79,6 +94,9 @@ export type BossProjectile = {
   damage: number;
   life: number;
   color: string;
+  sourceX?: number;
+  sourceY?: number;
+  sourceRadius?: number;
 };
 
 export type BossAreaEffect = {
@@ -326,12 +344,18 @@ export function applyEnemyHit(enemy: Enemy, source: Vector, strength = 130) {
   };
 }
 
-export function makeEnemy(wave: number, id: number): Enemy {
-  const isBoss = wave > 1 && wave % 3 === 0 && Math.random() > 0.6;
+export function makeEnemy(
+  wave: number,
+  id: number,
+  options: { towerHunter?: boolean } = {},
+): Enemy {
+  const isTowerHunter = options.towerHunter ?? false;
+  const isBoss =
+    !isTowerHunter && wave > 1 && wave % 3 === 0 && Math.random() > 0.6;
   const bossBonus = isBoss ? 2.8 : 1;
   const level = getEnemyLevel(wave);
   const levelHealthMultiplier = 1 + (level - 1) * ENEMY_HEALTH_PER_LEVEL;
-  const radius = isBoss ? 34 : NORMAL_ENEMY_RADIUS;
+  const radius = isBoss ? 34 : isTowerHunter ? 24 : NORMAL_ENEMY_RADIUS;
   const side = Math.floor(Math.random() * 4);
   let x = 0;
   let y = 0;
@@ -357,17 +381,27 @@ export function makeEnemy(wave: number, id: number): Enemy {
 
   return {
     id,
-    imageAsset: getRandomEnemyImageAsset(isBoss ? "elite" : "weak"),
+    imageAsset: getRandomEnemyImageAsset(
+      isBoss || isTowerHunter ? "elite" : "weak",
+    ),
     x,
     y,
     radius,
-    health: (isBoss ? 140 : 28) * bossBonus * levelHealthMultiplier,
-    maxHealth: (isBoss ? 140 : 28) * bossBonus * levelHealthMultiplier,
-    speed: (isBoss ? 18 : 30) * bossBonus,
-    damage: isBoss ? 14 : 8,
-    color: isBoss ? "#f97316" : "#34d399",
+    health:
+      (isBoss ? 140 : isTowerHunter ? 90 : 28) *
+      bossBonus *
+      levelHealthMultiplier,
+    maxHealth:
+      (isBoss ? 140 : isTowerHunter ? 90 : 28) *
+      bossBonus *
+      levelHealthMultiplier,
+    speed: (isBoss ? 18 : isTowerHunter ? 26 : 30) * bossBonus,
+    damage: isBoss ? 14 : isTowerHunter ? 18 : 8,
+    color: isBoss ? "#f97316" : isTowerHunter ? "#c084fc" : "#34d399",
     isBoss,
+    isTowerHunter,
     level,
+    ...(isTowerHunter ? { scoreReward: 30 } : {}),
   };
 }
 
@@ -458,6 +492,7 @@ export function distanceToSegment(point: Vector, start: Vector, end: Vector) {
 export function advanceEnemyPositions({
   enemies,
   livingPlayers,
+  towerTargets,
   delta,
   collisionScale,
   bossPhase,
@@ -476,6 +511,7 @@ export function advanceEnemyPositions({
 }: {
   enemies: Enemy[];
   livingPlayers: EnemyTarget[];
+  towerTargets: EnemyTowerTarget[];
   delta: number;
   collisionScale: number;
   bossPhase: BossPhase;
@@ -659,20 +695,32 @@ export function advanceEnemyPositions({
         ? candidate
         : closest,
     );
-    const target = isInsideArenaFence(enemy, enemy.radius)
-      ? playerTarget
-      : {
-          x: clampEnemyValue(
-            enemy.x,
-            ARENA_FENCE_PADDING + enemy.radius,
-            ARENA_WIDTH - ARENA_FENCE_PADDING - enemy.radius,
-          ),
-          y: clampEnemyValue(
-            enemy.y,
-            ARENA_FENCE_PADDING + enemy.radius,
-            ARENA_HEIGHT - ARENA_FENCE_PADDING - enemy.radius,
-          ),
-        };
+    const towerTarget = enemy.isTowerHunter
+      ? towerTargets.reduce<EnemyTowerTarget | null>((closest, candidate) => {
+          if (!closest) return candidate;
+          return Math.hypot(candidate.x - enemy.x, candidate.y - enemy.y) <
+            Math.hypot(closest.x - enemy.x, closest.y - enemy.y)
+            ? candidate
+            : closest;
+        }, null)
+      : null;
+    const enemyInsideFence = isInsideArenaFence(enemy, enemy.radius);
+    const target =
+      towerTarget ??
+      (enemyInsideFence
+        ? playerTarget
+        : {
+            x: clampEnemyValue(
+              enemy.x,
+              ARENA_FENCE_PADDING + enemy.radius,
+              ARENA_WIDTH - ARENA_FENCE_PADDING - enemy.radius,
+            ),
+            y: clampEnemyValue(
+              enemy.y,
+              ARENA_FENCE_PADDING + enemy.radius,
+              ARENA_HEIGHT - ARENA_FENCE_PADDING - enemy.radius,
+            ),
+          });
     const dx = target.x - enemy.x;
     const dy = target.y - enemy.y;
     const distance = Math.hypot(dx, dy) || 1;
@@ -684,8 +732,15 @@ export function advanceEnemyPositions({
         ? (enemy.statusEffects?.slow?.speedReduction ?? 0)
         : 0;
     const movementSpeed = Math.max(0, enemy.speed - speedReduction);
-    const newX = enemy.x + (dx / distance) * movementSpeed * delta;
-    const newY = enemy.y + (dy / distance) * movementSpeed * delta;
+    const attackDistance = enemyInsideFence && towerTarget
+      ? TOWER_HUNTER_ATTACK_RADIUS + enemy.radius * collisionScale
+      : 0;
+    const travelDistance = Math.min(
+      movementSpeed * delta,
+      Math.max(0, distance - attackDistance),
+    );
+    const newX = enemy.x + (dx / distance) * travelDistance;
+    const newY = enemy.y + (dy / distance) * travelDistance;
     return applyHitMotion({
       ...enemy,
       x: newX,
@@ -699,12 +754,14 @@ export function advanceEnemyPositions({
 export function advanceBossProjectiles({
   projectiles,
   livingPlayers,
+  shieldTowers,
   delta,
   collisionScale,
   getDefenseMultiplier,
 }: {
   projectiles: BossProjectile[];
   livingPlayers: EnemyTarget[];
+  shieldTowers: ShieldTowerObstacle[];
   delta: number;
   collisionScale: number;
   getDefenseMultiplier: (buddyId: string) => number;
@@ -712,6 +769,17 @@ export function advanceBossProjectiles({
   let damageHost = 0;
   let damageJoin = 0;
   const hitIds = new Set<number>();
+  const remainingShieldByTower = new Map(
+    shieldTowers.map((tower) => [tower.id, tower.shieldRemaining]),
+  );
+  const shieldDamage: {
+    towerId: number;
+    damage: number;
+    sourceX: number;
+    sourceY: number;
+    sourceRadius: number;
+    trailDirection: -1 | 0 | 1;
+  }[] = [];
 
   for (const projectile of projectiles) {
     const start = { x: projectile.x, y: projectile.y };
@@ -729,20 +797,71 @@ export function advanceBossProjectiles({
         ? projectile.target.y
         : projectile.y + projectile.vy * travelDistance,
     };
-    for (const candidate of livingPlayers) {
-      if (
-        distanceToSegment(candidate, start, end) <=
-        (projectile.radius + candidate.radius * 1.3) * collisionScale
-      ) {
-        const damage =
-          projectile.damage * getDefenseMultiplier(candidate.buddyId);
-        if (candidate.id === "host") damageHost += damage;
-        else damageJoin += damage;
-        hitIds.add(projectile.id);
-        break;
+
+    let shieldHit: { towerId: number; time: number } | null = null;
+    for (const tower of shieldTowers) {
+      if ((remainingShieldByTower.get(tower.id) ?? 0) <= 0) continue;
+      const shieldRadius = tower.range + projectile.radius;
+      const startDistance = Math.hypot(start.x - tower.x, start.y - tower.y);
+      const endDistance = Math.hypot(end.x - tower.x, end.y - tower.y);
+      if (startDistance <= shieldRadius && endDistance > startDistance) {
+        continue;
+      }
+      const time = getSegmentCircleEntryTime(
+        start,
+        end,
+        tower,
+        shieldRadius,
+      );
+      if (time !== null && (!shieldHit || time < shieldHit.time)) {
+        shieldHit = { towerId: tower.id, time };
       }
     }
-    if (hitIds.has(projectile.id)) continue;
+
+    let playerHit: { candidate: EnemyTarget; time: number } | null = null;
+    for (const candidate of livingPlayers) {
+      const time = getSegmentCircleEntryTime(
+        start,
+        end,
+        candidate,
+        (projectile.radius + candidate.radius * 1.3) * collisionScale,
+      );
+      if (time !== null && (!playerHit || time < playerHit.time)) {
+        playerHit = { candidate, time };
+      }
+    }
+
+    if (shieldHit && (!playerHit || shieldHit.time <= playerHit.time)) {
+      const remainingShield =
+        remainingShieldByTower.get(shieldHit.towerId) ?? 0;
+      const absorbedDamage = Math.min(remainingShield, projectile.damage);
+      remainingShieldByTower.set(
+        shieldHit.towerId,
+        remainingShield - absorbedDamage,
+      );
+      shieldDamage.push({
+        towerId: shieldHit.towerId,
+        damage: absorbedDamage,
+        sourceX: projectile.sourceX ?? projectile.x,
+        sourceY: projectile.sourceY ?? projectile.y,
+        sourceRadius: projectile.sourceRadius ?? projectile.radius,
+        trailDirection:
+          projectile.vx > 0 ? 1 : projectile.vx < 0 ? -1 : 0,
+      });
+      hitIds.add(projectile.id);
+      continue;
+    }
+
+    if (playerHit) {
+      const damage =
+        projectile.damage *
+        getDefenseMultiplier(playerHit.candidate.buddyId);
+      if (playerHit.candidate.id === "host") damageHost += damage;
+      else damageJoin += damage;
+      hitIds.add(projectile.id);
+      continue;
+    }
+
     projectile.x = end.x;
     projectile.y = end.y;
     if (
@@ -760,6 +879,7 @@ export function advanceBossProjectiles({
     projectiles: projectiles.filter((projectile) => !hitIds.has(projectile.id)),
     damageHost,
     damageJoin,
+    shieldDamage,
   };
 }
 

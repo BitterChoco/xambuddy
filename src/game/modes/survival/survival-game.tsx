@@ -25,6 +25,7 @@ import {
   getSoundEffectsVolume,
   getVibrationEnabled,
   subscribeToSoundEffectsVolume,
+  type BattleControlId,
   type BattleControlSettings,
 } from "@/constants/player-settings";
 import { getBuddy, getBuddyBonus } from "@/game/character/buddy/buddy-catalog";
@@ -39,6 +40,8 @@ import {
   BOSS_WARNING_DURATION,
   MAX_ACTIVE_ENEMIES,
   NORMAL_ENEMY_RADIUS,
+  TOWER_HUNTER_ATTACK_RADIUS,
+  TOWER_HUNTER_SPAWN_CHANCE,
   WAVES_PER_ARENA,
   advanceBossProjectiles,
   advanceEnemyPositions,
@@ -58,12 +61,18 @@ import {
   type BossProjectile,
   type Enemy,
   type EnemyDeathEffect,
+  type ShieldTowerObstacle,
   type Vector,
 } from "@/game/character/enemy/enemy-system";
 import {
   DEFAULT_ORB_SKIN_ID,
   getOrbSkin,
 } from "@/game/character/orb/orb-catalog";
+import {
+  getTowerById,
+  type TowerId,
+  type TowerRecord,
+} from "@/game/character/tower/tower-catalog";
 import {
   DEFAULT_WEAPON_ID,
   getWeaponAssets,
@@ -73,20 +82,22 @@ import {
   getNormalLevelForWave,
   getNormalWave,
 } from "@/game/modes/survival/levels/normal";
+import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import { SurvivalArenaFrame } from "@/game/modes/survival/survival-arena-frame";
 import {
   advanceEnemyStatusEffects,
   advanceGrenadeProjectiles,
-  applyWeaponStatusEffects,
   applyPowerUp,
+  applyTowerStatusEffects,
+  applyWeaponStatusEffects,
   createPowerUpChoices,
   getActiveBuffs,
   getEffectiveFireCooldown,
   getEffectivePlayerSpeed,
   normalize,
+  TOWER_EFFECT_TICK_INTERVAL,
   type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
-import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import {
   AUTO_AIM_RANGE,
   BOSS_ADD_COUNT,
@@ -119,8 +130,8 @@ import {
   ORB_BEAM_DURATION,
   ORB_FLOAT_DISTANCE,
   ORB_FLOAT_SPEED,
-  PLAYER_HURT_SOUND_COOLDOWN_MS,
   PLAYER_BASE_DAMAGE,
+  PLAYER_HURT_SOUND_COOLDOWN_MS,
   PLAYER_RADIUS,
   PLAYER_SPEED,
   RAPID_FIRE_DURATION,
@@ -137,7 +148,11 @@ import {
   advanceItemDrops,
   makeEnemyDrops,
 } from "@/game/modes/survival/survival-drops";
-import { clamp } from "@/game/modes/survival/survival-math";
+import {
+  clamp,
+  getEntityDepthIndex,
+  getSegmentCircleEntryTime,
+} from "@/game/modes/survival/survival-math";
 import {
   SurvivalPowerUpOverlay,
   SurvivalWarpOverlay,
@@ -154,10 +169,13 @@ import type {
   DamageNumber,
   GameState,
   OrbBeam,
+  PlacedTower,
   PlayerInput,
   PlayerState,
   PowerUpChoice,
   PowerUpId,
+  TowerAction,
+  TowerSlotState,
 } from "@/game/modes/survival/survival-types";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import { useSurvivalLoop } from "@/game/modes/survival/use-survival-loop";
@@ -191,6 +209,39 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const MULTIPLAYER_SOCKET_OPEN = 1;
+const TOWER_REMOVAL_RANGE = 30;
+const TOWER_ACTION_DURATION = 1;
+const TOWER_FREEZE_REAPPLY_COOLDOWN = 0.5;
+const TOWER_RANGE_PREVIEW_COLORS = {
+  burn: {
+    borderColor: "rgba(251, 146, 60, 0.95)",
+    backgroundColor: "rgba(249, 115, 22, 0.055)",
+  },
+  default: {
+    borderColor: "rgba(148, 163, 184, 0.9)",
+    backgroundColor: "rgba(148, 163, 184, 0.055)",
+  },
+  freeze: {
+    borderColor: "rgba(125, 211, 252, 0.95)",
+    backgroundColor: "rgba(56, 189, 248, 0.055)",
+  },
+  heal: {
+    borderColor: "rgba(74, 222, 128, 0.95)",
+    backgroundColor: "rgba(34, 197, 94, 0.055)",
+  },
+  poison: {
+    borderColor: "rgba(192, 132, 252, 0.95)",
+    backgroundColor: "rgba(168, 85, 247, 0.055)",
+  },
+  shield: {
+    borderColor: "rgba(96, 165, 250, 0.95)",
+    backgroundColor: "rgba(59, 130, 246, 0.055)",
+  },
+  slow: {
+    borderColor: "rgba(250, 204, 21, 0.95)",
+    backgroundColor: "rgba(234, 179, 8, 0.055)",
+  },
+} as const;
 const essenceImage = getRemoteAssetSource("game/icons/essence_1.png");
 const heartImage = getRemoteAssetSource("game/icons/health_1.png");
 const bootsFastImage = getRemoteAssetSource("game/icons/boots_fast_1.png");
@@ -228,6 +279,60 @@ const playerHurtSounds = [
 const bossLaughSound = getRemoteAssetSource(
   "game/sound/enemy_laugh_boss_1.mp3",
 );
+
+function getTowerRangePreviewColors(tower: TowerRecord) {
+  const bonuses = tower.bonuses;
+  if ((bonuses.heal ?? 0) > 0) return TOWER_RANGE_PREVIEW_COLORS.heal;
+  if ((bonuses.shield ?? 0) > 0) return TOWER_RANGE_PREVIEW_COLORS.shield;
+  if ((bonuses.burn ?? 0) > 0) return TOWER_RANGE_PREVIEW_COLORS.burn;
+  if (bonuses.freeze !== undefined) return TOWER_RANGE_PREVIEW_COLORS.freeze;
+  if ((bonuses.poison ?? 0) > 0) return TOWER_RANGE_PREVIEW_COLORS.poison;
+  if ((bonuses.slow ?? 0) > 0) return TOWER_RANGE_PREVIEW_COLORS.slow;
+  return TOWER_RANGE_PREVIEW_COLORS.default;
+}
+
+function getTowerEffectParticles(
+  towerId: number,
+  range: number,
+  animationTime: number,
+) {
+  const particleCount = 6;
+  const particleLifetime = 1.8;
+  const particleSize = 12;
+
+  return Array.from({ length: particleCount }, (_, index) => {
+    const particleTime =
+      animationTime + (index * particleLifetime) / particleCount + (towerId % 13) * 0.11;
+    const cycle = Math.floor(particleTime / particleLifetime);
+    const progress = (particleTime % particleLifetime) / particleLifetime;
+    const randomValue = (salt: number) => {
+      const value =
+        Math.sin(
+          ((towerId % 1000) + 1) * 127.1 +
+            (cycle * particleCount + index + salt) * 311.7,
+        ) * 43758.5453;
+      return value - Math.floor(value);
+    };
+    const angle = randomValue(0) * Math.PI * 2;
+    const distance =
+      Math.sqrt(randomValue(1)) * Math.max(0, range - particleSize);
+    const riseDistance = 16 + randomValue(2) * 24;
+
+    return {
+      left:
+        range +
+        Math.cos(angle) * distance -
+        particleSize / 2,
+      top:
+        range +
+        Math.sin(angle) * distance -
+        particleSize / 2 -
+        riseDistance * progress,
+      opacity: 0.8 * (1 - progress),
+      scale: 0.65 + progress * 0.35,
+    };
+  });
+}
 
 function getWaveEnemyCount(wave: number) {
   return getNormalWave(wave)?.enemyCount ?? getBaseWaveEnemyCount(wave);
@@ -346,7 +451,13 @@ function isPlayerWeaponBehindSprite(player: PlayerState) {
   return direction.y < 0 && Math.abs(direction.y) > Math.abs(direction.x);
 }
 
-function PlayerWeapon({ player }: { player: PlayerState }) {
+function PlayerHeldItem({
+  player,
+  image,
+}: {
+  player: PlayerState;
+  image?: ReturnType<typeof getRemoteAssetSource>;
+}) {
   const weapon = getWeaponAssets(player.equippedWeaponId);
   const direction = getPlayerWeaponDirection(player);
   const isVertical = Math.abs(direction.y) > Math.abs(direction.x);
@@ -378,7 +489,7 @@ function PlayerWeapon({ player }: { player: PlayerState }) {
       }}
     >
       <Image
-        source={weapon.weaponImage}
+        source={image ?? weapon.weaponImage}
         contentFit="contain"
         style={{
           width: "100%",
@@ -417,6 +528,7 @@ function PlayerAfterimages({ player }: { player: PlayerState }) {
               width: player.radius * 2.6,
               height: player.radius * 2.6,
               opacity: afterimage.opacity,
+              zIndex: getEntityDepthIndex(afterimage.y, player.radius),
             },
           ]}
         >
@@ -445,6 +557,236 @@ function getArenaBackground(wave: number) {
         Math.floor(Math.max(0, wave - 1) / WAVES_PER_ARENA) %
           arenaBackgrounds.length
       ];
+}
+
+function getShieldTowerObstacles(
+  towers: PlacedTower[],
+): ShieldTowerObstacle[] {
+  return towers.flatMap((tower) => {
+    const record = getTowerById(tower.towerId);
+    if (
+      !record ||
+      (record.bonuses.shield ?? 0) <= 0 ||
+      tower.shieldRemaining <= 0 ||
+      tower.shieldRechargeTimer > 0
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        id: tower.id,
+        x: tower.x,
+        y: tower.y,
+        range: record.range,
+        shieldRemaining: tower.shieldRemaining,
+      },
+    ];
+  });
+}
+
+function consumeTowerShield(
+  tower: PlacedTower,
+  damage: number,
+  rechargeDuration: number,
+): PlacedTower {
+  const shieldRemaining = Math.max(0, tower.shieldRemaining - damage);
+  const shieldWasDepleted =
+    tower.shieldRemaining > 0 && shieldRemaining === 0;
+  return {
+    ...tower,
+    shieldRemaining,
+    shieldRechargeTimer: shieldWasDepleted
+      ? rechargeDuration
+      : tower.shieldRechargeTimer,
+  };
+}
+
+function advanceTowerShieldRecharge(towers: PlacedTower[], delta: number) {
+  return towers.map((tower) => {
+    if (tower.shieldRechargeTimer <= 0) return tower;
+    const shieldRechargeTimer = Math.max(0, tower.shieldRechargeTimer - delta);
+    if (shieldRechargeTimer > 0) {
+      return { ...tower, shieldRechargeTimer };
+    }
+
+    return {
+      ...tower,
+      shieldRemaining: getTowerById(tower.towerId)?.bonuses.shield ?? 0,
+      shieldRechargeTimer: 0,
+    };
+  });
+}
+
+function blockEnemiesAtShieldTowers({
+  enemies,
+  previousEnemies,
+  shieldTowers,
+  livingPlayers,
+  delta,
+  collisionScale,
+  bossDashActive,
+}: {
+  enemies: Enemy[];
+  previousEnemies: Enemy[];
+  shieldTowers: ShieldTowerObstacle[];
+  livingPlayers: PlayerState[];
+  delta: number;
+  collisionScale: number;
+  bossDashActive: boolean;
+}) {
+  const previousEnemiesById = new Map(
+    previousEnemies.map((enemy) => [enemy.id, enemy]),
+  );
+  const shieldDamageByTower = new Map<number, number>();
+  const remainingShieldByTower = new Map(
+    shieldTowers.map((tower) => [tower.id, tower.shieldRemaining]),
+  );
+  const damageNumbers: DamageNumber[] = [];
+  const blockedBossDamage = new Set<"host" | "join">();
+  const nextEnemies = enemies.map((enemy) => {
+    const previousEnemy = previousEnemiesById.get(enemy.id) ?? enemy;
+    const start = { x: previousEnemy.x, y: previousEnemy.y };
+    const end = { x: enemy.x, y: enemy.y };
+    let shieldDamagePopupTimer = enemy.towerShieldDamagePopupTimer ?? 0;
+    let shieldDamagePopupAmount = enemy.towerShieldDamagePopupAmount ?? 0;
+    const updateShieldDamagePopup = (
+      nextEnemy: Enemy,
+      damage = 0,
+    ): Enemy => {
+      if (damage > 0) {
+        shieldDamagePopupAmount += damage;
+        if (shieldDamagePopupTimer <= 0) shieldDamagePopupTimer = 0.35;
+      }
+      if (shieldDamagePopupTimer > 0) {
+        shieldDamagePopupTimer = Math.max(0, shieldDamagePopupTimer - delta);
+      }
+      if (shieldDamagePopupAmount > 0 && shieldDamagePopupTimer <= 0) {
+        const horizontalMovement = end.x - start.x;
+        damageNumbers.push({
+          id: Date.now() + Math.random(),
+          x: nextEnemy.x,
+          y: nextEnemy.y - nextEnemy.radius - 12,
+          amount: Math.round(shieldDamagePopupAmount),
+          life: 0.75,
+          trailDirection:
+            Math.abs(horizontalMovement) > 0.05
+              ? horizontalMovement > 0
+                ? 1
+                : -1
+              : 0,
+          target: "shield",
+        });
+        shieldDamagePopupAmount = 0;
+      }
+      if (
+        shieldDamagePopupTimer === 0 &&
+        shieldDamagePopupAmount === 0 &&
+        !enemy.towerShieldDamagePopupTimer &&
+        !enemy.towerShieldDamagePopupAmount
+      ) {
+        return nextEnemy;
+      }
+      return {
+        ...nextEnemy,
+        towerShieldDamagePopupTimer: shieldDamagePopupTimer,
+        towerShieldDamagePopupAmount: shieldDamagePopupAmount,
+      };
+    };
+    let towerCollision: {
+      tower: ShieldTowerObstacle;
+      time: number;
+      radius: number;
+    } | null = null;
+
+    for (const tower of shieldTowers) {
+      const radius = tower.range + enemy.radius * collisionScale;
+      const startDistance = Math.hypot(start.x - tower.x, start.y - tower.y);
+      const endDistance = Math.hypot(end.x - tower.x, end.y - tower.y);
+      if (startDistance <= radius && endDistance > startDistance) continue;
+
+      const time = getSegmentCircleEntryTime(start, end, tower, radius);
+      if (time !== null && (!towerCollision || time < towerCollision.time)) {
+        towerCollision = { tower, time, radius };
+      }
+    }
+
+    if (!towerCollision) return updateShieldDamagePopup(enemy);
+
+    const { tower, time, radius } = towerCollision;
+    let contactX = start.x + (end.x - start.x) * time;
+    let contactY = start.y + (end.y - start.y) * time;
+    let directionX = contactX - tower.x;
+    let directionY = contactY - tower.y;
+    let directionLength = Math.hypot(directionX, directionY);
+    if (directionLength === 0) {
+      directionX = end.x - tower.x;
+      directionY = end.y - tower.y;
+      directionLength = Math.hypot(directionX, directionY);
+    }
+    if (directionLength === 0) {
+      const angle = enemy.id;
+      directionX = Math.cos(angle);
+      directionY = Math.sin(angle);
+      directionLength = 1;
+    }
+    contactX = tower.x + (directionX / directionLength) * (radius + 0.25);
+    contactY = tower.y + (directionY / directionLength) * (radius + 0.25);
+
+    const playerWillAbsorbContact = livingPlayers.some((candidate) => {
+      const isInsideShield =
+        Math.hypot(candidate.x - tower.x, candidate.y - tower.y) <=
+        tower.range;
+      const isTouchingEnemy =
+        Math.hypot(candidate.x - contactX, candidate.y - contactY) <=
+        (candidate.radius * 1.3 + enemy.radius) * collisionScale;
+      return isInsideShield && isTouchingEnemy;
+    });
+    let shieldDamage = 0;
+    if (!playerWillAbsorbContact && enemy.damage > 0) {
+      shieldDamage = Math.min(
+        remainingShieldByTower.get(tower.id) ?? 0,
+        enemy.damage * delta,
+      );
+      remainingShieldByTower.set(
+        tower.id,
+        (remainingShieldByTower.get(tower.id) ?? 0) - shieldDamage,
+      );
+      shieldDamageByTower.set(
+        tower.id,
+        (shieldDamageByTower.get(tower.id) ?? 0) + shieldDamage,
+      );
+    }
+
+    if (bossDashActive && enemy.arenaBossId) {
+      for (const candidate of livingPlayers) {
+        const playerHitTime = getSegmentCircleEntryTime(
+          start,
+          end,
+          candidate,
+          (enemy.radius + candidate.radius * 1.3) * collisionScale,
+        );
+        if (playerHitTime !== null && time <= playerHitTime) {
+          blockedBossDamage.add(candidate.id);
+        }
+      }
+    }
+
+    return updateShieldDamagePopup(
+      { ...enemy, x: contactX, y: contactY },
+      shieldDamage,
+    );
+  });
+
+  return {
+    enemies: nextEnemies,
+    shieldDamage: Array.from(shieldDamageByTower, ([towerId, damage]) => ({
+      towerId,
+      damage,
+    })),
+    damageNumbers,
+    blockedBossDamage,
+  };
 }
 
 // Shared simulation math and combat helpers live in separate modules.
@@ -639,7 +981,8 @@ function DamageNumberLayer({
         const progress = 1 - damageNumber.life / lifetime;
         const isDamage =
           damageNumber.target === "player" ||
-          damageNumber.target === "enemy";
+          damageNumber.target === "enemy" ||
+          damageNumber.target === "shield";
         if (isDamage !== behindEntities) return null;
         const liftProgress = clamp(progress / 0.32, 0, 1);
         const dropProgress = clamp((progress - 0.32) / 0.68, 0, 1);
@@ -663,6 +1006,8 @@ function DamageNumberLayer({
                   ? styles.healNumber
                 : isConsumablePickup
                   ? styles.consumablePickupNumber
+                  : damageNumber.target === "shield"
+                    ? styles.shieldDamageNumber
                   : damageNumber.target === "player"
                     ? styles.playerDamageNumber
                     : styles.enemyDamageNumber,
@@ -674,6 +1019,7 @@ function DamageNumberLayer({
                   (isDamage
                     ? (damageNumber.trailDirection ?? 0) * trailDistance
                     : 0),
+                zIndex: behindEntities ? 0 : 1000,
                 top:
                   damageNumber.y +
                   (isDamage
@@ -723,6 +1069,7 @@ function createPlayer(
   orbSkinId = DEFAULT_ORB_SKIN_ID,
   buddyId = "",
   weaponId: string = DEFAULT_WEAPON_ID,
+  equippedTowerIds: TowerId[] = [],
 ): PlayerState {
   const maxHealth = Math.round(
     MAX_HEALTH * (1 + getBuddyBonus(buddyId, "maxHealth") / 100),
@@ -734,6 +1081,7 @@ function createPlayer(
     skinId,
     skinColor,
     equippedWeaponId: getWeaponAssets(weaponId).id,
+    equippedTowerIds,
     x,
     y,
     radius: PLAYER_RADIUS,
@@ -969,6 +1317,7 @@ function createInitialGame(
   orbSkinId = DEFAULT_ORB_SKIN_ID,
   buddyId = "",
   weaponId = DEFAULT_WEAPON_ID,
+  equippedTowerIds: TowerId[] = [],
 ): GameState {
   return {
     player: createPlayer(
@@ -983,11 +1332,15 @@ function createInitialGame(
       orbSkinId,
       buddyId,
       weaponId,
+      equippedTowerIds,
     ),
     joinPlayer: null,
     reviveState: null,
     grenadeAimPreview: null,
     enemies: [],
+    towers: [],
+    towerActions: [],
+    towerSlotStates: [],
     bullets: [],
     orbBeams: [],
     itemDrops: [],
@@ -1062,19 +1415,227 @@ function advancePlayerDash(player: PlayerState, delta: number): PlayerState {
   };
 }
 
+function getTowerSlotState(
+  towerSlotStates: TowerSlotState[],
+  ownerId: PlayerState["id"],
+  slot: number,
+  tower: TowerRecord,
+): TowerSlotState {
+  return (
+    towerSlotStates.find(
+      (towerSlot) =>
+        towerSlot.ownerId === ownerId && towerSlot.slot === slot,
+    ) ?? {
+      ownerId,
+      slot,
+      health: tower.health,
+      cooldown: 0,
+    }
+  );
+}
+
+function setTowerSlotState(
+  towerSlotStates: TowerSlotState[],
+  nextState: TowerSlotState,
+): TowerSlotState[] {
+  return [
+    ...towerSlotStates.filter(
+      (towerSlot) =>
+        towerSlot.ownerId !== nextState.ownerId ||
+        towerSlot.slot !== nextState.slot,
+    ),
+    nextState,
+  ];
+}
+
+function advanceTowerActions(
+  state: GameState,
+  delta: number,
+): Pick<GameState, "towers" | "towerActions" | "towerSlotStates"> {
+  let towers = state.towers;
+  let towerSlotStates = (state.towerSlotStates ?? []).map((towerSlot) => ({
+    ...towerSlot,
+    cooldown: Math.max(0, towerSlot.cooldown - delta),
+  }));
+  const towerActions: TowerAction[] = [];
+
+  for (const action of state.towerActions ?? []) {
+    const player =
+      action.playerId === "host" ? state.player : state.joinPlayer;
+    if (
+      !player ||
+      player.isDead ||
+      state.reviveState?.reviverId === action.playerId
+    ) {
+      continue;
+    }
+
+    const remaining = Math.max(0, action.remaining - delta);
+    if (remaining > 0) {
+      towerActions.push({ ...action, remaining });
+      continue;
+    }
+
+    const towerRecord = getTowerById(action.towerId);
+    if (!towerRecord) continue;
+
+    if (action.kind === "place") {
+      const towerSlotState = getTowerSlotState(
+        towerSlotStates,
+        action.playerId,
+        action.slot,
+        towerRecord,
+      );
+      if (
+        player.equippedTowerIds[action.slot] !== action.towerId ||
+        towerSlotState.cooldown > 0 ||
+        towers.some(
+          (tower) =>
+            tower.ownerId === action.playerId && tower.slot === action.slot,
+        )
+      ) {
+        continue;
+      }
+
+      towers = [
+        ...towers,
+        {
+          id: Date.now() + Math.random(),
+          towerId: action.towerId,
+          ownerId: action.playerId,
+          slot: action.slot,
+          x: action.x ?? player.x,
+          y: action.y ?? player.y,
+          health: Math.min(towerSlotState.health, towerRecord.health),
+          maxHealth: towerRecord.health,
+          shieldRemaining: Math.max(0, towerRecord.bonuses.shield ?? 0),
+          shieldRechargeTimer: 0,
+        },
+      ];
+    } else {
+      const placedTower = towers.find(
+        (tower) =>
+          tower.id === action.placedTowerId &&
+          tower.ownerId === action.playerId &&
+          tower.slot === action.slot,
+      );
+      if (!placedTower) continue;
+
+      towers = towers.filter((tower) => tower.id !== placedTower.id);
+      towerSlotStates = setTowerSlotState(towerSlotStates, {
+        ownerId: action.playerId,
+        slot: action.slot,
+        health: placedTower.health,
+        cooldown: 0,
+      });
+    }
+  }
+
+  return { towers, towerActions, towerSlotStates };
+}
+
 function applyPlayerAction(
   state: GameState,
   playerId: PlayerState["id"],
   action: string,
   direction: Vector,
   grenadeRange = DEFAULT_GRENADE_RANGE,
+  towerSlot?: number,
 ): GameState {
   const player = playerId === "host" ? state.player : state.joinPlayer;
   const isHost = playerId === "host";
   const grenades = isHost ? state.grenades : (player?.grenades ?? 0);
   const heals = isHost ? state.heals : (player?.heals ?? 0);
+  if (action === "cancel-tower-action") {
+    const towerActions = (state.towerActions ?? []).filter(
+      (towerAction) => towerAction.playerId !== playerId,
+    );
+    return towerActions.length === (state.towerActions ?? []).length
+      ? state
+      : { ...state, towerActions, message: "Tower action canceled" };
+  }
+
   if (!player || player.isDead || state.reviveState?.reviverId === playerId) {
     return state;
+  }
+  if (
+    (state.towerActions ?? []).some(
+      (towerAction) => towerAction.playerId === playerId,
+    ) &&
+    (action === "dash" || action === "grenade")
+  ) {
+    return state;
+  }
+
+  if (
+    (action === "place-tower" || action === "remove-tower") &&
+    towerSlot !== undefined &&
+    Number.isInteger(towerSlot) &&
+    towerSlot >= 0 &&
+    towerSlot < player.equippedTowerIds.length
+  ) {
+    if (
+      (state.towerActions ?? []).some(
+        (pending) => pending.playerId === playerId,
+      )
+    ) {
+      return state;
+    }
+
+    const placedTower = state.towers.find(
+      (tower) => tower.ownerId === playerId && tower.slot === towerSlot,
+    );
+    if (action === "remove-tower") {
+      if (
+        !placedTower ||
+        Math.hypot(player.x - placedTower.x, player.y - placedTower.y) >
+          TOWER_REMOVAL_RANGE
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        towerActions: [
+          ...(state.towerActions ?? []),
+          {
+            playerId,
+            slot: towerSlot,
+            towerId: placedTower.towerId,
+            kind: "remove",
+            placedTowerId: placedTower.id,
+            remaining: TOWER_ACTION_DURATION,
+          },
+        ],
+        message: `Retrieving ${getTowerById(placedTower.towerId)?.name ?? "tower"}`,
+      };
+    }
+
+    const towerRecord = getTowerById(player.equippedTowerIds[towerSlot]);
+    if (!towerRecord || placedTower) return state;
+    const towerSlotState = getTowerSlotState(
+      state.towerSlotStates ?? [],
+      playerId,
+      towerSlot,
+      towerRecord,
+    );
+    if (towerSlotState.cooldown > 0) return state;
+
+    return {
+      ...state,
+      towerActions: [
+        ...(state.towerActions ?? []),
+        {
+          playerId,
+          slot: towerSlot,
+          towerId: towerRecord.id,
+          kind: "place",
+          x: player.x,
+          y: player.y,
+          remaining: TOWER_ACTION_DURATION,
+        },
+      ],
+      message: `Placing ${towerRecord.name}`,
+    };
   }
 
   if (action === "dash" && player.dashCooldown <= 0) {
@@ -1199,6 +1760,7 @@ export function SurvivalGame({
   const localProfileBorder = getProfileBorder(profileBorder).id;
   const [equippedWeaponId, setEquippedWeaponId] =
     useState(DEFAULT_WEAPON_ID);
+  const [equippedTowerIds, setEquippedTowerIds] = useState<TowerId[]>([]);
   const equippedWeaponIdRef = useRef(equippedWeaponId);
   const [game, setGame] = useState<GameState>(() => {
     const initial = createInitialGame(
@@ -1209,6 +1771,7 @@ export function SurvivalGame({
       multiplayerRole === "join" ? DEFAULT_ORB_SKIN_ID : orbSkinId,
       multiplayerRole === "join" ? "" : buddyId,
       equippedWeaponId,
+      equippedTowerIds,
     );
     if (multiplayerRole !== "join") {
       initial.player.name = playerName ?? initial.player.name;
@@ -1231,6 +1794,7 @@ export function SurvivalGame({
         orbSkinId,
         buddyId,
         equippedWeaponId,
+        equippedTowerIds,
       );
     }
     return initial;
@@ -1269,14 +1833,43 @@ export function SurvivalGame({
     },
     [multiplayerRole, setGame],
   );
+  const applyEquippedTowers = useCallback(
+    (towerIds: TowerId[]) => {
+      setEquippedTowerIds(towerIds);
+      setGame((previous) => {
+        if (multiplayerRole === "join") {
+          if (!previous.joinPlayer) return previous;
+          return {
+            ...previous,
+            joinPlayer: {
+              ...previous.joinPlayer,
+              equippedTowerIds: towerIds,
+            },
+          };
+        }
+        return {
+          ...previous,
+          player: {
+            ...previous.player,
+            equippedTowerIds: towerIds,
+          },
+        };
+      });
+    },
+    [multiplayerRole, setGame],
+  );
   useEffect(() => {
     let isMounted = true;
     const unsubscribe = subscribeToPlayerInventory((inventory) => {
       applyEquippedWeapon(inventory.equippedWeapon);
+      applyEquippedTowers(inventory.equippedTowers);
     });
     void loadPlayerInventory()
       .then((inventory) => {
-        if (isMounted) applyEquippedWeapon(inventory.equippedWeapon);
+        if (isMounted) {
+          applyEquippedWeapon(inventory.equippedWeapon);
+          applyEquippedTowers(inventory.equippedTowers);
+        }
       })
       .catch((error: unknown) => {
         console.error("Could not load equipped weapon.", error);
@@ -1286,7 +1879,7 @@ export function SurvivalGame({
       isMounted = false;
       unsubscribe();
     };
-  }, [applyEquippedWeapon]);
+  }, [applyEquippedTowers, applyEquippedWeapon]);
   const [dismissedBossChestId, setDismissedBossChestId] = useState<
     number | null
   >(null);
@@ -1310,6 +1903,9 @@ export function SurvivalGame({
   const [autoAimTargetId, setAutoAimTargetId] = useState<number | null>(null);
   const [selectedWeapon, setSelectedWeapon] = useState<"gun" | "grenade">(
     "gun",
+  );
+  const [selectedTowerSlot, setSelectedTowerSlot] = useState<number | null>(
+    null,
   );
   const [powerUpSelection, setPowerUpSelection] = useState<{
     choiceKey: string;
@@ -1358,29 +1954,31 @@ export function SurvivalGame({
     [],
   );
   const controlPositionStyle = (
-    controlId:
-      | "joystick"
-      | "fire"
-      | "gun"
-      | "grenade"
-      | "heal"
-      | "dash"
-      | "autoFire",
+    controlId: BattleControlId,
     controlWidth: number,
     controlHeight: number,
   ) => {
     const control = battleControlSettings.controls[controlId];
     const horizontalOffset = controlId === "grenade" ? 2 : 0;
+    let targetX = width * control.x + horizontalOffset;
+    let targetY = height * control.y;
+    if (controlId === "tower2" && battleControlSettings.mode !== "custom") {
+      const tower1 = battleControlSettings.controls.tower1;
+      const direction = battleControlSettings.mode === "lefty" ? -1 : 1;
+      const towerButtonGap =
+        (controlWidth * tower1.size + controlWidth * control.size) / 2 + 4;
+      targetX = width * tower1.x + direction * towerButtonGap;
+    }
     const centerX = Math.max(
       (controlWidth * control.size) / 2,
       Math.min(
         width - (controlWidth * control.size) / 2,
-        width * control.x + horizontalOffset,
+        targetX,
       ),
     );
     const centerY = Math.max(
       (controlHeight * control.size) / 2,
-      Math.min(height - (controlHeight * control.size) / 2, height * control.y),
+      Math.min(height - (controlHeight * control.size) / 2, targetY),
     );
     return {
       left: centerX - controlWidth / 2,
@@ -1446,6 +2044,88 @@ export function SurvivalGame({
         : false;
   const localPlayer =
     (localPlayerId === "join" ? game.joinPlayer : game.player) ?? game.player;
+  const placedTowerSlots = game.towers
+    .filter((tower) => tower.ownerId === localPlayer.id)
+    .map((tower) => tower.slot);
+  const retrievableTowerSlots = game.towers
+    .filter(
+      (tower) =>
+        tower.ownerId === localPlayer.id &&
+        Math.hypot(localPlayer.x - tower.x, localPlayer.y - tower.y) <=
+          TOWER_REMOVAL_RANGE,
+    )
+    .map((tower) => tower.slot);
+  const towerCooldowns = [0, 1].map(
+    (slot) =>
+      game.towerSlotStates?.find(
+        (towerSlot) =>
+          towerSlot.ownerId === localPlayer.id && towerSlot.slot === slot,
+      )?.cooldown ?? 0,
+  );
+  const towerSlotDetails = [0, 1].map((slot) => {
+    const tower = getTowerById(localPlayer.equippedTowerIds[slot]);
+    if (!tower) {
+      return { status: "EMPTY", healthRatio: 0, shieldRatio: null };
+    }
+
+    const placedTower = game.towers.find(
+      (candidate) =>
+        candidate.ownerId === localPlayer.id && candidate.slot === slot,
+    );
+    const action = game.towerActions?.find(
+      (candidate) =>
+        candidate.playerId === localPlayer.id && candidate.slot === slot,
+    );
+    const savedSlot = game.towerSlotStates?.find(
+      (candidate) =>
+        candidate.ownerId === localPlayer.id && candidate.slot === slot,
+    );
+    const cooldown = savedSlot?.cooldown ?? 0;
+    const health = placedTower?.health ?? savedSlot?.health ?? tower.health;
+    const shieldCapacity = tower.bonuses.shield ?? 0;
+    const rechargeDuration = tower.recharge ?? 0;
+    const shieldRatio =
+      shieldCapacity <= 0
+        ? null
+        : placedTower
+          ? placedTower.shieldRechargeTimer > 0 && rechargeDuration > 0
+            ? clamp(
+                1 - placedTower.shieldRechargeTimer / rechargeDuration,
+                0,
+                1,
+              )
+            : clamp(placedTower.shieldRemaining / shieldCapacity, 0, 1)
+          : cooldown > 0
+            ? 0
+            : 1;
+    const status = action
+      ? action.kind === "place"
+        ? "SETTING"
+        : "RETRIEVING"
+      : placedTower
+        ? placedTower.shieldRechargeTimer > 0 &&
+          (tower.bonuses.shield ?? 0) > 0
+          ? "CHARGING"
+          : retrievableTowerSlots.includes(slot)
+            ? "PICKUP"
+            : "PLACED"
+        : cooldown > 0
+          ? `CD ${Math.ceil(cooldown)}s`
+          : "READY";
+    return {
+      status,
+      healthRatio: clamp(health / tower.health, 0, 1),
+      shieldRatio,
+    };
+  });
+  const activeTowerAction = (game.towerActions ?? []).find(
+    (towerAction) => towerAction.playerId === localPlayer.id,
+  );
+  const towerActionActive = !!activeTowerAction;
+  const carriedTower =
+    selectedTowerSlot === null || towerActionActive
+      ? undefined
+      : getTowerById(localPlayer.equippedTowerIds[selectedTowerSlot]);
   const localWeaponAssets = getWeaponAssets(localPlayer.equippedWeaponId);
   const currentBulletImage =
     localPlayer.highDamageTimer > 0
@@ -1990,6 +2670,28 @@ export function SurvivalGame({
       ),
     };
   }, [arenaScale, localPlayer.x, localPlayer.y, viewportHeight, viewportWidth]);
+  const towerActionCancelControl =
+    battleControlSettings.controls.towerActionCancel;
+  const towerActionCancelSize = towerActionCancelControl.size;
+  const towerActionCancelCenterX = clamp(
+    arenaCamera.x +
+      localPlayer.x * arenaScale +
+      width * (towerActionCancelControl.x - 0.5),
+    (120 * towerActionCancelSize) / 2,
+    width - (120 * towerActionCancelSize) / 2,
+  );
+  const towerActionCancelCenterY = clamp(
+    arenaCamera.y +
+      localPlayer.y * arenaScale +
+      height * (towerActionCancelControl.y - 0.5),
+    (44 * towerActionCancelSize) / 2,
+    height - (44 * towerActionCancelSize) / 2,
+  );
+  const towerActionCancelPositionStyle = {
+    ...controlPositionStyle("towerActionCancel", 120, 44),
+    left: towerActionCancelCenterX - 60,
+    top: towerActionCancelCenterY - 22,
+  };
   const movementRef = useRef<Vector>({ x: 0, y: 0 });
   const lastJoystickVisualUpdateRef = useRef(0);
   const aimRef = useRef<Vector>({ x: 1, y: 0 });
@@ -1998,6 +2700,7 @@ export function SurvivalGame({
   const autoAimCrosshairTarget =
     autoFireEnabled &&
     selectedWeapon === "gun" &&
+    selectedTowerSlot === null &&
     game.isRunning &&
     !game.isPaused &&
     game.powerUpChoices.length === 0 &&
@@ -2006,6 +2709,7 @@ export function SurvivalGame({
       ? game.enemies.find((enemy) => enemy.id === autoAimTargetId) ?? null
       : null;
   const selectedWeaponRef = useRef<"gun" | "grenade">("gun");
+  const selectedTowerSlotRef = useRef<number | null>(null);
   const grenadeAimRef = useRef<{
     active: boolean;
     direction: Vector;
@@ -2027,8 +2731,10 @@ export function SurvivalGame({
     grenadeAiming: false,
     grenadeRange: DEFAULT_GRENADE_RANGE,
     grenadeCancelTargeted: false,
+    towerSlot: null,
     reviveTargetId: null,
   });
+  const [remoteTowerSlot, setRemoteTowerSlot] = useState<number | null>(null);
 
   useEffect(() => {
     if (game.isRunning && !game.isPaused) return;
@@ -2100,6 +2806,33 @@ export function SurvivalGame({
           ),
         }
       : null;
+  const towerCarryPreviews = [game.player, game.joinPlayer].flatMap((player) => {
+    if (!player) return [];
+    const slot =
+      player.id === localPlayerId
+        ? selectedTowerSlot
+        : player.id === "join" && multiplayerRole === "host"
+          ? remoteTowerSlot
+          : null;
+    if (
+      slot === null ||
+      game.towers.some(
+        (tower) => tower.ownerId === player.id && tower.slot === slot,
+      )
+    ) {
+      return [];
+    }
+    const tower = getTowerById(player.equippedTowerIds[slot]);
+    return tower ? [{ player, tower }] : [];
+  });
+  const carriedTowerForHost = towerCarryPreviews.find(
+    ({ player }) => player.id === game.player.id,
+  )?.tower;
+  const carriedTowerForJoin = game.joinPlayer
+    ? towerCarryPreviews.find(
+        ({ player }) => player.id === game.joinPlayer?.id,
+      )?.tower
+    : undefined;
 
   useEffect(() => {
     if (!reviveTarget) return;
@@ -2116,15 +2849,28 @@ export function SurvivalGame({
 
   const sendPlayerAction = useCallback(
     (
-      action: "dash" | "heal" | "grenade",
+      action:
+        | "dash"
+        | "heal"
+        | "grenade"
+        | "place-tower"
+        | "remove-tower"
+        | "cancel-tower-action",
       direction: Vector = aimRef.current,
       grenadeRange = DEFAULT_GRENADE_RANGE,
+      towerSlot?: number,
     ) => {
       if (multiplayerRole === "join") {
         const socket = multiplayerSocketRef.current;
         if (socket?.readyState === MULTIPLAYER_SOCKET_OPEN) {
           socket.send(
-            JSON.stringify({ type: "action", action, direction, grenadeRange }),
+            JSON.stringify({
+              type: "action",
+              action,
+              direction,
+              grenadeRange,
+              towerSlot,
+            }),
           );
         }
         return;
@@ -2137,6 +2883,7 @@ export function SurvivalGame({
           action,
           direction,
           grenadeRange,
+          towerSlot,
         ),
       );
     },
@@ -2243,13 +2990,14 @@ export function SurvivalGame({
     setDoubleRewardsStatus(null);
     setGame((previous) => {
       const restarted = createInitialGame(
-        selectedHero,
+        previous.player.hero || selectedHero,
         selectedSkinColor,
         selectedSkinId,
         orbEquipped,
         orbSkinId,
         buddyId,
         equippedWeaponId,
+        equippedTowerIds,
       );
       restarted.player.name = playerName ?? restarted.player.name;
       if (isLocalMultiplayer && previous.joinPlayer) {
@@ -2265,6 +3013,7 @@ export function SurvivalGame({
           previous.joinPlayer.orbSkinId,
           previous.joinPlayer.buddyId,
           previous.joinPlayer.equippedWeaponId,
+          previous.joinPlayer.equippedTowerIds,
         );
       }
       return restarted;
@@ -2273,6 +3022,10 @@ export function SurvivalGame({
     setIsFireHeld(false);
     setSelectedWeapon("gun");
     selectedWeaponRef.current = "gun";
+    setSelectedTowerSlot(null);
+    selectedTowerSlotRef.current = null;
+    remoteInputRef.current.towerSlot = null;
+    setRemoteTowerSlot(null);
     grenadeAimRef.current.active = false;
     setGrenadeAim(null);
     movementRef.current = { x: 0, y: 0 };
@@ -2289,6 +3042,7 @@ export function SurvivalGame({
     orbSkinId,
     buddyId,
     equippedWeaponId,
+    equippedTowerIds,
     setEarnedCoins,
     setEarnedXp,
     setIsDoublingRewards,
@@ -2299,6 +3053,7 @@ export function SurvivalGame({
     setJoystick,
     setIsFireHeld,
     setSelectedWeapon,
+    setSelectedTowerSlot,
     setGrenadeAim,
     setAimDirection,
     setReviveTarget,
@@ -2335,6 +3090,7 @@ export function SurvivalGame({
           orbSkinId,
           buddyId,
           weaponId: equippedWeaponIdRef.current,
+          equippedTowerIds,
           name:
             playerName ??
             (multiplayerRole === "host" ? "Player 1" : "Player 2"),
@@ -2370,6 +3126,7 @@ export function SurvivalGame({
               orbSkinId?: string;
               buddyId?: string;
               weaponId?: string;
+              equippedTowerIds?: string[];
             }[];
             gameState?: GameState | null;
           };
@@ -2378,6 +3135,7 @@ export function SurvivalGame({
           powerUpId?: string;
           direction?: Vector;
           grenadeRange?: number;
+          towerSlot?: number;
           sourceRole?: string;
           input?: Partial<PlayerInput>;
         };
@@ -2445,6 +3203,9 @@ export function SurvivalGame({
                         equippedWeaponId: getWeaponAssets(
                           remotePlayer.weaponId,
                         ).id,
+                        equippedTowerIds:
+                          remotePlayer.equippedTowerIds ??
+                          nextState.joinPlayer.equippedTowerIds,
                       }
                     : createPlayer(
                         "join",
@@ -2458,6 +3219,7 @@ export function SurvivalGame({
                         remotePlayer.orbSkinId ?? DEFAULT_ORB_SKIN_ID,
                         remotePlayer.buddyId ?? "",
                         remotePlayer.weaponId ?? DEFAULT_WEAPON_ID,
+                        remotePlayer.equippedTowerIds ?? [],
                       ),
                 };
               }
@@ -2480,6 +3242,9 @@ export function SurvivalGame({
                     equippedWeaponId: getWeaponAssets(
                       hostPlayer.weaponId,
                     ).id,
+                    equippedTowerIds:
+                      hostPlayer.equippedTowerIds ??
+                      nextState.player.equippedTowerIds,
                   },
                 };
               }
@@ -2500,6 +3265,9 @@ export function SurvivalGame({
                       equippedWeaponId: getWeaponAssets(
                         hostPlayer.weaponId,
                       ).id,
+                      equippedTowerIds:
+                        hostPlayer.equippedTowerIds ??
+                        nextState.player.equippedTowerIds,
                     },
                   };
                 }
@@ -2519,6 +3287,7 @@ export function SurvivalGame({
                       orbSkinId,
                       buddyId,
                       equippedWeaponIdRef.current,
+                      equippedTowerIds,
                     ),
                 };
               }
@@ -2547,6 +3316,9 @@ export function SurvivalGame({
             ...remoteInputRef.current,
             ...(message.input ?? {}),
           };
+          if (message.input && "towerSlot" in message.input) {
+            setRemoteTowerSlot(message.input.towerSlot ?? null);
+          }
           return;
         }
 
@@ -2563,6 +3335,7 @@ export function SurvivalGame({
               message.action ?? "",
               message.direction ?? remoteInputRef.current.aim,
               message.grenadeRange ?? DEFAULT_GRENADE_RANGE,
+              message.towerSlot,
             ),
           );
           return;
@@ -2650,6 +3423,7 @@ export function SurvivalGame({
     orbEquipped,
     orbSkinId,
     buddyId,
+    equippedTowerIds,
     skipWaveCountdown,
     resetGameLocally,
     applyPowerUpAndStartWarp,
@@ -2669,10 +3443,16 @@ export function SurvivalGame({
         JSON.stringify({
           type: "profile-update",
           weaponId: equippedWeaponId,
+          equippedTowerIds,
         }),
       );
     }
-  }, [equippedWeaponId, isLocalMultiplayer, multiplayerSocketRef]);
+  }, [
+    equippedTowerIds,
+    equippedWeaponId,
+    isLocalMultiplayer,
+    multiplayerSocketRef,
+  ]);
 
   useEffect(() => {
     if (!isLocalMultiplayer || multiplayerRole !== "host") {
@@ -2713,18 +3493,26 @@ export function SurvivalGame({
         JSON.stringify({
           type: "input",
           input: {
-            movement: movementRef.current,
+            movement: towerActionActive
+              ? { x: 0, y: 0 }
+              : movementRef.current,
             aim: aimRef.current,
             firing:
+              !towerActionActive &&
               selectedWeaponRef.current === "gun" &&
+              selectedTowerSlotRef.current === null &&
               (isFireHeld ||
                 (autoFireEnabled && autoFireTargetRef.current !== null)),
             manualAiming:
-              selectedWeaponRef.current === "gun" && isFireHeld,
+              !towerActionActive &&
+              selectedWeaponRef.current === "gun" &&
+              selectedTowerSlotRef.current === null &&
+              isFireHeld,
             weapon: selectedWeaponRef.current,
             grenadeAiming: grenadeAimRef.current.active,
             grenadeRange: grenadeAimRef.current.range,
             grenadeCancelTargeted: grenadeAimRef.current.cancelTargeted,
+            towerSlot: selectedTowerSlotRef.current,
             reviveTargetId: reviveTarget,
           } satisfies PlayerInput,
         }),
@@ -2739,7 +3527,9 @@ export function SurvivalGame({
     multiplayerRole,
     multiplayerSocketRef,
     reviveTarget,
+    selectedTowerSlot,
     selectedWeapon,
+    towerActionActive,
   ]);
 
   useEffect(() => {
@@ -3029,6 +3819,8 @@ export function SurvivalGame({
     () => undefined,
   );
   const selectWeapon = (weapon: "gun" | "grenade") => {
+    selectedTowerSlotRef.current = null;
+    setSelectedTowerSlot(null);
     selectedWeaponRef.current = weapon;
     setSelectedWeapon(weapon);
     setIsFireHeld(false);
@@ -3040,6 +3832,42 @@ export function SurvivalGame({
       aimRef.current = direction;
       setAimDirection(direction);
     }
+    if (grenadeAimRef.current.active) {
+      grenadeAimRef.current.active = false;
+      setGrenadeAim(null);
+    }
+  };
+  const selectTowerSlot = (slot: number) => {
+    if (towerActionActive) return;
+    if (selectedTowerSlotRef.current === slot) {
+      selectedTowerSlotRef.current = null;
+      setSelectedTowerSlot(null);
+      setIsFireHeld(false);
+      return;
+    }
+
+    const placedTower = game.towers.find(
+      (tower) => tower.ownerId === localPlayer.id && tower.slot === slot,
+    );
+    if (placedTower) {
+      if (
+        Math.hypot(
+          localPlayer.x - placedTower.x,
+          localPlayer.y - placedTower.y,
+        ) <= TOWER_REMOVAL_RANGE
+      ) {
+        sendPlayerAction("remove-tower", aimRef.current, undefined, slot);
+      }
+      return;
+    }
+
+    if ((towerCooldowns[slot] ?? 0) > 0) return;
+    if (!getTowerById(localPlayer.equippedTowerIds[slot])) return;
+    selectedTowerSlotRef.current = slot;
+    setSelectedTowerSlot(slot);
+    selectedWeaponRef.current = "gun";
+    setSelectedWeapon("gun");
+    setIsFireHeld(false);
     if (grenadeAimRef.current.active) {
       grenadeAimRef.current.active = false;
       setGrenadeAim(null);
@@ -3134,7 +3962,11 @@ export function SurvivalGame({
       autoAimTargetIdRef.current = nextAutoAimTargetId;
       setAutoAimTargetId(nextAutoAimTargetId);
     }
-    if (autoAimTarget && selectedWeaponRef.current === "gun") {
+    if (
+      autoAimTarget &&
+      selectedWeaponRef.current === "gun" &&
+      selectedTowerSlotRef.current === null
+    ) {
       const direction = normalize({
         x: autoAimTarget.x - localPlayer.x,
         y: autoAimTarget.y - localPlayer.y,
@@ -3149,14 +3981,21 @@ export function SurvivalGame({
     }
     const shouldAutoFire =
       autoFireEnabled &&
+      !towerActionActive &&
       selectedWeaponRef.current === "gun" &&
+      selectedTowerSlotRef.current === null &&
       autoFireTargetRef.current !== null;
     const isAiming =
-      selectedWeaponRef.current === "gun"
+      !towerActionActive &&
+      selectedTowerSlotRef.current === null &&
+      (selectedWeaponRef.current === "gun"
         ? isFireHeld || shouldAutoFire
-        : grenadeAimRef.current.active;
+        : grenadeAimRef.current.active);
     const isManualAiming =
-      selectedWeaponRef.current === "gun" && isFireHeld;
+      !towerActionActive &&
+      selectedWeaponRef.current === "gun" &&
+      selectedTowerSlotRef.current === null &&
+      isFireHeld;
 
     if (isLocalMultiplayer && multiplayerRole === "join") {
       setGame((previous) => {
@@ -3172,7 +4011,15 @@ export function SurvivalGame({
           return previous;
         }
 
-        const movement = normalize(movementRef.current);
+        const isPerformingTowerAction = (previous.towerActions ?? []).some(
+          (towerAction) => towerAction.playerId === "join",
+        );
+        const movement = isPerformingTowerAction
+          ? { x: 0, y: 0 }
+          : normalize(movementRef.current);
+        const playerIsAiming = !isPerformingTowerAction && isAiming;
+        const playerIsManualAiming =
+          !isPerformingTowerAction && isManualAiming;
         const facing = normalize(aimRef.current);
         const orbTarget = player.orbEquipped
           ? getOrbTarget(player, previous.enemies, timestamp / 1000)
@@ -3187,8 +4034,8 @@ export function SurvivalGame({
         const knockbackX = player.knockbackX ?? 0;
         const knockbackY = player.knockbackY ?? 0;
         if (
-          movementRef.current.x === 0 &&
-          movementRef.current.y === 0 &&
+          movement.x === 0 &&
+          movement.y === 0 &&
           Math.hypot(facing.x - player.facing.x, facing.y - player.facing.y) <
             0.01 &&
           Math.hypot(
@@ -3197,8 +4044,8 @@ export function SurvivalGame({
           ) < 0.1 &&
           Math.abs(targetOrbSide - player.orbSide) < 0.01 &&
           playerWithOrbFacing.orbFacing === player.orbFacing &&
-          (player.isAiming ?? false) === isAiming &&
-          (player.isManualAiming ?? false) === isManualAiming &&
+          (player.isAiming ?? false) === playerIsAiming &&
+          (player.isManualAiming ?? false) === playerIsManualAiming &&
           player.dashTimer <= 0 &&
           Math.hypot(knockbackX, knockbackY) < 1 &&
           (player.hitFlashTimer ?? 0) <= 0
@@ -3209,7 +4056,13 @@ export function SurvivalGame({
         const effectiveSpeed = getEffectivePlayerSpeed(player);
         const knockbackDecay = Math.exp(-8 * delta);
         const movedPlayer =
-          player.dashTimer > 0
+          isPerformingTowerAction
+            ? {
+                ...playerWithOrbFacing,
+                dashTimer: 0,
+                movement: { x: 0, y: 0 },
+              }
+            : player.dashTimer > 0
             ? advancePlayerDash(playerWithOrbFacing, delta)
             : {
                 ...playerWithOrbFacing,
@@ -3238,9 +4091,9 @@ export function SurvivalGame({
           ...previous,
           joinPlayer: {
             ...movedPlayer,
-            isAiming,
-            isManualAiming,
-            facing: isAiming ? facing : movedPlayer.facing,
+            isAiming: playerIsAiming,
+            isManualAiming: playerIsManualAiming,
+            facing: playerIsAiming ? facing : movedPlayer.facing,
             speedBoostTimer: Math.max(0, player.speedBoostTimer - delta),
             rapidFireTimer: Math.max(0, player.rapidFireTimer - delta),
             highDamageTimer: Math.max(0, player.highDamageTimer - delta),
@@ -3263,6 +4116,16 @@ export function SurvivalGame({
       ) {
         return previous;
       }
+
+      const towerActionUpdate = advanceTowerActions(previous, delta);
+      let towerActions = towerActionUpdate.towerActions;
+      let towerSlotStates = towerActionUpdate.towerSlotStates;
+      const hostIsPerformingTowerAction = (previous.towerActions ?? []).some(
+        (towerAction) => towerAction.playerId === "host",
+      );
+      const joinIsPerformingTowerAction = (previous.towerActions ?? []).some(
+        (towerAction) => towerAction.playerId === "join",
+      );
 
       let player = {
         ...previous.player,
@@ -3311,12 +4174,25 @@ export function SurvivalGame({
       const hostIsReviving = previous.reviveState?.reviverId === "host";
       const joinIsReviving = previous.reviveState?.reviverId === "join";
       const knockbackDecay = Math.exp(-8 * delta);
-      const moveVector = normalize(movementRef.current);
-      player.isAiming = !player.isDead && !hostIsReviving && isAiming;
+      const moveVector = hostIsPerformingTowerAction
+        ? { x: 0, y: 0 }
+        : normalize(movementRef.current);
+      player.isAiming =
+        !player.isDead &&
+        !hostIsReviving &&
+        !hostIsPerformingTowerAction &&
+        isAiming;
       player.isManualAiming =
-        !player.isDead && !hostIsReviving && isManualAiming;
+        !player.isDead &&
+        !hostIsReviving &&
+        !hostIsPerformingTowerAction &&
+        isManualAiming;
 
-      if (!player.isDead && !hostIsReviving) {
+      if (
+        !player.isDead &&
+        !hostIsReviving &&
+        !hostIsPerformingTowerAction
+      ) {
         if (player.dashTimer > 0) {
           player = advancePlayerDash(player, delta);
         } else {
@@ -3344,7 +4220,10 @@ export function SurvivalGame({
         }
         player.orbSide = getOrbSideAfterDelta(player, delta);
       }
-      if (player.isDead || hostIsReviving) {
+      if (hostIsPerformingTowerAction && player.dashTimer > 0) {
+        player.dashTimer = 0;
+      }
+      if (player.isDead || hostIsReviving || hostIsPerformingTowerAction) {
         player.movement = { x: 0, y: 0 };
       }
       if (player.isAiming) {
@@ -3353,12 +4232,22 @@ export function SurvivalGame({
       player.knockbackX = (player.knockbackX ?? 0) * knockbackDecay;
       player.knockbackY = (player.knockbackY ?? 0) * knockbackDecay;
       if (joinPlayer && !joinPlayer.isDead && !joinIsReviving) {
-        const guestMove = normalize(remoteInputRef.current.movement);
+        const guestMove = joinIsPerformingTowerAction
+          ? { x: 0, y: 0 }
+          : normalize(remoteInputRef.current.movement);
         joinPlayer.isAiming =
-          remoteInputRef.current.firing ||
-          remoteInputRef.current.grenadeAiming;
-        joinPlayer.isManualAiming = remoteInputRef.current.manualAiming;
-        if (joinPlayer.dashTimer > 0) {
+          !joinIsPerformingTowerAction &&
+          remoteInputRef.current.towerSlot === null &&
+          (remoteInputRef.current.firing ||
+            remoteInputRef.current.grenadeAiming);
+        joinPlayer.isManualAiming =
+          !joinIsPerformingTowerAction &&
+          remoteInputRef.current.towerSlot === null &&
+          remoteInputRef.current.manualAiming;
+        if (joinIsPerformingTowerAction) {
+          joinPlayer.dashTimer = 0;
+          joinPlayer.movement = { x: 0, y: 0 };
+        } else if (joinPlayer.dashTimer > 0) {
           joinPlayer = advancePlayerDash(joinPlayer, delta);
         } else {
           const guestEffectiveSpeed = getEffectivePlayerSpeed(joinPlayer);
@@ -3448,8 +4337,10 @@ export function SurvivalGame({
         if (
           (isFireHeld || shouldAutoFire) &&
           selectedWeaponRef.current === "gun" &&
+          selectedTowerSlotRef.current === null &&
           !player.isDead &&
           !hostIsReviving &&
+          !hostIsPerformingTowerAction &&
           fireCooldown <= 0
         ) {
           const direction = normalize(aimRef.current);
@@ -3479,7 +4370,9 @@ export function SurvivalGame({
           joinPlayer &&
           !joinPlayer.isDead &&
           !joinIsReviving &&
+          !joinIsPerformingTowerAction &&
           remoteInputRef.current.weapon === "gun" &&
+          remoteInputRef.current.towerSlot === null &&
           remoteInputRef.current.firing
         ) {
           joinPlayer.fireCooldown = Math.max(0, joinPlayer.fireCooldown - delta);
@@ -3568,6 +4461,9 @@ export function SurvivalGame({
 
         return {
           ...previous,
+          towers: towerActionUpdate.towers,
+          towerActions,
+          towerSlotStates,
           orbBeams: previous.orbBeams
             .map((beam) => ({ ...beam, life: beam.life - delta }))
             .filter((beam) => beam.life > 0),
@@ -3701,6 +4597,9 @@ export function SurvivalGame({
                 damage: config.projectileDamage,
                 life: 5,
                 color: config.color,
+                sourceX: arenaBoss.x,
+                sourceY: arenaBoss.y,
+                sourceRadius: arenaBoss.radius,
               });
             } else {
               bossDashDirection = normalize({
@@ -3798,6 +4697,7 @@ export function SurvivalGame({
       const enemyPositionUpdate = advanceEnemyPositions({
         enemies: enemyStatusUpdate.enemies,
         livingPlayers,
+        towerTargets: towerActionUpdate.towers.map(({ x, y }) => ({ x, y })),
         delta,
         collisionScale: ENTITY_VISUAL_SCALE,
         bossPhase,
@@ -3819,6 +4719,60 @@ export function SurvivalGame({
           1 - getBuddyBonus(buddyId, "defense") / 100,
       });
       let enemies = enemyPositionUpdate.enemies;
+      let towers: PlacedTower[] = advanceTowerShieldRecharge(
+        towerActionUpdate.towers,
+        delta,
+      ).map((tower) => ({
+        ...tower,
+        healthHitFlashTimer: Math.max(
+          0,
+          (tower.healthHitFlashTimer ?? 0) - delta,
+        ),
+      }));
+      const towerShieldDamagePopups: DamageNumber[] = [];
+      const applyTowerShieldDamage = (
+        impacts: {
+          towerId: number;
+          damage: number;
+          sourceX?: number;
+          sourceY?: number;
+          sourceRadius?: number;
+          trailDirection?: -1 | 0 | 1;
+        }[],
+      ) => {
+        if (impacts.length === 0) return;
+        const damageByTower = new Map<number, number>();
+        for (const impact of impacts) {
+          damageByTower.set(
+            impact.towerId,
+            (damageByTower.get(impact.towerId) ?? 0) + impact.damage,
+          );
+          if (
+            impact.damage > 0 &&
+            impact.sourceX !== undefined &&
+            impact.sourceY !== undefined
+          ) {
+            towerShieldDamagePopups.push({
+              id: Date.now() + Math.random(),
+              x: impact.sourceX,
+              y: impact.sourceY - (impact.sourceRadius ?? 0) - 12,
+              amount: Math.round(impact.damage),
+              life: 0.75,
+              trailDirection: impact.trailDirection,
+              target: "shield",
+            });
+          }
+        }
+        towers = towers.map((tower) => {
+          const damage = damageByTower.get(tower.id) ?? 0;
+          if (damage <= 0) return tower;
+          return consumeTowerShield(
+            tower,
+            damage,
+            getTowerById(tower.towerId)?.recharge ?? 0,
+          );
+        });
+      };
       bossDashHasHit = enemyPositionUpdate.dashHasHit;
       bossDamageHost += enemyPositionUpdate.bossDamageHost;
       bossDamageJoin += enemyPositionUpdate.bossDamageJoin;
@@ -3834,9 +4788,29 @@ export function SurvivalGame({
         }
       }
 
+      const enemyShieldUpdate = blockEnemiesAtShieldTowers({
+        enemies,
+        previousEnemies: previous.enemies,
+        shieldTowers: getShieldTowerObstacles(towers),
+        livingPlayers,
+        delta,
+        collisionScale: ENTITY_VISUAL_SCALE,
+        bossDashActive: bossPhase === "active" && bossAttackPhase === "dash",
+      });
+      enemies = enemyShieldUpdate.enemies;
+      towerShieldDamagePopups.push(...enemyShieldUpdate.damageNumbers);
+      if (enemyShieldUpdate.blockedBossDamage.has("host")) {
+        bossDamageHost = 0;
+      }
+      if (enemyShieldUpdate.blockedBossDamage.has("join")) {
+        bossDamageJoin = 0;
+      }
+      applyTowerShieldDamage(enemyShieldUpdate.shieldDamage);
+
       const projectileUpdate = advanceBossProjectiles({
         projectiles: bossProjectiles,
         livingPlayers,
+        shieldTowers: getShieldTowerObstacles(towers),
         delta,
         collisionScale: ENTITY_VISUAL_SCALE,
         getDefenseMultiplier: (buddyId) =>
@@ -3845,6 +4819,7 @@ export function SurvivalGame({
       bossProjectiles = projectileUpdate.projectiles;
       bossDamageHost += projectileUpdate.damageHost;
       bossDamageJoin += projectileUpdate.damageJoin;
+      applyTowerShieldDamage(projectileUpdate.shieldDamage);
 
       let bullets = previous.bullets
         .map((bullet) => ({
@@ -3864,10 +4839,12 @@ export function SurvivalGame({
       if (
         (isFireHeld || shouldAutoFire) &&
         selectedWeaponRef.current === "gun" &&
+        selectedTowerSlotRef.current === null &&
         previous.isRunning &&
         !previous.isPaused &&
         !player.isDead &&
         !hostIsReviving &&
+        !hostIsPerformingTowerAction &&
         fireCooldown <= 0
       ) {
         const direction = normalize(aimRef.current);
@@ -3897,7 +4874,9 @@ export function SurvivalGame({
         joinPlayer &&
         !joinPlayer.isDead &&
         !joinIsReviving &&
+        !joinIsPerformingTowerAction &&
         remoteInputRef.current.weapon === "gun" &&
+        remoteInputRef.current.towerSlot === null &&
         remoteInputRef.current.firing
       ) {
         joinPlayer.fireCooldown = Math.max(0, joinPlayer.fireCooldown - delta);
@@ -3947,6 +4926,7 @@ export function SurvivalGame({
           life: damageNumber.life - delta,
         }))
         .filter((damageNumber) => damageNumber.life > 0);
+      damageNumbers.push(...towerShieldDamagePopups);
       damageNumbers.push(...enemyStatusUpdate.damageNumbers);
       let orbBeams = previous.orbBeams
         .map((beam) => ({ ...beam, life: beam.life - delta }))
@@ -3971,7 +4951,11 @@ export function SurvivalGame({
           message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
           bossDefeatedThisTick = true;
         } else {
-          message = enemy.isBoss ? "Boss defeated!" : "Plant down!";
+          message = enemy.isTowerHunter
+            ? "Tower hunter defeated!"
+            : enemy.isBoss
+              ? "Boss defeated!"
+              : "Plant down!";
         }
       }
       enemies = enemies.filter((enemy) => enemy.health > 0);
@@ -4111,7 +5095,11 @@ export function SurvivalGame({
                 message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
                 bossDefeatedThisTick = true;
               } else {
-                message = enemy.isBoss ? "Boss defeated!" : "Plant down!";
+                message = enemy.isTowerHunter
+                  ? "Tower hunter defeated!"
+                  : enemy.isBoss
+                    ? "Boss defeated!"
+                    : "Plant down!";
               }
               itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
             }
@@ -4167,7 +5155,11 @@ export function SurvivalGame({
             message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
             bossDefeatedThisTick = true;
           } else {
-            message = enemy.isBoss ? "Boss defeated!" : "Plant down!";
+            message = enemy.isTowerHunter
+              ? "Tower hunter defeated!"
+              : enemy.isBoss
+                ? "Boss defeated!"
+                : "Plant down!";
           }
         } else {
           enemies.push(enemy);
@@ -4227,6 +5219,67 @@ export function SurvivalGame({
         }
       }
 
+      const towerHunterDamage = new Map<number, number>();
+      for (const enemy of enemies) {
+        if (!enemy.isTowerHunter || towers.length === 0) continue;
+        const target = towers.reduce((closest, candidate) =>
+          Math.hypot(candidate.x - enemy.x, candidate.y - enemy.y) <
+          Math.hypot(closest.x - enemy.x, closest.y - enemy.y)
+            ? candidate
+            : closest,
+        );
+        const targetHasActiveShield =
+          target.shieldRemaining > 0 && target.shieldRechargeTimer <= 0;
+        const targetDistance = Math.hypot(
+          target.x - enemy.x,
+          target.y - enemy.y,
+        );
+        const attackRange =
+          TOWER_HUNTER_ATTACK_RADIUS +
+          enemy.radius * ENTITY_VISUAL_SCALE;
+        if (targetHasActiveShield || targetDistance > attackRange) {
+          continue;
+        }
+        towerHunterDamage.set(
+          target.id,
+          (towerHunterDamage.get(target.id) ?? 0) + enemy.damage * delta,
+        );
+      }
+      if (towerHunterDamage.size > 0) {
+        const damagedTowers = towers.map((tower) => {
+          const healthDamage = towerHunterDamage.get(tower.id) ?? 0;
+          return {
+            ...tower,
+            health: Math.max(0, tower.health - healthDamage),
+            healthHitFlashTimer:
+              healthDamage > 0 && (tower.healthHitFlashTimer ?? 0) <= 0
+                ? 0.32
+                : tower.healthHitFlashTimer,
+          };
+        });
+        const destroyedTowers = damagedTowers.filter(
+          (tower) => tower.health <= 0,
+        );
+        towers = damagedTowers.filter((tower) => tower.health > 0);
+        for (const destroyedTower of destroyedTowers) {
+          const towerRecord = getTowerById(destroyedTower.towerId);
+          towerSlotStates = setTowerSlotState(towerSlotStates, {
+            ownerId: destroyedTower.ownerId,
+            slot: destroyedTower.slot,
+            health: towerRecord?.health ?? destroyedTower.maxHealth,
+            cooldown: towerRecord?.cooldown ?? 0,
+          });
+          towerActions = towerActions.filter(
+            (towerAction) =>
+              towerAction.playerId !== destroyedTower.ownerId ||
+              towerAction.slot !== destroyedTower.slot,
+          );
+        }
+        if (destroyedTowers.length > 0) {
+          message = "A tower was destroyed!";
+        }
+      }
+
       const arenaBossDefeated =
         previous.enemies.some((enemy) => enemy.arenaBossId) &&
         !enemies.some((enemy) => enemy.arenaBossId);
@@ -4274,13 +5327,68 @@ export function SurvivalGame({
         enemiesToSpawn > 0 &&
         enemies.length < MAX_ACTIVE_ENEMIES
       ) {
-        const nextEnemy = makeEnemy(wave, Date.now() + Math.random());
+        const nextEnemy = makeEnemy(wave, Date.now() + Math.random(), {
+          towerHunter: Math.random() < TOWER_HUNTER_SPAWN_CHANCE,
+        });
         enemies.push(nextEnemy);
         enemiesToSpawn -= 1;
         spawnCooldown = Math.max(0.75, 1.4 - wave * 0.08);
       }
 
       let bossHit = false;
+      const healPlayerFromTowers = (
+        currentPlayer: PlayerState | null,
+      ): PlayerState | null => {
+        if (!currentPlayer || currentPlayer.isDead) return currentPlayer;
+        const healingTowers = towers.flatMap((tower) => {
+          const record = getTowerById(tower.towerId);
+          const healAmount = record?.bonuses.heal ?? 0;
+          if (
+            !record ||
+            healAmount <= 0 ||
+            Math.hypot(currentPlayer.x - tower.x, currentPlayer.y - tower.y) >
+              record.range
+          ) {
+            return [];
+          }
+          return [{ healAmount }];
+        });
+        if (healingTowers.length === 0) {
+          if (
+            currentPlayer.towerHealTimer === undefined ||
+            currentPlayer.towerHealTimer === TOWER_EFFECT_TICK_INTERVAL
+          ) {
+            return currentPlayer;
+          }
+          return {
+            ...currentPlayer,
+            towerHealTimer: TOWER_EFFECT_TICK_INTERVAL,
+          };
+        }
+
+        let health = currentPlayer.health;
+        let towerHealTimer =
+          (currentPlayer.towerHealTimer ?? TOWER_EFFECT_TICK_INTERVAL) - delta;
+        const healingMultiplier =
+          1 + getBuddyBonus(currentPlayer.buddyId, "healingReceived") / 100;
+        while (towerHealTimer <= 0) {
+          for (const { healAmount } of healingTowers) {
+            health = Math.min(
+              currentPlayer.maxHealth,
+              health + healAmount * healingMultiplier,
+            );
+          }
+          towerHealTimer += TOWER_EFFECT_TICK_INTERVAL;
+        }
+
+        return {
+          ...currentPlayer,
+          health,
+          towerHealTimer,
+        };
+      };
+      player = healPlayerFromTowers(player) ?? player;
+      joinPlayer = healPlayerFromTowers(joinPlayer);
       const damageOnePlayer = (
         currentPlayer: PlayerState | null,
         hostPlayer: boolean,
@@ -4307,6 +5415,28 @@ export function SurvivalGame({
                 delta;
             }
           }
+        }
+        for (const tower of towers) {
+          const towerRange = getTowerById(tower.towerId)?.range ?? 0;
+          if (
+            damageTaken <= 0 ||
+            tower.shieldRemaining <= 0 ||
+            Math.hypot(currentPlayer.x - tower.x, currentPlayer.y - tower.y) >
+              towerRange
+          ) {
+            continue;
+          }
+          const absorbed = Math.min(damageTaken, tower.shieldRemaining);
+          damageTaken -= absorbed;
+          towers = towers.map((currentTower) =>
+            currentTower.id === tower.id
+              ? consumeTowerShield(
+                  currentTower,
+                  absorbed,
+                  getTowerById(currentTower.towerId)?.recharge ?? 0,
+                )
+              : currentTower,
+          );
         }
         let health = clamp(
           currentPlayer.health - damageTaken,
@@ -4576,6 +5706,46 @@ export function SurvivalGame({
         }
       }
 
+      enemies = enemies.map((enemy) => {
+        let nextEnemy = enemy;
+        for (const placedTower of towers) {
+          const tower = getTowerById(placedTower.towerId);
+          if (
+            !tower ||
+            Math.hypot(enemy.x - placedTower.x, enemy.y - placedTower.y) >
+              tower.range
+          ) {
+            continue;
+          }
+          const freezeCooldownKey = String(placedTower.id);
+          const freezeCooldown =
+            nextEnemy.towerFreezeCooldowns?.[freezeCooldownKey] ?? 0;
+          const canApplyFreeze =
+            tower.bonuses.freeze === undefined || freezeCooldown <= 0;
+          nextEnemy = applyTowerStatusEffects(
+            nextEnemy,
+            tower,
+            canApplyFreeze,
+          );
+          const freezeDuration = Math.max(0, tower.bonuses.duration ?? 0);
+          if (
+            tower.bonuses.freeze !== undefined &&
+            canApplyFreeze &&
+            freezeDuration > 0
+          ) {
+            nextEnemy = {
+              ...nextEnemy,
+              towerFreezeCooldowns: {
+                ...nextEnemy.towerFreezeCooldowns,
+                [freezeCooldownKey]:
+                  freezeDuration + TOWER_FREEZE_REAPPLY_COOLDOWN,
+              },
+            };
+          }
+        }
+        return nextEnemy;
+      });
+
       const nextState: GameState = {
         ...previous,
         grenadeAimPreview,
@@ -4583,6 +5753,9 @@ export function SurvivalGame({
         joinPlayer,
         reviveState,
         enemies,
+        towers,
+        towerActions,
+        towerSlotStates,
         bullets,
         orbBeams,
         itemDrops,
@@ -4739,6 +5912,14 @@ export function SurvivalGame({
 
   const beginFireAim = useCallback(
     (event: { absoluteX: number; absoluteY: number }) => {
+      if (towerActionActive) {
+        setIsFireHeld(false);
+        return;
+      }
+      if (selectedTowerSlotRef.current !== null) {
+        setIsFireHeld(false);
+        return;
+      }
       if (selectedWeaponRef.current === "grenade") {
         setIsFireHeld(false);
         grenadeAimOriginRef.current = {
@@ -4761,11 +5942,28 @@ export function SurvivalGame({
 
       setIsFireHeld(true);
     },
-    [isOverGrenadeCancel, setIsFireHeld, setGrenadeAim],
+    [
+      isOverGrenadeCancel,
+      setIsFireHeld,
+      setGrenadeAim,
+      towerActionActive,
+    ],
   );
 
   const finishFireAim = useCallback(
     (event: { absoluteX: number; absoluteY: number }) => {
+      if (towerActionActive) {
+        setIsFireHeld(false);
+        return;
+      }
+      const towerSlot = selectedTowerSlotRef.current;
+      if (towerSlot !== null) {
+        selectedTowerSlotRef.current = null;
+        setSelectedTowerSlot(null);
+        sendPlayerAction("place-tower", aimRef.current, undefined, towerSlot);
+        setIsFireHeld(false);
+        return;
+      }
       if (
         selectedWeaponRef.current === "grenade" &&
         grenadeAimRef.current.active
@@ -4790,7 +5988,9 @@ export function SurvivalGame({
       localPlayer.grenades,
       sendPlayerAction,
       setIsFireHeld,
+      setSelectedTowerSlot,
       setGrenadeAim,
+      towerActionActive,
     ],
   );
 
@@ -5277,6 +6477,10 @@ export function SurvivalGame({
                     top: projectile.y - projectile.radius,
                     width: projectile.radius * 2,
                     height: projectile.radius * 2,
+                    zIndex: getEntityDepthIndex(
+                      projectile.y,
+                      projectile.radius,
+                    ),
                     opacity: projectileOpacity,
                     transform: [
                       { rotate: `${projectileAngle}rad` },
@@ -5359,6 +6563,143 @@ export function SurvivalGame({
             </View>
           )}
 
+          {game.towers.map((placedTower) => {
+            const tower = getTowerById(placedTower.towerId);
+            if (
+              !tower ||
+              (placedTower.shieldRechargeTimer > 0 &&
+                (tower.bonuses.shield ?? 0) > 0)
+            ) {
+              return null;
+            }
+            return (
+              <View key={`tower-${placedTower.id}`} pointerEvents="none">
+                <View
+                  style={[
+                    styles.towerRangePreview,
+                    getTowerRangePreviewColors(tower),
+                    {
+                      borderWidth: Math.max(1, 1.5 / arenaScale),
+                      left: placedTower.x - tower.range,
+                      top: placedTower.y - tower.range,
+                      width: tower.range * 2,
+                      height: tower.range * 2,
+                      borderRadius: tower.range,
+                    },
+                  ]}
+                />
+              </View>
+            );
+          })}
+          {game.towers.map((placedTower) => {
+            const tower = getTowerById(placedTower.towerId);
+            if (
+              !tower ||
+              (placedTower.shieldRechargeTimer > 0 &&
+                (tower.bonuses.shield ?? 0) > 0)
+            ) {
+              return null;
+            }
+            const particles = getTowerEffectParticles(
+              placedTower.id,
+              tower.range,
+              ghostAnimationTime,
+            );
+            return (
+              <View
+                key={`tower-effect-${placedTower.id}`}
+                pointerEvents="none"
+                style={[
+                  styles.towerEffectRange,
+                  {
+                    left: placedTower.x - tower.range,
+                    top: placedTower.y - tower.range,
+                    width: tower.range * 2,
+                    height: tower.range * 2,
+                    borderRadius: tower.range,
+                    zIndex: getEntityDepthIndex(placedTower.y, 19),
+                  },
+                ]}
+              >
+                {particles.map((particle, index) => (
+                  <Image
+                    key={index}
+                    source={tower.effectImage}
+                    contentFit="contain"
+                    style={[
+                      styles.towerEffectParticle,
+                      {
+                        left: particle.left,
+                        top: particle.top,
+                        opacity: particle.opacity,
+                        transform: [{ scale: particle.scale }],
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            );
+          })}
+          {game.towers.map((placedTower) => {
+            const tower = getTowerById(placedTower.towerId);
+            if (!tower) return null;
+            const healthHitFlashTimer =
+              placedTower.healthHitFlashTimer ?? 0;
+            const isHealthHitFlashOn =
+              healthHitFlashTimer > 0 &&
+              Math.floor(healthHitFlashTimer * 24) % 2 === 0;
+            return (
+              <View
+                key={`tower-image-${placedTower.id}`}
+                pointerEvents="none"
+                style={[
+                  styles.placedTowerImage,
+                  {
+                    left: placedTower.x - 20,
+                    top: placedTower.y - 20,
+                    zIndex: getEntityDepthIndex(placedTower.y, 20),
+                  },
+                ]}
+              >
+                <Image
+                  source={tower.towerImage}
+                  contentFit="contain"
+                  style={StyleSheet.absoluteFill}
+                />
+                {isHealthHitFlashOn && (
+                  <Image
+                    source={tower.towerImage}
+                    contentFit="contain"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      styles.towerHealthHitFlashMask,
+                    ]}
+                  />
+                )}
+              </View>
+            );
+          })}
+          {towerCarryPreviews.map(({ player, tower }) => {
+            const rangeColors = getTowerRangePreviewColors(tower);
+            return (
+              <View key={`tower-preview-${player.id}`} pointerEvents="none">
+                <View
+                  style={[
+                    styles.towerRangePreview,
+                    rangeColors,
+                    {
+                      borderWidth: Math.max(1, 1.5 / arenaScale),
+                      left: player.x - tower.range,
+                      top: player.y - tower.range,
+                      width: tower.range * 2,
+                      height: tower.range * 2,
+                      borderRadius: tower.range,
+                    },
+                  ]}
+                />
+              </View>
+            );
+          })}
           {game.bullets.map((bullet) => (
             <Image
               key={bullet.id}
@@ -5374,6 +6715,7 @@ export function SurvivalGame({
                 {
                   left: bullet.x - 8,
                   top: bullet.y - 6,
+                  zIndex: getEntityDepthIndex(bullet.y),
                   transform: [
                     { rotate: `${Math.atan2(bullet.vy, bullet.vx)}rad` },
                     { scale: ENTITY_VISUAL_SCALE },
@@ -5429,6 +6771,7 @@ export function SurvivalGame({
                 {
                   left: projectile.x - 12,
                   top: projectile.y - 12,
+                  zIndex: getEntityDepthIndex(projectile.y, 12),
                   transform: [
                     { rotate: `${projectile.elapsed * 2}rad` },
                     { scale: ENTITY_VISUAL_SCALE },
@@ -5478,7 +6821,11 @@ export function SurvivalGame({
                   2 *
                   ENTITY_VISUAL_SCALE *
                   0.75,
-                zIndex: 3,
+                zIndex:
+                  getEntityDepthIndex(
+                    autoAimCrosshairTarget.y,
+                    autoAimCrosshairTarget.radius,
+                  ) + 1,
               }}
             />
           )}
@@ -5527,6 +6874,10 @@ export function SurvivalGame({
                     top: drop.y - dropItemConfig.iconSize / 2,
                     width: dropItemConfig.iconSize,
                     height: dropItemConfig.iconSize,
+                    zIndex: getEntityDepthIndex(
+                      drop.y,
+                      dropItemConfig.iconSize / 2,
+                    ),
                     transform: [
                       { translateY: -bounceOffset },
                       { scale: ENTITY_VISUAL_SCALE },
@@ -5608,6 +6959,9 @@ export function SurvivalGame({
                     left: (beam.startX + beam.endX) / 2 - distance / 2,
                     top: (beam.startY + beam.endY) / 2 - 7,
                     width: distance,
+                    zIndex: getEntityDepthIndex(
+                      (beam.startY + beam.endY) / 2,
+                    ),
                     opacity: beam.life / ORB_BEAM_DURATION,
                     transform: [
                       { rotate: `${angle}rad` },
@@ -5629,6 +6983,10 @@ export function SurvivalGame({
                 {
                   left: getOrbPosition(game.player, ghostAnimationTime).x - 10,
                   top: getOrbPosition(game.player, ghostAnimationTime).y - 10,
+                  zIndex: getEntityDepthIndex(
+                    getOrbPosition(game.player, ghostAnimationTime).y,
+                    10,
+                  ),
                   transform: [
                     {
                       scaleX: getOrbScaleX(game.player),
@@ -5654,6 +7012,10 @@ export function SurvivalGame({
                   top:
                     getBuddyPosition(game.player, ghostAnimationTime)
                       .y - 12,
+                  zIndex: getEntityDepthIndex(
+                    getBuddyPosition(game.player, ghostAnimationTime).y,
+                    12,
+                  ),
                   transform: [
                     {
                       translateY:
@@ -5677,6 +7039,10 @@ export function SurvivalGame({
                 top: game.player.y - game.player.radius * 1.3,
                 width: game.player.radius * 2.6,
                 height: game.player.radius * 2.6,
+                zIndex: getEntityDepthIndex(
+                  game.player.y,
+                  game.player.radius,
+                ),
                 shadowColor: game.player.skinColor,
                 opacity: game.player.isDead ? 0.45 : 1,
               },
@@ -5686,7 +7052,10 @@ export function SurvivalGame({
               <PlayerBuffIndicators player={game.player} />
             )}
             {isPlayerWeaponBehindSprite(game.player) && (
-              <PlayerWeapon player={game.player} />
+              <PlayerHeldItem
+                player={game.player}
+                image={carriedTowerForHost?.towerImage}
+              />
             )}
             <PlayerSprite
               hero={game.player.hero}
@@ -5701,7 +7070,10 @@ export function SurvivalGame({
               }
             />
             {!isPlayerWeaponBehindSprite(game.player) && (
-              <PlayerWeapon player={game.player} />
+              <PlayerHeldItem
+                player={game.player}
+                image={carriedTowerForHost?.towerImage}
+              />
             )}
             {game.player.isManualAiming && (
               <View
@@ -5741,6 +7113,11 @@ export function SurvivalGame({
                     game.player.y -
                     (game.player.radius + GHOST_SIZE - 2) *
                       ENTITY_VISUAL_SCALE,
+                  zIndex:
+                    getEntityDepthIndex(
+                      game.player.y,
+                      game.player.radius,
+                    ) + 1,
                   transform: [
                     {
                       translateX:
@@ -5770,6 +7147,11 @@ export function SurvivalGame({
                 {
                   left: game.player.x - 24,
                   top: game.player.y + 20 * ENTITY_VISUAL_SCALE,
+                  zIndex:
+                    getEntityDepthIndex(
+                      game.player.y,
+                      game.player.radius,
+                    ) + 2,
                 },
               ]}
             >
@@ -5793,6 +7175,10 @@ export function SurvivalGame({
                       top:
                         getOrbPosition(game.joinPlayer, ghostAnimationTime).y -
                         10,
+                      zIndex: getEntityDepthIndex(
+                        getOrbPosition(game.joinPlayer, ghostAnimationTime).y,
+                        10,
+                      ),
                       transform: [
                         {
                           scaleX: getOrbScaleX(game.joinPlayer),
@@ -5817,6 +7203,11 @@ export function SurvivalGame({
                       top:
                         getBuddyPosition(game.joinPlayer, ghostAnimationTime)
                           .y - 12,
+                      zIndex: getEntityDepthIndex(
+                        getBuddyPosition(game.joinPlayer, ghostAnimationTime)
+                          .y,
+                        12,
+                      ),
                       transform: [
                         {
                           translateY:
@@ -5839,6 +7230,10 @@ export function SurvivalGame({
                     top: game.joinPlayer.y - game.joinPlayer.radius * 1.3,
                     width: game.joinPlayer.radius * 2.6,
                     height: game.joinPlayer.radius * 2.6,
+                    zIndex: getEntityDepthIndex(
+                      game.joinPlayer.y,
+                      game.joinPlayer.radius,
+                    ),
                     shadowColor: game.joinPlayer.skinColor,
                     opacity: game.joinPlayer.isDead ? 0.45 : 1,
                   },
@@ -5848,7 +7243,10 @@ export function SurvivalGame({
                   <PlayerBuffIndicators player={game.joinPlayer} />
                 )}
                 {isPlayerWeaponBehindSprite(game.joinPlayer) && (
-                  <PlayerWeapon player={game.joinPlayer} />
+                  <PlayerHeldItem
+                    player={game.joinPlayer}
+                    image={carriedTowerForJoin?.towerImage}
+                  />
                 )}
                 <PlayerSprite
                   hero={game.joinPlayer.hero}
@@ -5865,7 +7263,10 @@ export function SurvivalGame({
                   }
                 />
                 {!isPlayerWeaponBehindSprite(game.joinPlayer) && (
-                  <PlayerWeapon player={game.joinPlayer} />
+                  <PlayerHeldItem
+                    player={game.joinPlayer}
+                    image={carriedTowerForJoin?.towerImage}
+                  />
                 )}
                 {game.joinPlayer.isManualAiming && (
                   <View
@@ -5906,6 +7307,11 @@ export function SurvivalGame({
                     game.joinPlayer.y -
                     (game.joinPlayer.radius + GHOST_SIZE - 2) *
                       ENTITY_VISUAL_SCALE,
+                  zIndex:
+                    getEntityDepthIndex(
+                      game.joinPlayer.y,
+                      game.joinPlayer.radius,
+                    ) + 1,
                   transform: [
                     {
                       translateX:
@@ -5939,6 +7345,11 @@ export function SurvivalGame({
                   left: game.joinPlayer.x - 24,
                   top:
                     game.joinPlayer.y + 20 * ENTITY_VISUAL_SCALE,
+                  zIndex:
+                    getEntityDepthIndex(
+                      game.joinPlayer.y,
+                      game.joinPlayer.radius,
+                    ) + 2,
                 },
               ]}
             >
@@ -5963,11 +7374,153 @@ export function SurvivalGame({
                       ? game.player.y
                       : (game.joinPlayer?.y ?? 0)) +
                     36 * ENTITY_VISUAL_SCALE,
+                  zIndex:
+                    getEntityDepthIndex(
+                      game.reviveState.targetId === "host"
+                        ? game.player.y
+                        : (game.joinPlayer?.y ?? 0),
+                      game.reviveState.targetId === "host"
+                        ? game.player.radius
+                        : (game.joinPlayer?.radius ?? 0),
+                    ) + 2,
                 },
               ]}
             >
               {reviveCountdown}s
             </Text>
+          )}
+          {(game.towers.length > 0 || game.towerActions.length > 0) && (
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { zIndex: 1000 }]}
+            >
+              {game.towers.map((placedTower) => {
+                const tower = getTowerById(placedTower.towerId);
+                if (!tower) return null;
+                const shieldCapacity = tower.bonuses.shield ?? 0;
+                const rechargeDuration = tower.recharge ?? 0;
+                const shieldRatio =
+                  shieldCapacity <= 0
+                    ? 0
+                    : placedTower.shieldRechargeTimer > 0 &&
+                        rechargeDuration > 0
+                      ? clamp(
+                          1 -
+                            placedTower.shieldRechargeTimer /
+                              rechargeDuration,
+                          0,
+                          1,
+                        )
+                      : clamp(
+                          placedTower.shieldRemaining / shieldCapacity,
+                          0,
+                          1,
+                        );
+                return (
+                  <View
+                    key={`tower-bars-${placedTower.id}`}
+                    style={StyleSheet.absoluteFill}
+                  >
+                    <View
+                      style={[
+                        styles.enemyHealthBarOuter,
+                        {
+                          left: placedTower.x - 22,
+                          top: placedTower.y - 25,
+                          width: 44,
+                          transform: [{ scale: ENTITY_VISUAL_SCALE }],
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.enemyHealthBarInner,
+                          styles.towerHealthBarInner,
+                          {
+                            width: `${clamp(
+                              placedTower.health / placedTower.maxHealth,
+                              0,
+                              1,
+                            ) * 100}%`,
+                          },
+                        ]}
+                      />
+                    </View>
+                    {shieldCapacity > 0 && (
+                      <View
+                        style={[
+                          styles.enemyHealthBarOuter,
+                          {
+                            left: placedTower.x - 22,
+                            top: placedTower.y - 28,
+                            width: 44,
+                            transform: [{ scale: ENTITY_VISUAL_SCALE }],
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.enemyHealthBarInner,
+                            styles.towerShieldBarInner,
+                            {
+                              width: `${shieldRatio * 100}%`,
+                            },
+                          ]}
+                        />
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+              {game.towerActions.map((action) => {
+                const placedTower =
+                  action.kind === "remove"
+                    ? game.towers.find(
+                        (tower) => tower.id === action.placedTowerId,
+                      )
+                    : undefined;
+                const actor =
+                  action.playerId === "host" ? game.player : game.joinPlayer;
+                const x =
+                  action.kind === "place"
+                    ? (action.x ?? actor?.x)
+                    : placedTower?.x;
+                const y =
+                  action.kind === "place"
+                    ? (action.y ?? actor?.y)
+                    : placedTower?.y;
+                if (x === undefined || y === undefined) return null;
+
+                const progress = clamp(
+                  1 - action.remaining / TOWER_ACTION_DURATION,
+                  0,
+                  1,
+                );
+                return (
+                  <View
+                    key={`tower-action-progress-${action.playerId}-${action.slot}`}
+                    accessibilityLabel={`Tower ${action.kind} progress ${Math.round(progress * 100)} percent`}
+                    style={[
+                      styles.towerActionProgressTrack,
+                      {
+                        left: x - 22,
+                        top: y + 24,
+                        width: 44,
+                        zIndex: getEntityDepthIndex(y, 20) + 2,
+                        transform: [{ scale: ENTITY_VISUAL_SCALE }],
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.towerActionProgressFill,
+                        { width: `${progress * 100}%` },
+                      ]}
+                    />
+                  </View>
+                );
+              })}
+            </View>
           )}
 
         </SurvivalArenaFrame>
@@ -6012,6 +7565,21 @@ export function SurvivalGame({
           >
             <Text style={styles.grenadeCancelText}>
               {grenadeAim.cancelTargeted ? "RELEASE TO CANCEL" : "CANCEL"}
+            </Text>
+          </Pressable>
+        )}
+        {activeTowerAction && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Cancel tower ${activeTowerAction.kind}`}
+            onPress={() => sendPlayerAction("cancel-tower-action")}
+            style={[
+              styles.towerActionCancelButton,
+              towerActionCancelPositionStyle,
+            ]}
+          >
+            <Text style={styles.grenadeCancelText}>
+              CANCEL {activeTowerAction.kind.toUpperCase()}
             </Text>
           </Pressable>
         )}
@@ -6114,6 +7682,14 @@ export function SurvivalGame({
           player={localPlayer}
           joystick={joystick}
           selectedWeapon={selectedWeapon}
+          equippedTowerIds={localPlayer.equippedTowerIds}
+          placedTowerSlots={placedTowerSlots}
+          retrievableTowerSlots={retrievableTowerSlots}
+          towerCooldowns={towerCooldowns}
+          towerSlotDetails={towerSlotDetails}
+          towerActionActive={towerActionActive}
+          selectedTowerSlot={selectedTowerSlot}
+          carriedTower={carriedTower}
           currentBulletImage={currentBulletImage}
           gestures={{
             joystick: joystickGesture,
@@ -6127,6 +7703,7 @@ export function SurvivalGame({
           autoFireEnabled={autoFireEnabled}
           controlPositionStyle={controlPositionStyle}
           onSelectWeapon={selectWeapon}
+          onTowerSlotPress={selectTowerSlot}
           onToggleRevive={toggleRevive}
           isReviving={isLocalPlayerReviving}
           reviveCountdown={reviveCountdown}
@@ -7164,6 +8741,9 @@ const styles = StyleSheet.create({
   eliteEnemyHealthFill: {
     backgroundColor: "#f97316",
   },
+  towerHunterHealthFill: {
+    backgroundColor: "#c084fc",
+  },
   enemy: {
     position: "absolute",
     justifyContent: "flex-end",
@@ -7194,6 +8774,10 @@ const styles = StyleSheet.create({
   },
   enemyHitFlash: {
     tintColor: "#ef4444",
+  },
+  towerHunterPurpleMask: {
+    tintColor: "#c084fc",
+    opacity: 0.28,
   },
   enemyStatusLowOpacity: {
     opacity: 0.24,
@@ -7261,7 +8845,7 @@ const styles = StyleSheet.create({
   },
   enemyHealthBarOuter: {
     position: "absolute",
-    height: 8,
+    height: 5,
     borderRadius: 2,
     backgroundColor: "rgba(15, 23, 42, 0.82)",
     borderWidth: 1,
@@ -7296,6 +8880,9 @@ const styles = StyleSheet.create({
   },
   enemyDamageNumber: {
     color: "#ff3b30",
+  },
+  shieldDamageNumber: {
+    color: "#1e3a8a",
   },
   criticalDamageNumber: {
     color: "#facc15",
@@ -7601,6 +9188,17 @@ const styles = StyleSheet.create({
     zIndex: 30,
     elevation: 30,
   },
+  towerActionCancelButton: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: "#fecaca",
+    backgroundColor: "rgba(153, 27, 27, 0.96)",
+    zIndex: 30,
+    elevation: 30,
+  },
   grenadeCancelButtonActive: {
     backgroundColor: "rgba(239, 68, 68, 0.98)",
     borderColor: "#fff",
@@ -7689,6 +9287,50 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.6,
+  },
+  towerRangePreview: {
+    position: "absolute",
+    zIndex: 2,
+  },
+  towerEffectRange: {
+    position: "absolute",
+    overflow: "hidden",
+  },
+  towerEffectParticle: {
+    position: "absolute",
+    width: 12,
+    height: 12,
+  },
+  placedTowerImage: {
+    position: "absolute",
+    width: 40,
+    height: 40,
+    zIndex: 4,
+  },
+  towerHealthHitFlashMask: {
+    tintColor: "#ef4444",
+    opacity: 0.5,
+  },
+  towerHealthBarInner: {
+    backgroundColor: "#4ade80",
+  },
+  towerShieldBarInner: {
+    backgroundColor: "#38bdf8",
+  },
+  towerActionProgressTrack: {
+    position: "absolute",
+    height: 6,
+    overflow: "hidden",
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#7dd3fc",
+    backgroundColor: "rgba(12, 74, 110, 0.9)",
+    elevation: 3,
+  },
+  towerActionProgressFill: {
+    height: "100%",
+    borderRadius: 999,
+    backgroundColor: "#38bdf8",
   },
   bullet: {
     position: "absolute",
@@ -7912,6 +9554,10 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 12,
   },
+  towerFireButtonText: {
+    fontSize: 12,
+    lineHeight: 14,
+  },
   secondaryRow: {
     ...StyleSheet.absoluteFill,
   },
@@ -7958,6 +9604,95 @@ const styles = StyleSheet.create({
     height: "65%",
     alignSelf: "center",
     zIndex: 1,
+  },
+  towerButtonIcon: {
+    position: "absolute",
+    width: "72%",
+    height: "72%",
+    alignSelf: "center",
+    zIndex: 1,
+  },
+  towerHandIcon: {
+    position: "absolute",
+    fontSize: 24,
+    zIndex: 2,
+  },
+  towerSlotStatus: {
+    position: "absolute",
+    top: 55,
+    left: 0,
+    width: 54,
+    alignItems: "center",
+    gap: 2,
+  },
+  towerSlotStatusLabel: {
+    width: 54,
+    borderWidth: 0.75,
+    borderColor: "#000000",
+    borderRadius: 2,
+    alignItems: "center",
+  },
+  towerSlotStatusText: {
+    width: "100%",
+    color: "#000000",
+    fontSize: 6.5,
+    fontWeight: "900",
+    textAlign: "center",
+    includeFontPadding: false,
+  },
+  towerSlotHealthTrack: {
+    width: 48,
+    height: 4,
+    overflow: "hidden",
+    borderRadius: 2,
+    borderWidth: 0.75,
+    borderColor: "#000000",
+    backgroundColor: "#334155",
+  },
+  towerSlotHealthFill: {
+    height: "100%",
+    borderRadius: 2,
+  },
+  towerSlotShieldFill: {
+    height: "100%",
+    borderRadius: 2,
+    backgroundColor: "#38bdf8",
+  },
+  towerSlotPlaceholder: {
+    position: "absolute",
+    color: "#e2e8f0",
+    fontSize: 12,
+    fontWeight: "900",
+    zIndex: 1,
+  },
+  towerPlacedBadge: {
+    position: "absolute",
+    right: -3,
+    bottom: -3,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#bbf7d0",
+    backgroundColor: "#166534",
+    zIndex: 4,
+  },
+  towerCooldownBadge: {
+    position: "absolute",
+    right: -3,
+    bottom: -3,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#fde68a",
+    backgroundColor: "#92400e",
+    zIndex: 4,
+  },
+  towerPlacedBadgeText: {
+    color: "#f0fdf4",
+    fontSize: 7,
+    fontWeight: "900",
   },
   healButtonIcon: {
     position: "absolute",

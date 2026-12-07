@@ -13,6 +13,7 @@ interface AnimatedSpriteProps {
   animationSpeed?: number;
   style?: StyleProp<ImageStyle>;
   overlayStyle?: StyleProp<ImageStyle>;
+  overlayStyles?: (StyleProp<ImageStyle> | undefined)[];
   displaySize: number;
   onError?: () => void;
   accessibilityLabel?: string;
@@ -29,6 +30,7 @@ export default function AnimatedSprite({
   animationSpeed = 100,
   style,
   overlayStyle,
+  overlayStyles,
   displaySize,
   onError,
   accessibilityLabel,
@@ -87,6 +89,16 @@ export default function AnimatedSprite({
           style={[frameStyle, overlayStyle]}
         />
       ) : null}
+      {overlayStyles?.map((style, index) =>
+        style ? (
+          <Image
+            key={`overlay-${index}`}
+            source={source}
+            pointerEvents="none"
+            style={[frameStyle, style]}
+          />
+        ) : null,
+      )}
     </View>
   );
 }

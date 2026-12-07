@@ -5,6 +5,7 @@ import {
   getWeaponAssets,
   type WeaponId,
 } from "@/game/character/weapon/weapon-catalog";
+import type { TowerRecord } from "@/game/character/tower/tower-catalog";
 import {
   applyEnemyHit,
   getEnemyScoreReward,
@@ -161,24 +162,47 @@ export function getEffectiveFireCooldown(player: PlayerState) {
   );
 }
 
-export function applyWeaponStatusEffects(enemy: Enemy, weaponId: WeaponId) {
-  const { bonuses } = getWeaponAssets(weaponId);
+type StatusBonuses = {
+  burn?: number;
+  duration?: number;
+  freeze?: number;
+  poison?: number;
+  slow?: number;
+};
+
+export const TOWER_EFFECT_TICK_INTERVAL = 0.5;
+
+function applyStatusBonuses(
+  enemy: Enemy,
+  bonuses: StatusBonuses,
+  tickInterval = 1,
+) {
   const duration = Math.max(0, bonuses.duration ?? 0);
   if (duration === 0) return enemy;
 
   const statusEffects = { ...enemy.statusEffects };
   if ((bonuses.burn ?? 0) > 0) {
+    const existingEffect = statusEffects.burn;
     statusEffects.burn = {
-      remaining: Math.max(statusEffects.burn?.remaining ?? 0, duration),
+      remaining: Math.max(existingEffect?.remaining ?? 0, duration),
       damagePerSecond: bonuses.burn ?? 0,
-      tickTimer: statusEffects.burn?.tickTimer ?? 1,
+      tickInterval,
+      tickTimer:
+        existingEffect?.tickInterval === tickInterval
+          ? existingEffect.tickTimer
+          : tickInterval,
     };
   }
   if ((bonuses.poison ?? 0) > 0) {
+    const existingEffect = statusEffects.poison;
     statusEffects.poison = {
-      remaining: Math.max(statusEffects.poison?.remaining ?? 0, duration),
+      remaining: Math.max(existingEffect?.remaining ?? 0, duration),
       damagePerSecond: bonuses.poison ?? 0,
-      tickTimer: statusEffects.poison?.tickTimer ?? 1,
+      tickInterval,
+      tickTimer:
+        existingEffect?.tickInterval === tickInterval
+          ? existingEffect.tickTimer
+          : tickInterval,
     };
   }
   if (bonuses.freeze !== undefined) {
@@ -196,11 +220,63 @@ export function applyWeaponStatusEffects(enemy: Enemy, weaponId: WeaponId) {
   return { ...enemy, statusEffects };
 }
 
+export function applyWeaponStatusEffects(enemy: Enemy, weaponId: WeaponId) {
+  return applyStatusBonuses(enemy, getWeaponAssets(weaponId).bonuses);
+}
+
+export function applyTowerStatusEffects(
+  enemy: Enemy,
+  tower: TowerRecord,
+  includeFreeze = true,
+) {
+  if (
+    !includeFreeze &&
+    (tower.bonuses.burn ?? 0) <= 0 &&
+    (tower.bonuses.poison ?? 0) <= 0 &&
+    (tower.bonuses.slow ?? 0) <= 0
+  ) {
+    return enemy;
+  }
+  const bonuses = includeFreeze
+    ? tower.bonuses
+    : { ...tower.bonuses, freeze: undefined };
+  const bonusesPerSecond = {
+    ...bonuses,
+    burn:
+      (bonuses.burn ?? 0) / TOWER_EFFECT_TICK_INTERVAL,
+    poison:
+      (bonuses.poison ?? 0) / TOWER_EFFECT_TICK_INTERVAL,
+  };
+  return applyStatusBonuses(
+    enemy,
+    bonusesPerSecond,
+    TOWER_EFFECT_TICK_INTERVAL,
+  );
+}
+
 export function advanceEnemyStatusEffects(enemies: Enemy[], delta: number) {
   const damageNumbers: DamageNumber[] = [];
   const nextEnemies = enemies.map((enemy) => {
+    let enemyWithCooldowns = enemy;
+    if (enemy.towerFreezeCooldowns) {
+      const towerFreezeCooldowns = Object.entries(
+        enemy.towerFreezeCooldowns,
+      ).reduce<Record<string, number>>((cooldowns, [towerId, remaining]) => {
+        const nextRemaining = remaining - delta;
+        if (nextRemaining > 0) cooldowns[towerId] = nextRemaining;
+        return cooldowns;
+      }, {});
+      enemyWithCooldowns = {
+        ...enemy,
+        towerFreezeCooldowns:
+          Object.keys(towerFreezeCooldowns).length > 0
+            ? towerFreezeCooldowns
+            : undefined,
+      };
+    }
+
     const currentEffects = enemy.statusEffects;
-    if (!currentEffects) return enemy;
+    if (!currentEffects) return enemyWithCooldowns;
 
     let health = enemy.health;
     let tookStatusDamage = false;
@@ -209,20 +285,22 @@ export function advanceEnemyStatusEffects(enemies: Enemy[], delta: number) {
       const effect = currentEffects[kind];
       if (!effect) continue;
 
+      const tickInterval = effect.tickInterval ?? 1;
       let tickTimer =
         effect.tickTimer - Math.min(delta, Math.max(0, effect.remaining));
       while (tickTimer <= 0) {
-        health -= effect.damagePerSecond;
+        const tickDamage = effect.damagePerSecond * tickInterval;
+        health -= tickDamage;
         tookStatusDamage = true;
         damageNumbers.push({
           id: Date.now() + Math.random(),
           x: enemy.x + (Math.random() - 0.5) * enemy.radius * 0.6,
           y: enemy.y + (Math.random() - 0.5) * enemy.radius * 0.6,
-          amount: effect.damagePerSecond,
+          amount: tickDamage,
           life: 0.75,
           target: "enemy",
         });
-        tickTimer += 1;
+        tickTimer += tickInterval;
       }
 
       const remaining = Math.max(0, effect.remaining - delta);
@@ -245,7 +323,7 @@ export function advanceEnemyStatusEffects(enemies: Enemy[], delta: number) {
     }
 
     return {
-      ...enemy,
+      ...enemyWithCooldowns,
       health,
       hitFlashTimer: tookStatusDamage ? 0.32 : enemy.hitFlashTimer,
       statusEffects:

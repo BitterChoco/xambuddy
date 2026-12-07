@@ -1,6 +1,7 @@
 /** Shared type definitions for the survival game state and combat entities. */
 
 import type { DropKind } from "@/constants/game-configuration";
+import type { TowerId } from "@/game/character/tower/tower-catalog";
 import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
 
 export type Vector = { x: number; y: number };
@@ -14,6 +15,7 @@ export type TimedEnemyEffect = { remaining: number };
 export type DamageOverTimeEnemyEffect = TimedEnemyEffect & {
   damagePerSecond: number;
   tickTimer: number;
+  tickInterval?: number;
 };
 export type SlowEnemyEffect = TimedEnemyEffect & {
   speedReduction: number;
@@ -37,6 +39,7 @@ export type Enemy = {
   damage: number;
   color: string;
   isBoss: boolean;
+  isTowerHunter?: boolean;
   level?: number;
   bulletImpactTimer?: number;
   bulletImpactWeaponId?: WeaponId;
@@ -49,6 +52,7 @@ export type Enemy = {
   repositionTimer?: number;
   repositionTarget?: Vector | null;
   statusEffects?: EnemyStatusEffects;
+  towerFreezeCooldowns?: Record<string, number>;
 };
 
 export type EnemyDeathEffect = {
@@ -88,6 +92,9 @@ export type BossProjectile = {
   damage: number;
   life: number;
   color: string;
+  sourceX?: number;
+  sourceY?: number;
+  sourceRadius?: number;
 };
 
 export type BossAreaEffect = {
@@ -154,6 +161,7 @@ export type DamageNumber = {
   target:
     | "player"
     | "enemy"
+    | "shield"
     | "heal"
     | "grenadePickup"
     | "medkitPickup"
@@ -179,6 +187,7 @@ export type PlayerState = {
   skinId: string;
   skinColor: string;
   equippedWeaponId: WeaponId;
+  equippedTowerIds: TowerId[];
   profilePicture?: string;
   profileBorder?: string;
   x: number;
@@ -193,6 +202,7 @@ export type PlayerState = {
   speedBoostTimer: number;
   rapidFireTimer: number;
   highDamageTimer: number;
+  towerHealTimer?: number;
   movement?: Vector;
   isAiming?: boolean;
   isManualAiming?: boolean;
@@ -237,6 +247,38 @@ export type OrbBeam = {
   life: number;
 };
 
+export type PlacedTower = {
+  id: number;
+  towerId: TowerId;
+  ownerId: PlayerState["id"];
+  slot: number;
+  x: number;
+  y: number;
+  health: number;
+  maxHealth: number;
+  healthHitFlashTimer?: number;
+  shieldRemaining: number;
+  shieldRechargeTimer: number;
+};
+
+export type TowerAction = {
+  playerId: PlayerState["id"];
+  slot: number;
+  towerId: TowerId;
+  kind: "place" | "remove";
+  remaining: number;
+  x?: number;
+  y?: number;
+  placedTowerId?: number;
+};
+
+export type TowerSlotState = {
+  ownerId: PlayerState["id"];
+  slot: number;
+  health: number;
+  cooldown: number;
+};
+
 export type PlayerInput = {
   movement: Vector;
   aim: Vector;
@@ -246,6 +288,7 @@ export type PlayerInput = {
   grenadeAiming: boolean;
   grenadeRange: number;
   grenadeCancelTargeted: boolean;
+  towerSlot: number | null;
   reviveTargetId: "host" | "join" | null;
 };
 
@@ -264,6 +307,9 @@ export type GameState = {
     cancelTargeted: boolean;
   } | null;
   enemies: Enemy[];
+  towers: PlacedTower[];
+  towerActions: TowerAction[];
+  towerSlotStates: TowerSlotState[];
   bullets: Bullet[];
   orbBeams: OrbBeam[];
   itemDrops: ConsumableDrop[];

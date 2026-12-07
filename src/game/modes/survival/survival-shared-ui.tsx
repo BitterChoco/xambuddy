@@ -23,11 +23,16 @@ import {
   isInsideArenaFence,
 } from "@/game/character/enemy/enemy-system";
 import { getWeaponAssets } from "@/game/character/weapon/weapon-catalog";
+import {
+  getTowerById,
+  type TowerRecord,
+} from "@/game/character/tower/tower-catalog";
 import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import {
   getActiveBuffs,
   type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
+import { getEntityDepthIndex } from "@/game/modes/survival/survival-math";
 import {
   ENTITY_VISUAL_SCALE,
   HIGH_DAMAGE_DURATION,
@@ -768,22 +773,33 @@ export function SurvivalEnemyLayer({
         const targets = [game.player, game.joinPlayer].filter(
           (candidate): candidate is PlayerState => !!candidate,
         );
-        const target = targets.reduce<PlayerState | null>(
-          (closest, candidate) => {
-            if (!closest) return candidate;
-            return Math.hypot(candidate.x - enemy.x, candidate.y - enemy.y) <
+        const target = enemy.isTowerHunter && game.towers.length > 0
+          ? game.towers.reduce((closest, candidate) =>
+              Math.hypot(candidate.x - enemy.x, candidate.y - enemy.y) <
               Math.hypot(closest.x - enemy.x, closest.y - enemy.y)
-              ? candidate
-              : closest;
-          },
-          null,
-        );
+                ? candidate
+                : closest,
+            )
+          : targets.reduce<PlayerState | null>(
+              (closest, candidate) => {
+                if (!closest) return candidate;
+                return Math.hypot(
+                  candidate.x - enemy.x,
+                  candidate.y - enemy.y,
+                ) <
+                  Math.hypot(closest.x - enemy.x, closest.y - enemy.y)
+                  ? candidate
+                  : closest;
+              },
+              null,
+            );
         const enemyFacing = getEnemyFacing(enemy, target);
         const isFenceInvulnerable =
           !isInsideArenaFence(enemy, enemy.radius);
         const isFenceFlickering =
           isFenceInvulnerable && Math.floor(animationTime * 24) % 2 === 0;
-        const isElite = enemy.isBoss && !isArenaBoss;
+        const isTowerHunter = !!enemy.isTowerHunter;
+        const isElite = (enemy.isBoss || isTowerHunter) && !isArenaBoss;
         const healthBarWidth = isArenaBoss ? 116 : 44;
         const healthBarHeight = isArenaBoss ? 0 : 10;
         const healthBarLowerOffset = isArenaBoss ? 14 : isElite ? 8 : 0;
@@ -852,7 +868,12 @@ export function SurvivalEnemyLayer({
           ? getAfterimageTrail(enemy, dashDirection, enemy.radius, "dash")
           : [];
         return (
-          <View key={enemy.id}>
+          <View
+            key={enemy.id}
+            style={{
+              zIndex: getEntityDepthIndex(enemy.y, enemy.radius),
+            }}
+          >
             {afterimages.map((afterimage, index) => (
               <View
                 key={`${enemy.id}-afterimage-${index}`}
@@ -883,6 +904,9 @@ export function SurvivalEnemyLayer({
                   facing={enemyFacing}
                   animationSpeed={120}
                   displaySize={enemy.radius * 2}
+                  overlayStyles={
+                    isTowerHunter ? [styles.towerHunterPurpleMask] : undefined
+                  }
                 />
               </View>
             ))}
@@ -901,7 +925,8 @@ export function SurvivalEnemyLayer({
                 style={[
                   styles.enemyHealthBarInner,
                   isArenaBoss && styles.arenaBossHealthFill,
-                  isElite && styles.eliteEnemyHealthFill,
+                  isElite && !isTowerHunter && styles.eliteEnemyHealthFill,
+                  isTowerHunter && styles.towerHunterHealthFill,
                   {
                     width: `${Math.max(0, (enemy.health / enemy.maxHealth) * 100)}%`,
                   },
@@ -961,7 +986,10 @@ export function SurvivalEnemyLayer({
                     styles.enemyHitFlash,
                   isFenceFlickering && styles.enemyFenceFlicker,
                 ]}
-                overlayStyle={statusMaskStyle}
+                overlayStyles={[
+                  isTowerHunter ? styles.towerHunterPurpleMask : undefined,
+                  statusMaskStyle,
+                ]}
               />
               {(enemy.bulletImpactTimer ?? 0) > 0 && (
                 <Image
@@ -994,6 +1022,7 @@ export function SurvivalEnemyLayer({
               width: effect.radius * 2,
               height: effect.radius * 2,
               opacity: effect.life / ENEMY_DEATH_FADE_DURATION,
+              zIndex: getEntityDepthIndex(effect.y, effect.radius),
               transform: [{ scale: ENTITY_VISUAL_SCALE }],
             },
           ]}
@@ -1018,9 +1047,12 @@ type ControlId =
   | "fire"
   | "gun"
   | "grenade"
+  | "tower1"
+  | "tower2"
   | "heal"
   | "dash"
-  | "autoFire";
+  | "autoFire"
+  | "towerActionCancel";
 
 export function SurvivalControlPanel({
   styles,
@@ -1029,10 +1061,19 @@ export function SurvivalControlPanel({
   player,
   joystick,
   selectedWeapon,
+  equippedTowerIds,
+  placedTowerSlots,
+  retrievableTowerSlots,
+  towerCooldowns,
+  towerSlotDetails,
+  towerActionActive,
+  selectedTowerSlot,
+  carriedTower,
   currentBulletImage,
   gestures,
   controlPositionStyle,
   onSelectWeapon,
+  onTowerSlotPress,
   onToggleRevive,
   isReviving,
   reviveCountdown,
@@ -1045,6 +1086,18 @@ export function SurvivalControlPanel({
   player: PlayerState;
   joystick: { x: number; y: number };
   selectedWeapon: "gun" | "grenade";
+  equippedTowerIds: string[];
+  placedTowerSlots: number[];
+  retrievableTowerSlots: number[];
+  towerCooldowns: number[];
+  towerSlotDetails: {
+    status: string;
+    healthRatio: number;
+    shieldRatio: number | null;
+  }[];
+  towerActionActive: boolean;
+  selectedTowerSlot: number | null;
+  carriedTower?: TowerRecord;
   currentBulletImage: number | { uri: string };
   gestures: {
     joystick: ReturnType<typeof usePanGesture>;
@@ -1061,6 +1114,7 @@ export function SurvivalControlPanel({
     height: number,
   ) => object;
   onSelectWeapon: (weapon: "gun" | "grenade") => void;
+  onTowerSlotPress: (slot: number) => void;
   onToggleRevive: () => void;
   isReviving: boolean;
   reviveCountdown: number;
@@ -1117,9 +1171,11 @@ export function SurvivalControlPanel({
                     <Image
                       pointerEvents="none"
                       source={
-                        selectedWeapon === "gun"
-                          ? currentBulletImage
-                          : getRemoteAssetSource("game/icons/bomb_1.png")
+                        carriedTower
+                          ? carriedTower.towerImage
+                          : selectedWeapon === "gun"
+                            ? currentBulletImage
+                            : getRemoteAssetSource("game/icons/bomb_1.png")
                       }
                       contentFit="contain"
                       style={styles.fireButtonBackgroundIcon}
@@ -1129,11 +1185,17 @@ export function SurvivalControlPanel({
                       style={[
                         styles.buttonText,
                         styles.fireButtonLabel,
-                        selectedWeapon === "grenade" &&
+                        !carriedTower &&
+                          selectedWeapon === "grenade" &&
                           styles.grenadeFireButtonText,
+                        carriedTower && styles.towerFireButtonText,
                       ]}
                     >
-                      {selectedWeapon === "gun" ? "FIRE" : "HOLD\nTHROW"}
+                      {carriedTower
+                        ? "PLACE"
+                        : selectedWeapon === "gun"
+                          ? "FIRE"
+                          : "HOLD\nTHROW"}
                     </Text>
                   </View>
                 </View>
@@ -1221,6 +1283,151 @@ export function SurvivalControlPanel({
                   </Pressable>
                 </View>
               </GestureDetector>
+              {([0, 1] as const).map((slot) => {
+                const tower = getTowerById(equippedTowerIds[slot]);
+                const isPlaced = placedTowerSlots.includes(slot);
+                const isRetrievable = retrievableTowerSlots.includes(slot);
+                const cooldown = towerCooldowns[slot] ?? 0;
+                const details = towerSlotDetails[slot] ?? {
+                  status: "EMPTY",
+                  healthRatio: 0,
+                  shieldRatio: null,
+                };
+                const isSelected = selectedTowerSlot === slot;
+                const controlId = slot === 0 ? "tower1" : "tower2";
+                const accessibilityLabel = tower
+                  ? `${
+                      isPlaced
+                        ? isRetrievable
+                          ? `${tower.name} ready to retrieve`
+                          : `${tower.name} placed, move close to retrieve`
+                        : cooldown > 0
+                          ? `${tower.name} ready in ${Math.ceil(cooldown)} seconds`
+                          : `Select ${tower.name}`
+                    }; ${details.status}; health ${Math.round(details.healthRatio * 100)} percent${
+                      details.shieldRatio !== null
+                        ? `; shield ${Math.round(details.shieldRatio * 100)} percent`
+                        : ""
+                    }`
+                  : `Tower slot ${slot + 1} empty`;
+                return (
+                  <GestureSoundPressable
+                    accessibilityRole="button"
+                    accessibilityLabel={accessibilityLabel}
+                    accessibilityState={{
+                      selected: isSelected,
+                      disabled:
+                        !tower || towerActionActive || (!isPlaced && cooldown > 0),
+                    }}
+                    simultaneousWith={gestures.joystick}
+                    onPress={() => {
+                      if (tower && !towerActionActive && cooldown <= 0) {
+                        onTowerSlotPress(slot);
+                      }
+                    }}
+                    key={`tower-${slot}`}
+                    style={[
+                      styles.actionButtonFrame,
+                      controlPositionStyle(controlId, 54, 54),
+                    ]}
+                  >
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.secondaryButton,
+                        styles.actionCircleButton,
+                        isSelected && styles.weaponButtonSelected,
+                        (!tower ||
+                          towerActionActive ||
+                          (!isPlaced && cooldown > 0)) &&
+                          styles.weaponButtonDisabled,
+                      ]}
+                    >
+                      <View style={styles.imageBorder}>
+                        <Image
+                          source={getRemoteAssetSource(
+                            "game/icons/action_button_1.png",
+                          )}
+                          contentFit="fill"
+                          style={styles.weaponBackground}
+                        />
+                      </View>
+                      {tower ? (
+                        isRetrievable ? (
+                          <Text style={styles.towerHandIcon}>✋</Text>
+                        ) : (
+                          <Image
+                            source={tower.towerImage}
+                            contentFit="contain"
+                            style={styles.towerButtonIcon}
+                          />
+                        )
+                      ) : (
+                        <Text style={styles.towerSlotPlaceholder}>
+                          T{slot + 1}
+                        </Text>
+                      )}
+                      {isPlaced && !isRetrievable && (
+                        <View
+                          pointerEvents="none"
+                          style={styles.towerPlacedBadge}
+                        >
+                          <Text style={styles.towerPlacedBadgeText}>SET</Text>
+                        </View>
+                      )}
+                      {!isPlaced && cooldown > 0 && (
+                        <View
+                          pointerEvents="none"
+                          style={styles.towerCooldownBadge}
+                        >
+                          <Text style={styles.towerPlacedBadgeText}>
+                            {Math.ceil(cooldown)}s
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View
+                      pointerEvents="none"
+                      style={styles.towerSlotStatus}
+                    >
+                      <View style={styles.towerSlotStatusLabel}>
+                        <Text
+                          numberOfLines={1}
+                          style={styles.towerSlotStatusText}
+                        >
+                          {details.status}
+                        </Text>
+                      </View>
+                      <View style={styles.towerSlotHealthTrack}>
+                        <View
+                          style={[
+                            styles.towerSlotHealthFill,
+                            {
+                              width: `${details.healthRatio * 100}%`,
+                              backgroundColor:
+                                details.healthRatio <= 0.3
+                                  ? "#ef4444"
+                                  : details.healthRatio <= 0.65
+                                    ? "#facc15"
+                                    : "#4ade80",
+                            },
+                          ]}
+                        />
+                      </View>
+                      {details.shieldRatio !== null && (
+                        <View style={styles.towerSlotHealthTrack}>
+                          <View
+                            style={[
+                              styles.towerSlotShieldFill,
+                              { width: `${details.shieldRatio * 100}%` },
+                            ]}
+                          />
+                        </View>
+                      )}
+                    </View>
+                  </GestureSoundPressable>
+                );
+              })}
               <GestureDetector gesture={gestures.heal}>
                 <View
                   style={[

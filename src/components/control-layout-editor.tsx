@@ -26,9 +26,12 @@ const CONTROL_LABELS: Record<BattleControlId, string> = {
   fire: "Fire",
   gun: "Gun",
   grenade: "Grenade",
+  tower1: "Tower 1",
+  tower2: "Tower 2",
   heal: "Heal",
   dash: "Dash",
   autoFire: "Auto Aim",
+  towerActionCancel: "Cancel Tower Action",
 };
 
 const CONTROL_PREVIEW_SIZES: Record<BattleControlId, number> = {
@@ -36,9 +39,12 @@ const CONTROL_PREVIEW_SIZES: Record<BattleControlId, number> = {
   fire: 84,
   gun: 54,
   grenade: 54,
+  tower1: 54,
+  tower2: 54,
   heal: 54,
   dash: 54,
   autoFire: 54,
+  towerActionCancel: 120,
 };
 
 const clamp = (value: number, minimum: number, maximum: number) =>
@@ -157,6 +163,24 @@ export function ControlLayoutEditor({
       moveControl("grenade", event.translationX, event.translationY),
     onFinalize: endControlDrag,
   });
+  const tower1Gesture = usePanGesture({
+    runOnJS: true,
+    minDistance: 1,
+    shouldCancelWhenOutside: false,
+    onBegin: () => beginControlDrag("tower1"),
+    onUpdate: (event) =>
+      moveControl("tower1", event.translationX, event.translationY),
+    onFinalize: endControlDrag,
+  });
+  const tower2Gesture = usePanGesture({
+    runOnJS: true,
+    minDistance: 1,
+    shouldCancelWhenOutside: false,
+    onBegin: () => beginControlDrag("tower2"),
+    onUpdate: (event) =>
+      moveControl("tower2", event.translationX, event.translationY),
+    onFinalize: endControlDrag,
+  });
   const healGesture = usePanGesture({
     runOnJS: true,
     minDistance: 1,
@@ -182,6 +206,19 @@ export function ControlLayoutEditor({
     onBegin: () => beginControlDrag("autoFire"),
     onUpdate: (event) =>
       moveControl("autoFire", event.translationX, event.translationY),
+    onFinalize: endControlDrag,
+  });
+  const towerActionCancelGesture = usePanGesture({
+    runOnJS: true,
+    minDistance: 1,
+    shouldCancelWhenOutside: false,
+    onBegin: () => beginControlDrag("towerActionCancel"),
+    onUpdate: (event) =>
+      moveControl(
+        "towerActionCancel",
+        event.translationX,
+        event.translationY,
+      ),
     onFinalize: endControlDrag,
   });
   const panelGesture = usePanGesture({
@@ -224,9 +261,12 @@ export function ControlLayoutEditor({
     fire: fireGesture,
     gun: gunGesture,
     grenade: grenadeGesture,
+    tower1: tower1Gesture,
+    tower2: tower2Gesture,
     heal: healGesture,
     dash: dashGesture,
     autoFire: autoFireGesture,
+    towerActionCancel: towerActionCancelGesture,
   };
   const panelLeft = clamp(
     panelPosition.x * Math.max(1, screenSize.width - panelSize.width - 16),

@@ -8,6 +8,7 @@ export type TowerBonuses = {
   burn?: number;
   duration?: number;
   freeze?: number;
+  heal?: number;
   poison?: number;
   shield?: number;
   slow?: number;
@@ -19,6 +20,8 @@ export type TowerRecord = {
   rarity: string;
   health: number;
   cooldown: number;
+  range: number;
+  recharge?: number;
   bonuses: TowerBonuses;
   towerImage: ReturnType<typeof getRemoteAssetSource>;
   effectImage: ReturnType<typeof getRemoteAssetSource>;
@@ -32,6 +35,8 @@ type RemoteTowerRecord = {
   "image-effect": string;
   health: number;
   cooldown: number;
+  range: number;
+  recharge?: number;
   bonuses?: TowerBonuses;
 };
 
@@ -56,7 +61,15 @@ export async function initializeRemoteTowerCatalog() {
       !tower["image-tower"] ||
       !tower["image-effect"] ||
       !Number.isFinite(tower.health) ||
-      !Number.isFinite(tower.cooldown)
+      tower.health <= 0 ||
+      !Number.isFinite(tower.cooldown) ||
+      tower.cooldown < 0 ||
+      !Number.isFinite(tower.range) ||
+      tower.range <= 0 ||
+      (tower.recharge !== undefined &&
+        (!Number.isFinite(tower.recharge) || tower.recharge < 0)) ||
+      ((tower.bonuses?.shield ?? 0) > 0 &&
+        (!Number.isFinite(tower.recharge) || (tower.recharge ?? 0) <= 0))
     ) {
       throw new Error("The remote tower catalog contains an invalid entry.");
     }
@@ -67,6 +80,8 @@ export async function initializeRemoteTowerCatalog() {
       rarity: tower.rarity.toLowerCase(),
       health: tower.health,
       cooldown: tower.cooldown,
+      range: tower.range,
+      recharge: tower.recharge,
       bonuses: tower.bonuses ?? {},
       towerImage: getRemoteAssetSource(`game/tower/${tower["image-tower"]}`),
       effectImage: getRemoteAssetSource(
@@ -84,4 +99,8 @@ export async function initializeRemoteTowerCatalog() {
 
 export function isTowerId(value: string): value is TowerId {
   return TOWERS.some((tower) => tower.id === value);
+}
+
+export function getTowerById(value: string | undefined) {
+  return TOWERS.find((tower) => tower.id === value);
 }

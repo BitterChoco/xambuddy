@@ -27,9 +27,12 @@ export type BattleControlId =
   | "fire"
   | "gun"
   | "grenade"
+  | "tower1"
+  | "tower2"
   | "heal"
   | "dash"
-  | "autoFire";
+  | "autoFire"
+  | "towerActionCancel";
 
 export type BattleControlSettings = {
   mode: "lefty" | "righty" | "custom";
@@ -41,9 +44,12 @@ const RIGHTY_CONTROL_POSITIONS: Record<BattleControlId, ControlSide> = {
   fire: { x: 0.85, y: 0.631, size: 1, opacity: 0.7 },
   gun: { x: 0.77, y: 0.798, size: 1, opacity: 0.7 },
   grenade: { x: 0.83, y: 0.863, size: 1, opacity: 0.7 },
+  tower1: { x: 0.59, y: 0.863, size: 0.75, opacity: 0.7 },
+  tower2: { x: 0.645, y: 0.863, size: 0.75, opacity: 0.7 },
   heal: { x: 0.91, y: 0.84, size: 1, opacity: 0.7 },
   autoFire: { x: 0.94, y: 0.3, size: 1, opacity: 0.7 },
   dash: { x: 0.94, y: 0.462, size: 1, opacity: 0.7 },
+  towerActionCancel: { x: 0.72, y: 0.45, size: 1, opacity: 0.9 },
 };
 
 export const DEFAULT_BATTLE_CONTROLS: BattleControlSettings = {
@@ -123,7 +129,10 @@ export function normalizeBattleControlSettings(
       ? (legacy.actions as Partial<ControlSide>)
       : null;
   const oldActionDefaults: Record<
-    Exclude<BattleControlId, "joystick">,
+    Exclude<
+      BattleControlId,
+      "joystick" | "tower1" | "tower2" | "towerActionCancel"
+    >,
     { x: number; y: number }
   > = {
     fire: { x: 0, y: -0.145 },
@@ -133,7 +142,12 @@ export function normalizeBattleControlSettings(
     autoFire: { x: 0.18, y: -0.18 },
     dash: { x: 0.18, y: -0.08 },
   };
-  const migratedAction = (id: Exclude<BattleControlId, "joystick">) => {
+  const migratedAction = (
+    id: Exclude<
+      BattleControlId,
+      "joystick" | "tower1" | "tower2" | "towerActionCancel"
+    >,
+  ) => {
     if (!legacyActions) return defaults.controls[id];
     const direction = mode === "lefty" ? 1 : -1;
     return {
@@ -169,6 +183,7 @@ export function normalizeBattleControlSettings(
     ],
     gun: [{ x: 0.732, y: 0.798 }, { x: 0.78, y: 0.94 }],
     grenade: [{ x: 0.797, y: 0.863 }, { x: 0.86, y: 0.94 }],
+    tower2: [{ x: 0.70, y: 0.863 }, { x: 0.68, y: 0.863 }],
     heal: [{ x: 0.882, y: 0.84 }, { x: 0.955, y: 0.94 }],
     autoFire: [{ x: 0.91, y: 0.3 }, { x: 0.91, y: 0.36 }],
     dash: [
@@ -202,6 +217,38 @@ export function normalizeBattleControlSettings(
         }
       : saved;
   };
+  const tower1Control = normalizePresetControl(
+    "tower1",
+    storedControls?.tower1 ?? defaults.controls.tower1,
+  );
+  let tower2Control = normalizePresetControl(
+    "tower2",
+    storedControls?.tower2 ?? defaults.controls.tower2,
+  );
+  if (mode === "custom") {
+    const previousTowerPositions = [
+      { tower1X: 0.59, tower2X: 0.7 },
+      { tower1X: 0.59, tower2X: 0.68 },
+      { tower1X: 0.41, tower2X: 0.3 },
+      { tower1X: 0.41, tower2X: 0.32 },
+    ];
+    const matchesPreviousPair = previousTowerPositions.some(
+      ({ tower1X, tower2X }) =>
+        Math.abs(tower1Control.x - tower1X) < 0.001 &&
+        Math.abs(tower1Control.y - 0.863) < 0.001 &&
+        Math.abs(tower2Control.x - tower2X) < 0.001 &&
+        Math.abs(tower2Control.y - 0.863) < 0.001,
+    );
+    if (matchesPreviousPair) {
+      tower2Control = {
+        ...tower2Control,
+        x:
+          tower1Control.x < 0.5
+            ? defaults.controls.tower2.x
+            : 1 - defaults.controls.tower2.x,
+      };
+    }
+  }
 
   return {
     mode,
@@ -222,6 +269,8 @@ export function normalizeBattleControlSettings(
         "grenade",
         storedControls?.grenade ?? migratedAction("grenade"),
       ),
+      tower1: tower1Control,
+      tower2: tower2Control,
       heal: normalizePresetControl(
         "heal",
         storedControls?.heal ?? migratedAction("heal"),
@@ -233,6 +282,10 @@ export function normalizeBattleControlSettings(
       autoFire: normalizePresetControl(
         "autoFire",
         storedControls?.autoFire ?? defaults.controls.autoFire,
+      ),
+      towerActionCancel: normalizePresetControl(
+        "towerActionCancel",
+        storedControls?.towerActionCancel ?? defaults.controls.towerActionCancel,
       ),
     },
   };

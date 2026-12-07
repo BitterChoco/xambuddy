@@ -128,6 +128,11 @@ wss.on("connection", (socket) => {
           buddyId: typeof message.buddyId === "string" ? message.buddyId : "",
           weaponId:
             typeof message.weaponId === "string" ? message.weaponId : "weapon_1",
+          equippedTowerIds: Array.isArray(message.equippedTowerIds)
+            ? message.equippedTowerIds
+                .filter((towerId) => typeof towerId === "string")
+                .slice(0, 2)
+            : [],
           ready: false,
         };
 
@@ -148,6 +153,7 @@ wss.on("connection", (socket) => {
             orbSkinId: player.orbSkinId,
             buddyId: player.buddyId,
             weaponId: player.weaponId,
+            equippedTowerIds: player.equippedTowerIds,
           };
           room.players = [
             {
@@ -162,6 +168,7 @@ wss.on("connection", (socket) => {
               orbSkinId: player.orbSkinId,
               buddyId: player.buddyId,
               weaponId: player.weaponId,
+              equippedTowerIds: player.equippedTowerIds,
               ready: true,
             },
             ...room.players
@@ -211,6 +218,7 @@ wss.on("connection", (socket) => {
           orbSkinId: player.orbSkinId,
           buddyId: player.buddyId,
           weaponId: player.weaponId,
+          equippedTowerIds: player.equippedTowerIds,
           ready: false,
         });
         socket.roomId = room.id;
@@ -241,13 +249,24 @@ wss.on("connection", (socket) => {
       if (message.type === "profile-update" && socket.roomId) {
         const room = rooms.get(socket.roomId);
         const player = room?.players.find((entry) => entry.id === socket.id);
-        if (!room || !player || typeof message.weaponId !== "string") {
+        if (!room || !player) {
           return;
         }
 
-        player.weaponId = message.weaponId;
-        if (socket.role === "host") {
-          room.host.weaponId = message.weaponId;
+        if (typeof message.weaponId === "string") {
+          player.weaponId = message.weaponId;
+          if (socket.role === "host") {
+            room.host.weaponId = message.weaponId;
+          }
+        }
+        if (Array.isArray(message.equippedTowerIds)) {
+          const equippedTowerIds = message.equippedTowerIds
+            .filter((towerId) => typeof towerId === "string")
+            .slice(0, 2);
+          player.equippedTowerIds = equippedTowerIds;
+          if (socket.role === "host") {
+            room.host.equippedTowerIds = equippedTowerIds;
+          }
         }
         broadcastRoomState(room);
         return;
@@ -330,6 +349,7 @@ wss.on("connection", (socket) => {
                 action: message.action,
                 direction: message.direction,
                 grenadeRange: message.grenadeRange,
+                towerSlot: message.towerSlot,
               }),
             );
           }

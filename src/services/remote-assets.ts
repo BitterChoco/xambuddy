@@ -86,6 +86,10 @@ function encodePath(path: string) {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
+function getRemoteAssetUrl(path: string, revision: string) {
+  return `${REMOTE_ASSET_BASE_URL}/${encodePath(path)}?v=${encodeURIComponent(revision)}`;
+}
+
 async function matchesManifestChecksum(file: File, entry: ManifestFile) {
   if (!entry.sha256) return false;
 
@@ -225,7 +229,7 @@ export function getRemoteAssetSource(path: string) {
       const revision = getAssetRevision(safePath);
       return revision === "unversioned"
         ? baseUri
-        : `${baseUri}?v=${encodeURIComponent(revision)}`;
+        : getRemoteAssetUrl(safePath, revision);
     },
     get cacheKey() {
       return `${safePath}:${getAssetRevision(safePath)}`;
@@ -434,7 +438,10 @@ export async function loadRemoteAssets(onProgress: ProgressCallback) {
         activeBytes.set(entry.path, 0);
         publish(`Downloading ${entry.path}`, true);
         const task = File.createDownloadTask(
-          `${REMOTE_ASSET_BASE_URL}/${encodePath(entry.path)}`,
+          getRemoteAssetUrl(
+            entry.path,
+            entry.sha256 ?? `${manifest.version}:${entry.size}`,
+          ),
           destination,
           {
             onProgress: ({ bytesWritten, totalBytes: fileTotalBytes }) => {
