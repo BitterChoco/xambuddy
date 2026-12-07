@@ -195,6 +195,7 @@ export function useLoadoutState(): LoadoutScreenProps {
     orbMessage: equipment.orbMessage,
     buddyMessage: equipment.buddyMessage,
     weaponMessage: equipment.weaponMessage,
+    towerMessage: equipment.towerMessage,
     onToggleOrbEquipment: () =>
       void equipment.toggleOrbEquipment(playerLevel.level),
     onEquipOrbSkin: (skinId) =>
@@ -202,6 +203,8 @@ export function useLoadoutState(): LoadoutScreenProps {
     onEquipBuddy: (buddyId) =>
       void equipment.equipBuddy(buddyId, playerLevel.level),
     onEquipWeapon: (weaponId) => void equipment.equipWeapon(weaponId),
+    onEquipTower: (towerId) => void equipment.equipTower(towerId),
+    onUnequipTower: (slot) => void equipment.unequipTower(slot),
     isNew: newItems.isNew,
     hasNewItems: newItems.hasNew,
     onItemSeen: newItems.markSeen,

@@ -8,6 +8,7 @@ import {
 } from "@/constants/player-settings";
 import { initializeRemoteStorePricing } from "@/constants/store-pricing";
 import { initializeRemoteBuddyCatalog } from "@/game/character/buddy/buddy-catalog";
+import { initializeRemoteTowerCatalog } from "@/game/character/tower/tower-catalog";
 import { initializeRemoteWeaponCatalog } from "@/game/character/weapon/weapon-catalog";
 import "@/global.css";
 import {
@@ -190,6 +191,7 @@ export default function RootLayout() {
         await Promise.all([
           initializeRemoteGameCatalogs(),
           initializeRemoteBuddyCatalog(),
+          initializeRemoteTowerCatalog(),
           initializeRemoteWeaponCatalog(),
           initializeRemoteGameConfiguration(),
           initializeRemoteStorePricing(),

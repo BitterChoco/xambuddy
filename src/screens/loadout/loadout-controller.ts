@@ -5,6 +5,11 @@ import {
 import { getBuddy } from "@/game/character/buddy/buddy-catalog";
 import { getOrbSkin } from "@/game/character/orb/orb-catalog";
 import {
+  isTowerId,
+  MAX_EQUIPPED_TOWERS,
+  type TowerId,
+} from "@/game/character/tower/tower-catalog";
+import {
   isWeaponId,
   type WeaponId,
 } from "@/game/character/weapon/weapon-catalog";
@@ -99,6 +104,46 @@ export async function equipWeapon(
     return { inventory, ok: false };
   }
   const nextInventory = { ...inventory, equippedWeapon: weaponId };
+  await savePlayerInventory(nextInventory);
+  return { inventory: nextInventory, ok: true };
+}
+
+export async function equipTower(
+  inventory: PlayerInventory,
+  inventoryLoaded: boolean,
+  towerId: TowerId,
+): Promise<{ inventory: PlayerInventory; ok: boolean }> {
+  if (
+    !inventoryLoaded ||
+    !isTowerId(towerId) ||
+    inventory.equippedTowers.length >= MAX_EQUIPPED_TOWERS
+  ) {
+    return { inventory, ok: false };
+  }
+  const nextInventory = {
+    ...inventory,
+    equippedTowers: [...inventory.equippedTowers, towerId],
+  };
+  await savePlayerInventory(nextInventory);
+  return { inventory: nextInventory, ok: true };
+}
+
+export async function unequipTower(
+  inventory: PlayerInventory,
+  inventoryLoaded: boolean,
+  slot: number,
+): Promise<{ inventory: PlayerInventory; ok: boolean }> {
+  if (
+    !inventoryLoaded ||
+    !Number.isInteger(slot) ||
+    slot < 0 ||
+    slot >= inventory.equippedTowers.length
+  ) {
+    return { inventory, ok: false };
+  }
+  const equippedTowers = [...inventory.equippedTowers];
+  equippedTowers.splice(slot, 1);
+  const nextInventory = { ...inventory, equippedTowers };
   await savePlayerInventory(nextInventory);
   return { inventory: nextInventory, ok: true };
 }

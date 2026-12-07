@@ -16,6 +16,11 @@ import {
   isWeaponId,
   type WeaponId,
 } from "@/game/character/weapon/weapon-catalog";
+import {
+  isTowerId,
+  MAX_EQUIPPED_TOWERS,
+  type TowerId,
+} from "@/game/character/tower/tower-catalog";
 
 const INVENTORY_STORAGE_KEY = "wild-paw.player-inventory";
 const inventoryListeners = new Set<(inventory: PlayerInventory) => void>();
@@ -26,6 +31,7 @@ export type PlayerInventory = {
   skins: string[];
   weapons: WeaponId[];
   equippedWeapon: WeaponId;
+  equippedTowers: TowerId[];
   equippedOrb: boolean;
   orbSkins: string[];
   equippedOrbSkin: string;
@@ -40,6 +46,7 @@ export const DEFAULT_PLAYER_INVENTORY: PlayerInventory = {
   skins: [],
   weapons: [DEFAULT_WEAPON_ID],
   equippedWeapon: DEFAULT_WEAPON_ID,
+  equippedTowers: [],
   equippedOrb: false,
   orbSkins: [DEFAULT_ORB_SKIN_ID],
   equippedOrbSkin: DEFAULT_ORB_SKIN_ID,
@@ -82,6 +89,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
     skins?: unknown;
     weapons?: unknown;
     equippedWeapon?: unknown;
+    equippedTowers?: unknown;
     equippedOrb?: unknown;
     orbSkins?: unknown;
     equippedOrbSkin?: unknown;
@@ -139,6 +147,13 @@ function normalizeInventory(value: unknown): PlayerInventory {
     ownedWeapons.includes(stored.equippedWeapon)
       ? stored.equippedWeapon
       : DEFAULT_WEAPON_ID;
+  const equippedTowers = Array.isArray(stored.equippedTowers)
+    ? stored.equippedTowers
+        .filter(
+          (id): id is TowerId => typeof id === "string" && isTowerId(id),
+        )
+        .slice(0, MAX_EQUIPPED_TOWERS)
+    : [];
   const orbSkins = Array.isArray(stored.orbSkins)
     ? stored.orbSkins.filter(
         (id): id is string => typeof id === "string" && validOrbSkinIds.has(id),
@@ -178,6 +193,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
     skins: Array.from(new Set(skins)),
     weapons: ownedWeapons,
     equippedWeapon,
+    equippedTowers,
     equippedOrb: stored.equippedOrb === true,
     orbSkins: ownedOrbSkins,
     equippedOrbSkin,

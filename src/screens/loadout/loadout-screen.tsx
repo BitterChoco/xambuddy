@@ -13,6 +13,7 @@ import type { PlayerInventory } from "@/constants/player-inventory";
 import { getBuddy } from "@/game/character/buddy/buddy-catalog";
 import { getOrbSkin } from "@/game/character/orb/orb-catalog";
 import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
+import type { TowerId } from "@/game/character/tower/tower-catalog";
 import {
   HeroSelectionScreen,
   type HeroSelectionTab,
@@ -51,10 +52,13 @@ type LoadoutScreenProps = {
   orbMessage: string;
   buddyMessage: string;
   weaponMessage: string;
+  towerMessage: string;
   onToggleOrbEquipment: () => void;
   onEquipOrbSkin: (skinId: string) => void;
   onEquipBuddy: (buddyId: string) => void;
   onEquipWeapon: (weaponId: WeaponId) => void;
+  onEquipTower: (towerId: TowerId) => void;
+  onUnequipTower: (slot: number) => void;
   isNew: (kind: ItemKind, id: string) => boolean;
   hasNewItems: Record<ItemKind, boolean>;
   onItemSeen: (kind: ItemKind, id: string) => void;
@@ -214,10 +218,13 @@ export function LoadoutScreen({
   orbMessage,
   buddyMessage,
   weaponMessage,
+  towerMessage,
   onToggleOrbEquipment,
   onEquipOrbSkin,
   onEquipBuddy,
   onEquipWeapon,
+  onEquipTower,
+  onUnequipTower,
   isNew,
   hasNewItems,
   onItemSeen,
@@ -297,10 +304,13 @@ export function LoadoutScreen({
           orbMessage={orbMessage}
           buddyMessage={buddyMessage}
           weaponMessage={weaponMessage}
+          towerMessage={towerMessage}
           onToggleOrbEquipment={onToggleOrbEquipment}
           onEquipOrbSkin={onEquipOrbSkin}
           onEquipBuddy={onEquipBuddy}
           onEquipWeapon={onEquipWeapon}
+          onEquipTower={onEquipTower}
+          onUnequipTower={onUnequipTower}
           onOpenStore={(tab) =>
             router.push({ pathname: "/store", params: { tab } } as Href)
           }

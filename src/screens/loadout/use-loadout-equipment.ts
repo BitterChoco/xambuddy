@@ -12,9 +12,12 @@ import {
     equipBuddy as persistBuddyEquipment,
     equipOrb as persistOrbEquipment,
     equipOrbSkin as persistOrbSkinEquipment,
+    equipTower as persistTowerEquipment,
     selectSkin as toggleSkinSelection,
+    unequipTower as persistTowerUnequipment,
 } from "@/screens/loadout/loadout-controller";
 import { getWeaponAssets, type WeaponId } from "@/game/character/weapon/weapon-catalog";
+import { MAX_EQUIPPED_TOWERS, type TowerId } from "@/game/character/tower/tower-catalog";
 import { useCallback, useEffect, useState } from "react";
 
 export function useLoadoutEquipment() {
@@ -29,6 +32,7 @@ export function useLoadoutEquipment() {
   const [orbMessage, setOrbMessage] = useState("");
   const [buddyMessage, setBuddyMessage] = useState("");
   const [weaponMessage, setWeaponMessage] = useState("");
+  const [towerMessage, setTowerMessage] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -140,6 +144,57 @@ export function useLoadoutEquipment() {
     [inventory, inventoryLoaded],
   );
 
+  const equipTower = useCallback(
+    async (towerId: TowerId) => {
+      try {
+        const result = await persistTowerEquipment(
+          inventory,
+          inventoryLoaded,
+          towerId,
+        );
+        if (!result.ok) {
+          if (inventory.equippedTowers.length >= MAX_EQUIPPED_TOWERS) {
+            setTowerMessage(
+              `You can equip up to ${MAX_EQUIPPED_TOWERS} towers.`,
+            );
+          }
+          return;
+        }
+        setInventory(result.inventory);
+        setTowerMessage(
+          `Tower equipped (${result.inventory.equippedTowers.length}/${MAX_EQUIPPED_TOWERS}).`,
+        );
+      } catch {
+        setTowerMessage(
+          "Could not save your tower selection. Please try again.",
+        );
+      }
+    },
+    [inventory, inventoryLoaded],
+  );
+
+  const unequipTower = useCallback(
+    async (slot: number) => {
+      try {
+        const result = await persistTowerUnequipment(
+          inventory,
+          inventoryLoaded,
+          slot,
+        );
+        if (!result.ok) return;
+        setInventory(result.inventory);
+        setTowerMessage(
+          `Tower removed (${result.inventory.equippedTowers.length}/${MAX_EQUIPPED_TOWERS}).`,
+        );
+      } catch {
+        setTowerMessage(
+          "Could not save your tower selection. Please try again.",
+        );
+      }
+    },
+    [inventory, inventoryLoaded],
+  );
+
   const selectSkin = useCallback(
     (heroId: string, skinId: string) => {
       const next = toggleSkinSelection(
@@ -162,10 +217,13 @@ export function useLoadoutEquipment() {
     orbMessage,
     buddyMessage,
     weaponMessage,
+    towerMessage,
     toggleOrbEquipment,
     equipOrbSkin,
     equipBuddy,
     equipWeapon,
+    equipTower,
+    unequipTower,
     selectSkin,
   };
 }

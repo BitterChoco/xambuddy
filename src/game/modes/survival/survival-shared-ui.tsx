@@ -76,7 +76,7 @@ const watchAdsImage = getRemoteAssetSource("game/icons/watch_ads_1.png");
 const burnStatusImage = getRemoteAssetSource("game/effects/burn_1.png");
 const poisonStatusImage = getRemoteAssetSource("game/effects/poison_1.png");
 const freezeStatusImage = getRemoteAssetSource("game/effects/freeze_1.png");
-const slowStatusImage = getRemoteAssetSource("game/effects/shock_1.png");
+const slowStatusImage = getRemoteAssetSource("game/effects/lightning_1.png");
 
 export function SurvivalLobbyScreen({
   styles,

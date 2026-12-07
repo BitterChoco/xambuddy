@@ -29,9 +29,14 @@ import {
   WEAPONS,
   type WeaponId,
 } from "@/game/character/weapon/weapon-catalog";
+import {
+  MAX_EQUIPPED_TOWERS,
+  TOWERS,
+  type TowerId,
+} from "@/game/character/tower/tower-catalog";
 import { getRemoteAssetSource } from "@/services/assets";
 
-export type HeroSelectionTab = "hero" | "orb" | "buddy" | "weapon";
+export type HeroSelectionTab = "hero" | "orb" | "buddy" | "weapon" | "tower";
 
 type HeroSelectionScreenProps = {
   coinBalance: number;
@@ -51,10 +56,13 @@ type HeroSelectionScreenProps = {
   orbMessage: string;
   buddyMessage: string;
   weaponMessage: string;
+  towerMessage: string;
   onToggleOrbEquipment: () => void;
   onEquipOrbSkin: (skinId: string) => void;
   onEquipBuddy: (buddyId: string) => void;
   onEquipWeapon: (weaponId: WeaponId) => void;
+  onEquipTower: (towerId: TowerId) => void;
+  onUnequipTower: (slot: number) => void;
   onOpenStore: (tab: "skin" | "buddy" | "weapon") => void;
   isNew: (kind: ItemKind, id: string) => boolean;
   hasNew: Record<ItemKind, boolean>;
@@ -105,10 +113,13 @@ export function HeroSelectionScreen({
   orbMessage,
   buddyMessage,
   weaponMessage,
+  towerMessage,
   onToggleOrbEquipment,
   onEquipOrbSkin,
   onEquipBuddy,
   onEquipWeapon,
+  onEquipTower,
+  onUnequipTower,
   onOpenStore,
   isNew,
   hasNew,
@@ -123,6 +134,7 @@ export function HeroSelectionScreen({
     { id: "orb", label: "Orb", badge: hasNew.orb },
     { id: "buddy", label: "Buddies", badge: hasNew.buddy },
     { id: "weapon", label: "Weapons", badge: false },
+    { id: "tower", label: "Towers", badge: false },
   ];
 
   const renderCatalog = () => {
@@ -468,6 +480,141 @@ export function HeroSelectionScreen({
           </Pressable>
           {!!weaponMessage && (
             <Text style={styles.statusMessage}>{weaponMessage}</Text>
+          )}
+        </View>
+      );
+    }
+
+    if (selectionTab === "tower") {
+      return (
+        <View style={styles.towerContent}>
+          <Text style={styles.sectionLabel}>
+            EQUIPPED TOWERS · {inventory.equippedTowers.length}/
+            {MAX_EQUIPPED_TOWERS}
+          </Text>
+          <Text style={styles.helperText}>
+            All towers are owned. Tap a tower to equip it; duplicates are
+            allowed. Tap an equipped slot to remove it.
+          </Text>
+          <View style={styles.towerSlots}>
+            {Array.from({ length: MAX_EQUIPPED_TOWERS }, (_, slot) => {
+              const towerId = inventory.equippedTowers[slot];
+              const tower = TOWERS.find((item) => item.id === towerId);
+              return (
+                <Pressable
+                  key={`tower-slot-${slot}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    tower
+                      ? `Unequip ${tower.name} from slot ${slot + 1}`
+                      : `Tower slot ${slot + 1} empty`
+                  }
+                  accessibilityState={{ disabled: !tower }}
+                  disabled={!tower}
+                  onPress={() => {
+                    if (tower) onUnequipTower(slot);
+                  }}
+                  style={[
+                    styles.towerSlot,
+                    tower && styles.towerSlotEquipped,
+                  ]}
+                >
+                  {tower ? (
+                    <>
+                      <Image
+                        source={tower.towerImage}
+                        style={styles.towerSlotImage}
+                        contentFit="contain"
+                      />
+                      <View style={styles.towerSlotInfo}>
+                        <Text numberOfLines={1} style={styles.towerSlotName}>
+                          {tower.name}
+                        </Text>
+                        <Text style={styles.towerSlotRemove}>REMOVE</Text>
+                      </View>
+                    </>
+                  ) : (
+                    <Text style={styles.towerSlotEmpty}>
+                      SLOT {slot + 1} · EMPTY
+                    </Text>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.sectionLabel}>ALL TOWERS</Text>
+          <View style={styles.catalogGrid}>
+            {TOWERS.map((tower) => {
+              const equippedCount = inventory.equippedTowers.filter(
+                (id) => id === tower.id,
+              ).length;
+              const label =
+                equippedCount > 0
+                  ? `EQUIPPED ×${equippedCount} · TAP TO ADD`
+                  : inventory.equippedTowers.length >= MAX_EQUIPPED_TOWERS
+                    ? "SLOTS FULL"
+                    : "TAP TO EQUIP";
+              return (
+                <Pressable
+                  key={tower.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${tower.name}, ${tower.health} health, ${tower.cooldown} second cooldown, ${equippedCount} equipped`}
+                  accessibilityState={{ selected: equippedCount > 0 }}
+                  onPress={() => onEquipTower(tower.id)}
+                  style={[
+                    styles.itemCard,
+                    equippedCount > 0 && styles.itemCardSelected,
+                  ]}
+                >
+                  <Image
+                    source={getRemoteAssetSource(
+                      `game/functions/card/hero_card_${tower.rarity}.png`,
+                    )}
+                    style={styles.itemCardBackground}
+                    contentFit="fill"
+                    pointerEvents="none"
+                  />
+                  <View pointerEvents="none" style={styles.itemCardArtwork}>
+                    <Image
+                      source={tower.towerImage}
+                      style={styles.itemCardArtworkImage}
+                      contentFit="contain"
+                    />
+                  </View>
+                  <View
+                    pointerEvents="none"
+                    style={styles.towerEffectBadge}
+                  >
+                    <Image
+                      source={tower.effectImage}
+                      style={styles.towerEffectImage}
+                      contentFit="contain"
+                    />
+                  </View>
+                  <View
+                    pointerEvents="none"
+                    style={styles.itemCardInfoOverlay}
+                  >
+                    <Text numberOfLines={1} style={styles.itemName}>
+                      {tower.name}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={
+                        equippedCount > 0
+                          ? styles.selectedLabel
+                          : styles.itemMeta
+                      }
+                    >
+                      {label}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+          {!!towerMessage && (
+            <Text style={styles.statusMessage}>{towerMessage}</Text>
           )}
         </View>
       );
@@ -1049,6 +1196,60 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   buddyCard: { minHeight: 154 },
+  towerContent: { gap: 8, paddingBottom: 10 },
+  towerSlots: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 4,
+  },
+  towerSlot: {
+    flex: 1,
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(217, 249, 157, 0.2)",
+    backgroundColor: "rgba(15, 35, 25, 0.94)",
+  },
+  towerSlotEquipped: {
+    borderColor: "rgba(163, 230, 53, 0.65)",
+    backgroundColor: "rgba(48, 75, 35, 0.8)",
+  },
+  towerSlotImage: { width: 38, height: 38 },
+  towerSlotInfo: { flex: 1, minWidth: 0 },
+  towerSlotName: {
+    color: "#f0fdf4",
+    fontSize: 9,
+    fontWeight: "900",
+  },
+  towerSlotRemove: {
+    marginTop: 3,
+    color: "#bef264",
+    fontSize: 8,
+    fontWeight: "900",
+  },
+  towerSlotEmpty: {
+    color: "#94a3b8",
+    fontSize: 9,
+    fontWeight: "800",
+  },
+  towerEffectBadge: {
+    position: "absolute",
+    top: 5,
+    right: 5,
+    zIndex: 2,
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 7,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+  },
+  towerEffectImage: { width: 18, height: 18 },
   weaponContent: { alignItems: "center", gap: 10, paddingBottom: 10 },
   weaponDetailImage: { width: 110, height: 110 },
 });
