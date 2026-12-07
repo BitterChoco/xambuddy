@@ -3,8 +3,8 @@
  * It supplies enemy configuration and runtime helpers to the main game component.
  */
 
-import { getRemoteAssetSource, hasRemoteAsset } from "@/services/assets";
 import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
+import { getRemoteAssetSource, hasRemoteAsset } from "@/services/assets";
 
 export type Vector = { x: number; y: number };
 
@@ -128,11 +128,11 @@ export const WAVES_PER_ARENA = 10;
 export const BOSS_WARNING_DURATION = 5;
 export const BOSS_ENTRANCE_DURATION = 2.8;
 export const BOSS_REPOSITION_INTERVAL = 5;
-export const BOSS_REPOSITION_SPEED = 90;
+export const BOSS_REPOSITION_SPEED = 50;
 export const BOSS_CHEST_LIFETIME = 600;
 export const BOSS_ATTACK_TELEGRAPH_DURATION = 1.35;
 export const BOSS_DASH_DURATION = 0.72;
-export const BOSS_DASH_SPEED = 360;
+export const BOSS_DASH_SPEED = 120;
 export const BOSS_AREA_RADIUS = 74;
 const ARENA_BOSS_RADIUS = 54;
 export const NORMAL_ENEMY_RADIUS = 18;
@@ -463,6 +463,7 @@ export function advanceEnemyPositions({
   bossPhaseTimer,
   bossAttackPhase,
   bossDashDirection,
+  bossDashTarget,
   bossDashHasHit,
   bossEntrancePoint,
   bossEntranceRestPoint,
@@ -480,6 +481,7 @@ export function advanceEnemyPositions({
   bossPhaseTimer: number;
   bossAttackPhase: BossAttackPhase;
   bossDashDirection: Vector | null;
+  bossDashTarget: Vector | null;
   bossDashHasHit: boolean;
   bossEntrancePoint: Vector | null;
   bossEntranceRestPoint?: Vector;
@@ -556,11 +558,21 @@ export function advanceEnemyPositions({
         bossAttackPhase === "dash" &&
         bossDashDirection
       ) {
+        const targetDistance = bossDashTarget
+          ? Math.hypot(
+              bossDashTarget.x - enemy.x,
+              bossDashTarget.y - enemy.y,
+            )
+          : Number.POSITIVE_INFINITY;
+        const dashDistance = Math.min(
+          BOSS_DASH_SPEED * delta,
+          Math.max(0, targetDistance - BOSS_AREA_RADIUS / 2),
+        );
         const { x: nextX, y: nextY } = constrainEnemyMovement(
           enemy,
           {
-            x: enemy.x + bossDashDirection.x * BOSS_DASH_SPEED * delta,
-            y: enemy.y + bossDashDirection.y * BOSS_DASH_SPEED * delta,
+            x: enemy.x + bossDashDirection.x * dashDistance,
+            y: enemy.y + bossDashDirection.y * dashDistance,
           },
           enemy.radius,
         );

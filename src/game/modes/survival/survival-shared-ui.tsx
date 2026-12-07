@@ -27,6 +27,7 @@ import {
   getActiveBuffs,
   type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
+import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import {
   ENTITY_VISUAL_SCALE,
   HIGH_DAMAGE_DURATION,
@@ -799,8 +800,50 @@ export function SurvivalEnemyLayer({
         const isHitFlashOn =
           (enemy.hitFlashTimer ?? 0) > 0 &&
           Math.floor((enemy.hitFlashTimer ?? 0) * 24) % 2 === 0;
+        const dashDirection =
+          isArenaBoss &&
+          game.bossAttackPhase === "dash" &&
+          game.bossDashDirection
+            ? game.bossDashDirection
+            : null;
+        const afterimages = dashDirection
+          ? getAfterimageTrail(enemy, dashDirection, enemy.radius, "dash")
+          : [];
         return (
           <View key={enemy.id}>
+            {afterimages.map((afterimage, index) => (
+              <View
+                key={`${enemy.id}-afterimage-${index}`}
+                pointerEvents="none"
+                style={[
+                  styles.enemy,
+                  {
+                    left: afterimage.x - enemy.radius,
+                    top:
+                      afterimage.y -
+                      enemy.radius -
+                      enemyVerticalOffset * ENTITY_VISUAL_SCALE,
+                    width: enemy.radius * 2,
+                    height: enemy.radius * 2,
+                    opacity: afterimage.opacity,
+                    transform: [
+                      { rotate: `${entranceRotation}rad` },
+                      { scale: ENTITY_VISUAL_SCALE },
+                    ],
+                  },
+                ]}
+              >
+                <AnimatedSprite
+                  source={getEnemySpriteAssetSource(enemy.imageAsset)}
+                  totalFrames={8}
+                  totalRows={3}
+                  frameSize={64}
+                  facing={enemyFacing}
+                  animationSpeed={120}
+                  displaySize={enemy.radius * 2}
+                />
+              </View>
+            ))}
             <View
               style={[
                 styles.enemyHealthBarOuter,

@@ -84,6 +84,7 @@ import {
   normalize,
   type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
+import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import {
   AUTO_AIM_RANGE,
   BOSS_ADD_COUNT,
@@ -118,14 +119,12 @@ import {
   PLAYER_HURT_SOUND_COOLDOWN_MS,
   PLAYER_RADIUS,
   PLAYER_SPEED,
-  RAPID_FIRE_COOLDOWN,
   RAPID_FIRE_DURATION,
   REGULAR_WAVE_COUNTDOWN_DURATION,
   REVIVE_DURATION,
   REVIVE_HEALTH,
   REVIVE_RANGE,
   SPEED_BOOST_DURATION,
-  SPEED_BOOST_MULTIPLIER,
   WARP_TRANSITION_DURATION,
   getHeroBaseDamage,
   getHeroBaseDamageMultiplier,
@@ -388,6 +387,48 @@ function PlayerWeapon({ player }: { player: PlayerState }) {
   );
 }
 
+function PlayerAfterimages({ player }: { player: PlayerState }) {
+  const isDashing = player.dashTimer > 0;
+  const isSpeedBoosted = player.speedBoostTimer > 0;
+  if (player.isDead || (!isDashing && !isSpeedBoosted)) return null;
+
+  const trail = getAfterimageTrail(
+    player,
+    isDashing ? player.dashDirection : (player.movement ?? { x: 0, y: 0 }),
+    player.radius,
+    isDashing ? "dash" : "boost",
+  );
+  if (trail.length === 0) return null;
+
+  return (
+    <>
+      {trail.map((afterimage, index) => (
+        <View
+          key={`${player.id}-afterimage-${index}`}
+          pointerEvents="none"
+          style={[
+            styles.player,
+            {
+              left: afterimage.x - player.radius * 1.3,
+              top: afterimage.y - player.radius * 1.3,
+              width: player.radius * 2.6,
+              height: player.radius * 2.6,
+              opacity: afterimage.opacity,
+            },
+          ]}
+        >
+          <PlayerSprite
+            hero={player.hero}
+            row={getPlayerSpriteRow(player)}
+            displaySize={player.radius * 2.6}
+            fallbackScaleX={player.visualFacing > 0 ? -1 : 1}
+          />
+        </View>
+      ))}
+    </>
+  );
+}
+
 function getWarpFadeOpacity(remainingSeconds: number) {
   const progress = clamp(1 - remainingSeconds / WARP_TRANSITION_DURATION, 0, 1);
   return progress <= 0.5 ? progress * 2 : (1 - progress) * 2;
@@ -432,78 +473,54 @@ function getEffectiveBulletDamage(player: PlayerState) {
 }
 
 function getPlayerPopupStats(player: PlayerState) {
-  const buddyMaxHealth = Math.round(
-    getHeroBaseHealth(player.level) *
-      (1 + getBuddyBonus(player.buddyId, "maxHealth") / 100),
-  );
-  const attackBonus = getBuddyBonus(player.buddyId, "attack");
-  const fireRateBonus = getBuddyBonus(player.buddyId, "attackSpeed");
-  const moveSpeedBonus = getBuddyBonus(player.buddyId, "moveSpeed");
-  const defenseBonus = getBuddyBonus(player.buddyId, "defense");
-  const criticalBonus = getBuddyBonus(player.buddyId, "criticalChance");
-  const combineBonuses = (...bonuses: string[]) =>
-    bonuses.filter(Boolean).join(" · ");
+  const baseHealth = getHeroBaseHealth(player.level);
+  const baseDamage = getHeroBaseDamage(player.level);
+  const baseFireRate = Math.round(1 / NORMAL_FIRE_COOLDOWN);
+  const fireRate = Math.round(1 / getEffectiveFireCooldown(player));
+  const baseSpeed = Math.round(player.speed);
+  const speed = Math.round(getEffectivePlayerSpeed(player));
+  const defense =
+    getBuddyBonus(player.buddyId, "defense") +
+    player.upgrades.defensePercent;
+  const critical =
+    getBuddyBonus(player.buddyId, "criticalChance") +
+    player.upgrades.criticalChancePercent;
+  const bonusText = (base: number, effective: number) =>
+    effective > base ? `+${effective - base}` : "";
 
   return [
     {
       label: "MAX HEALTH",
-      value: `${buddyMaxHealth}`,
-      bonus:
-        player.maxHealth > buddyMaxHealth
-          ? `+${player.maxHealth - buddyMaxHealth}`
-          : "",
+      value: `${baseHealth}`,
+      bonus: bonusText(baseHealth, player.maxHealth),
     },
     {
       label: "DAMAGE",
-      value: `${Math.round(getHeroBaseDamage(player.level) * (1 + attackBonus / 100))}`,
-      bonus: combineBonuses(
-        player.upgrades.damagePercent > 0
-          ? `+${player.upgrades.damagePercent}%`
-          : "",
-        player.highDamageTimer > 0
-          ? `+${Math.round((HIGH_DAMAGE_MULTIPLIER - 1) * 100)}%`
-          : "",
+      value: `${baseDamage}`,
+      bonus: bonusText(
+        baseDamage,
+        Math.round(baseDamage * getPlayerDamageBuffMultiplier(player)),
       ),
     },
     {
       label: "FIRE RATE",
-      value: `${(1 / (NORMAL_FIRE_COOLDOWN / (1 + fireRateBonus / 100))).toFixed(1)}/s`,
-      bonus: combineBonuses(
-        player.upgrades.fireRatePercent > 0
-          ? `+${player.upgrades.fireRatePercent}%`
-          : "",
-        player.rapidFireTimer > 0
-          ? `+${Math.round((NORMAL_FIRE_COOLDOWN / RAPID_FIRE_COOLDOWN - 1) * 100)}%`
-          : "",
-      ),
+      value: `${(1 / NORMAL_FIRE_COOLDOWN).toFixed(1)}/s`,
+      bonus: bonusText(baseFireRate, fireRate),
     },
     {
       label: "SPEED",
-      value: `${Math.round(player.speed * (1 + moveSpeedBonus / 100))}`,
-      bonus: combineBonuses(
-        player.upgrades.moveSpeedPercent > 0
-          ? `+${player.upgrades.moveSpeedPercent}%`
-          : "",
-        player.speedBoostTimer > 0
-          ? `+${Math.round((SPEED_BOOST_MULTIPLIER - 1) * 100)}%`
-          : "",
-      ),
+      value: `${baseSpeed}`,
+      bonus: bonusText(baseSpeed, speed),
     },
     {
       label: "DEFENSE",
-      value: `${Math.round(defenseBonus)}`,
-      bonus:
-        player.upgrades.defensePercent > 0
-          ? `+${player.upgrades.defensePercent}`
-          : "",
+      value: "0",
+      bonus: bonusText(0, Math.round(defense)),
     },
     {
       label: "CRIT",
-      value: `${Math.round(criticalBonus)}%`,
-      bonus:
-        player.upgrades.criticalChancePercent > 0
-          ? `+${player.upgrades.criticalChancePercent}%`
-          : "",
+      value: "0%",
+      bonus: bonusText(0, Math.round(critical)),
     },
   ];
 }
@@ -2971,7 +2988,11 @@ export function SurvivalGame({
   ]);
 
   const goToMenu = useCallback(() => {
-    router.push("/");
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/");
   }, []);
 
   const startMultiplayerGame = () => {
@@ -3760,6 +3781,7 @@ export function SurvivalGame({
         bossPhaseTimer,
         bossAttackPhase,
         bossDashDirection,
+        bossDashTarget: bossTelegraphTarget,
         bossDashHasHit,
         bossEntrancePoint:
           previous.bossPhase === "entrance" && entranceBoss
@@ -5475,6 +5497,7 @@ export function SurvivalGame({
             />
           )}
 
+          <PlayerAfterimages player={game.player} />
           <View
             style={[
               styles.player,
@@ -5636,6 +5659,7 @@ export function SurvivalGame({
                   ]}
                 />
               )}
+              <PlayerAfterimages player={game.joinPlayer} />
               <View
                 style={[
                   styles.player,
@@ -6349,7 +6373,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   playerStatsPopupBonus: {
-    color: "#84cc16",
+    color: "#facc15",
     fontSize: 8,
     fontWeight: "900",
   },
