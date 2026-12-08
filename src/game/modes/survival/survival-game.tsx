@@ -2013,6 +2013,8 @@ export function SurvivalGame({
     setIsLobby: setIsMultiplayerLobby,
     isConnected: isMultiplayerConnected,
     setIsConnected: setIsMultiplayerConnected,
+    connectionStatus: multiplayerConnectionStatus,
+    setConnectionStatus: setMultiplayerConnectionStatus,
     players: lobbyPlayers,
     setPlayers: setLobbyPlayers,
     socketRef: multiplayerSocketRef,
@@ -2651,12 +2653,6 @@ export function SurvivalGame({
     return () => backSubscription.remove();
   }, [game.isRunning]);
 
-  const localRoleLabel =
-    multiplayerRole === "host"
-      ? "Host"
-      : multiplayerRole === "join"
-        ? "Player 2"
-        : "Local multiplayer";
   const playerNumber = multiplayerRole === "join" ? 2 : 1;
   const playerBadge = `P${playerNumber}`;
   const localNetworkRole = multiplayerRole === "join" ? "guest" : "host";
@@ -3151,11 +3147,14 @@ export function SurvivalGame({
       return;
     }
 
+    setIsMultiplayerConnected(false);
+    setMultiplayerConnectionStatus("connecting");
     const socket = createMultiplayerSocket(hostAddress || "127.0.0.1");
     multiplayerSocketRef.current = socket;
 
     socket.onopen = () => {
       setIsMultiplayerConnected(true);
+      setMultiplayerConnectionStatus("connected");
       socket.send(
         JSON.stringify({
           type: "register",
@@ -3482,8 +3481,18 @@ export function SurvivalGame({
       }
     };
 
+    socket.onerror = () => {
+      setIsMultiplayerConnected(false);
+      setMultiplayerConnectionStatus("disconnected");
+    };
+    socket.onclose = () => {
+      setIsMultiplayerConnected(false);
+      setMultiplayerConnectionStatus("disconnected");
+    };
+
     return () => {
       setIsMultiplayerConnected(false);
+      setMultiplayerConnectionStatus("disconnected");
       socket.close();
       if (multiplayerSocketRef.current === socket) {
         multiplayerSocketRef.current = null;
@@ -3509,6 +3518,7 @@ export function SurvivalGame({
     multiplayerReadinessRef,
     multiplayerSocketRef,
     setIsMultiplayerConnected,
+    setMultiplayerConnectionStatus,
     setIsMultiplayerLobby,
     setLobbyPlayers,
     setMultiplayerReadiness,
@@ -6181,6 +6191,7 @@ export function SurvivalGame({
           isHost={isHost}
           players={lobbyPlayers}
           connected={isMultiplayerConnected}
+          connectionStatus={multiplayerConnectionStatus}
           name={playerName}
           role={multiplayerRole === "join" ? "join" : "host"}
           localProfilePicture={localProfilePicture}
@@ -7718,7 +7729,9 @@ export function SurvivalGame({
           score={game.score}
           enemiesRemaining={getEnemiesRemainingInWave(game)}
           localMultiplayer={isLocalMultiplayer}
-          localRoleLabel={localRoleLabel}
+          showConnectionLost={
+            game.isRunning && multiplayerConnectionStatus === "disconnected"
+          }
           simultaneousGestures={[joystickGesture, fireHoldGesture]}
           statsPopupPlayerId={statsPopupPlayerId}
           onToggleStats={(playerId) =>
@@ -7873,6 +7886,15 @@ const styles = StyleSheet.create({
     marginTop: 4,
     textAlign: "center",
   },
+  lobbyConnectionStatus: {
+    color: "#bbf7d0",
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  lobbyConnectionLostText: {
+    color: "#fca5a5",
+  },
   lobbyHostAddress: {
     alignItems: "center",
     marginTop: 4,
@@ -7908,11 +7930,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.2,
     marginBottom: 2,
-  },
-  lobbyEmptyText: {
-    color: "#cbd5e1",
-    fontSize: 14,
-    paddingVertical: 10,
   },
   lobbyPlayerRow: {
     flexDirection: "row",
@@ -8548,12 +8565,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 48,
   },
-  hudRightStack: {
-    position: "absolute",
-    top: 56,
-    right: "5%",
-    alignItems: "flex-end",
-  },
   hudText: {
     color: "#ffffff",
     fontSize: 13,
@@ -8565,21 +8576,6 @@ const styles = StyleSheet.create({
   hudEnemyText: {
     marginLeft: 14,
     fontSize: 12,
-  },
-  localMultiplayerBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "rgba(22, 39, 36, 0.87)",
-    borderWidth: 1,
-    borderColor: "rgba(125, 211, 252, 0.9)",
-  },
-  localMultiplayerBadgeText: {
-    color: "#dff7ff",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
   },
   hostInfoFooter: {
     position: "absolute",
@@ -8598,6 +8594,26 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 999,
     backgroundColor: "rgba(7, 15, 13, 0.72)",
+  },
+  multiplayerDisconnectedBanner: {
+    position: "absolute",
+    top: 56,
+    left: 24,
+    right: 24,
+    zIndex: 19,
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(252, 165, 165, 0.85)",
+    backgroundColor: "rgba(69, 10, 10, 0.9)",
+  },
+  multiplayerDisconnectedBannerText: {
+    color: "#fee2e2",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.6,
   },
   topRow: {
     position: "absolute",
@@ -9715,47 +9731,117 @@ const styles = StyleSheet.create({
   },
   towerButtonIcon: {
     position: "absolute",
-    width: "72%",
-    height: "72%",
+    width: "68%",
+    height: "68%",
     alignSelf: "center",
     zIndex: 1,
   },
-  towerHandIcon: {
+  towerSlotNumberBadge: {
     position: "absolute",
-    fontSize: 24,
-    zIndex: 2,
+    top: -2,
+    left: -1,
+    width: 20,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#fef08a",
+    backgroundColor: "#172554",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 4,
+  },
+  towerSlotNumberText: {
+    color: "#fef9c3",
+    fontSize: 8,
+    fontWeight: "900",
   },
   towerSlotStatus: {
     position: "absolute",
-    top: 55,
-    left: 0,
-    width: 54,
+    top: 60,
+    left: 5,
+    width: 50,
     alignItems: "center",
-    gap: 2,
+    gap: 1,
   },
   towerSlotStatusLabel: {
-    width: 54,
-    borderWidth: 0.75,
-    borderColor: "#000000",
-    borderRadius: 2,
+    width: 50,
+    height: 14,
+    paddingHorizontal: 3,
+    borderWidth: 1,
+    borderColor: "#94a3b8",
+    borderRadius: 6,
+    backgroundColor: "#334155",
     alignItems: "center",
+    justifyContent: "center",
+  },
+  towerStatusAction: {
+    backgroundColor: "#075985",
+    borderColor: "#7dd3fc",
+  },
+  towerStatusCharging: {
+    backgroundColor: "#164e63",
+    borderColor: "#67e8f9",
+  },
+  towerStatusReady: {
+    backgroundColor: "#14532d",
+    borderColor: "#86efac",
+  },
+  towerStatusBusy: {
+    backgroundColor: "#78350f",
+    borderColor: "#fcd34d",
+  },
+  towerStatusPlaced: {
+    backgroundColor: "#334155",
+    borderColor: "#cbd5e1",
+  },
+  towerStatusUnavailable: {
+    backgroundColor: "#374151",
+    borderColor: "#9ca3af",
   },
   towerSlotStatusText: {
     width: "100%",
-    color: "#000000",
-    fontSize: 6.5,
+    color: "#ffffff",
+    fontSize: 8,
     fontWeight: "900",
     textAlign: "center",
     includeFontPadding: false,
   },
+  towerSlotMetricRow: {
+    width: 50,
+    height: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  towerSlotMetricLabel: {
+    width: 16,
+    height: 10,
+    borderRadius: 3,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  towerSlotMetricHealthLabel: {
+    backgroundColor: "#166534",
+  },
+  towerSlotMetricShieldLabel: {
+    backgroundColor: "#075985",
+  },
+  towerSlotMetricLabelText: {
+    color: "#ffffff",
+    fontSize: 8,
+    fontWeight: "900",
+    textAlign: "center",
+    includeFontPadding: false,
+    lineHeight: 9,
+  },
   towerSlotHealthTrack: {
-    width: 48,
-    height: 4,
+    width: 32,
+    height: 5,
     overflow: "hidden",
-    borderRadius: 2,
-    borderWidth: 0.75,
-    borderColor: "#000000",
-    backgroundColor: "#334155",
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    backgroundColor: "#0f172a",
   },
   towerSlotHealthFill: {
     height: "100%",
@@ -9772,35 +9858,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "900",
     zIndex: 1,
-  },
-  towerPlacedBadge: {
-    position: "absolute",
-    right: -3,
-    bottom: -3,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#bbf7d0",
-    backgroundColor: "#166534",
-    zIndex: 4,
-  },
-  towerCooldownBadge: {
-    position: "absolute",
-    right: -3,
-    bottom: -3,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#fde68a",
-    backgroundColor: "#92400e",
-    zIndex: 4,
-  },
-  towerPlacedBadgeText: {
-    color: "#f0fdf4",
-    fontSize: 7,
-    fontWeight: "900",
   },
   healButtonIcon: {
     position: "absolute",

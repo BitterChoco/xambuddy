@@ -164,6 +164,7 @@ export function selectSkin(
 
 export async function refreshLocalHosts(
   manualHostAddress: string,
+  signal?: AbortSignal,
 ): Promise<{ hosts: LocalHost[]; message: string }> {
   const localAddresses = await getLocalHostAddresses();
   const wifiAddresses = localAddresses.filter(({ interfaceName }) =>
@@ -215,7 +216,7 @@ export async function refreshLocalHosts(
   const workerCount = Math.min(8, addresses.length);
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
-      while (nextAddressIndex < addresses.length) {
+      while (!signal?.aborted && nextAddressIndex < addresses.length) {
         const address = addresses[nextAddressIndex];
         nextAddressIndex += 1;
         try {

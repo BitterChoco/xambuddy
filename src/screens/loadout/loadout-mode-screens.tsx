@@ -8,6 +8,7 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 export type LoadoutModeScreen = "play" | "multiplayer";
 export type MultiplayerView = "choice" | "host" | "join";
 const playIcon = getRemoteAssetSource("game/icons/play_1.png");
+const localMatchIcon = getRemoteAssetSource("game/icons/friends_1.png");
 
 type LoadoutModeScreensProps = {
   screen: LoadoutModeScreen;
@@ -20,6 +21,7 @@ type LoadoutModeScreensProps = {
   onHostMatch: () => void;
   onJoinMatch: (address: string) => void;
   isStartingHost: boolean;
+  isConnecting: boolean;
   isScanningHosts: boolean;
   localHosts: LocalHost[];
   hostScanMessage: string;
@@ -114,6 +116,7 @@ export function LoadoutModeScreens({
   onHostMatch,
   onJoinMatch,
   isStartingHost,
+  isConnecting,
   isScanningHosts,
   localHosts,
   hostScanMessage,
@@ -165,19 +168,21 @@ export function LoadoutModeScreens({
               {screen === "play" ? "Select Mode" : "Local Match"}
             </Text>
           </View>
-          {screen === "play" && (
+          {(screen === "play" || screen === "multiplayer") && (
             <Image
-              source={playIcon}
+              source={screen === "play" ? playIcon : localMatchIcon}
               style={styles.headerIcon}
               contentFit="contain"
-              accessibilityLabel="Play"
+              accessibilityLabel={screen === "play" ? "Play" : "Local multiplayer"}
             />
           )}
         </View>
         <View style={[styles.playSelectionCard, styles.contentCardExpanded]}>
-          {screen === "play" && (
+          {(screen === "play" || multiplayerView === "choice") && (
             <View style={styles.modeSectionHeading}>
-              <Text style={styles.modeSectionTitle}>AVAILABLE MODES</Text>
+              <Text style={styles.modeSectionTitle}>
+                {screen === "play" ? "AVAILABLE MODES" : "HOST OR JOIN"}
+              </Text>
             </View>
           )}
           {screen === "play" ? (
@@ -257,17 +262,27 @@ export function LoadoutModeScreens({
                     </View>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityState={{ disabled: isStartingHost }}
-                      disabled={isStartingHost}
+                      accessibilityState={{
+                        disabled: isStartingHost || isConnecting,
+                      }}
+                      disabled={isStartingHost || isConnecting}
                       onPress={onHostMatch}
                       style={({ pressed }) => [
                         styles.formPrimaryButton,
-                        isStartingHost && styles.formPrimaryButtonDisabled,
-                        pressed && !isStartingHost && styles.formButtonPressed,
+                        (isStartingHost || isConnecting) &&
+                          styles.formPrimaryButtonDisabled,
+                        pressed &&
+                          !isStartingHost &&
+                          !isConnecting &&
+                          styles.formButtonPressed,
                       ]}
                     >
                       <Text style={styles.formPrimaryButtonText}>
-                        {isStartingHost ? "STARTING LOBBY…" : "START HOSTING"}
+                        {isStartingHost
+                          ? "STARTING LOBBY…"
+                          : isConnecting
+                            ? "CONNECTING…"
+                            : "START HOSTING"}
                       </Text>
                     </Pressable>
                   </View>
@@ -303,6 +318,7 @@ export function LoadoutModeScreens({
                       <TextInput
                         value={manualHostAddress}
                         onChangeText={onManualHostAddressChange}
+                        editable={!isConnecting}
                         keyboardType="numbers-and-punctuation"
                         placeholder="192.168.1.25"
                         placeholderTextColor="#718579"
@@ -312,13 +328,19 @@ export function LoadoutModeScreens({
                     <View style={styles.inlineActions}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityState={{ disabled: isScanningHosts }}
+                        accessibilityState={{
+                          disabled: isScanningHosts || isConnecting,
+                        }}
                         onPress={onRefreshHosts}
-                        disabled={isScanningHosts}
+                        disabled={isScanningHosts || isConnecting}
                         style={({ pressed }) => [
                           styles.inlineButton,
-                          isScanningHosts && styles.formPrimaryButtonDisabled,
-                          pressed && !isScanningHosts && styles.formButtonPressed,
+                          (isScanningHosts || isConnecting) &&
+                            styles.formPrimaryButtonDisabled,
+                          pressed &&
+                            !isScanningHosts &&
+                            !isConnecting &&
+                            styles.formButtonPressed,
                         ]}
                       >
                         <Text style={styles.inlineButtonText}>
@@ -327,13 +349,18 @@ export function LoadoutModeScreens({
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
+                        accessibilityState={{ disabled: isConnecting }}
+                        disabled={isConnecting}
                         onPress={() => onJoinMatch(manualHostAddress)}
                         style={({ pressed }) => [
                           styles.inlineButtonPrimary,
-                          pressed && styles.formButtonPressed,
+                          isConnecting && styles.formPrimaryButtonDisabled,
+                          pressed && !isConnecting && styles.formButtonPressed,
                         ]}
                       >
-                        <Text style={styles.formPrimaryButtonText}>CONNECT</Text>
+                        <Text style={styles.formPrimaryButtonText}>
+                          {isConnecting ? "CONNECTING…" : "CONNECT"}
+                        </Text>
                       </Pressable>
                     </View>
                     {!!hostScanMessage && (
@@ -352,11 +379,14 @@ export function LoadoutModeScreens({
                           <Pressable
                             key={host.id}
                             accessibilityRole="button"
+                            accessibilityState={{ disabled: isConnecting }}
                             accessibilityLabel={`Join ${host.name} at ${host.address}`}
+                            disabled={isConnecting}
                             onPress={() => onJoinMatch(host.address)}
                             style={({ pressed }) => [
                               styles.hostCard,
-                              pressed && styles.formButtonPressed,
+                              isConnecting && styles.formPrimaryButtonDisabled,
+                              pressed && !isConnecting && styles.formButtonPressed,
                             ]}
                           >
                             <View style={styles.hostCardCopy}>

@@ -76,6 +76,7 @@ type LoadoutScreenProps = {
   onHostMatch: () => void;
   onJoinMatch: (address: string) => void;
   isStartingHost: boolean;
+  isConnecting: boolean;
   isScanningHosts: boolean;
   localHosts: LocalHost[];
   hostScanMessage: string;
@@ -243,6 +244,7 @@ export function LoadoutScreen({
   onHostMatch,
   onJoinMatch,
   isStartingHost,
+  isConnecting,
   isScanningHosts,
   localHosts,
   hostScanMessage,
@@ -334,6 +336,7 @@ export function LoadoutScreen({
           onHostMatch={onHostMatch}
           onJoinMatch={onJoinMatch}
           isStartingHost={isStartingHost}
+          isConnecting={isConnecting}
           isScanningHosts={isScanningHosts}
           localHosts={localHosts}
           hostScanMessage={hostScanMessage}

@@ -222,6 +222,7 @@ export function useLoadoutState(): LoadoutScreenProps {
     onHostMatch: lobby.hostLocalMatch,
     onJoinMatch: lobby.joinLocalMatch,
     isStartingHost: lobby.isStartingHost,
+    isConnecting: lobby.isConnecting,
     isScanningHosts: lobby.isScanningHosts,
     localHosts: lobby.localHosts,
     hostScanMessage: lobby.hostScanMessage,

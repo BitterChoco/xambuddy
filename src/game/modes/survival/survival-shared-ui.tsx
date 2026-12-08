@@ -45,7 +45,10 @@ import type {
   PlayerState,
 } from "@/game/modes/survival/survival-types";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
-import type { LobbyPlayer } from "@/game/modes/survival/use-survival-multiplayer";
+import type {
+  LobbyPlayer,
+  MultiplayerConnectionStatus,
+} from "@/game/modes/survival/use-survival-multiplayer";
 import {
   getEnemySpriteAssetSource,
   getRemoteAssetSource,
@@ -88,6 +91,7 @@ export function SurvivalLobbyScreen({
   isHost,
   players,
   connected,
+  connectionStatus,
   name,
   role,
   localProfilePicture,
@@ -99,6 +103,7 @@ export function SurvivalLobbyScreen({
   isHost: boolean;
   players: LobbyPlayer[];
   connected: boolean;
+  connectionStatus: MultiplayerConnectionStatus;
   name?: string;
   role: "host" | "join" | undefined;
   localProfilePicture: ProfilePictureId;
@@ -111,6 +116,22 @@ export function SurvivalLobbyScreen({
     : isHost
       ? [{ id: "local-host", name: name ?? "Host", role: "host" }]
       : [];
+  const hasGuest = players.some((player) => player.role !== "host");
+  const hasHost = players.some((player) => player.role === "host");
+  let lobbyStatus: string;
+  if (connectionStatus === "connecting") {
+    lobbyStatus = isHost ? "Starting local lobby..." : "Connecting to host...";
+  } else if (connectionStatus === "disconnected") {
+    lobbyStatus = "Connection lost. Leave the match and reconnect.";
+  } else if (isHost) {
+    lobbyStatus = hasGuest
+      ? "Player 2 connected. Ready to start."
+      : "Lobby open. Waiting for Player 2.";
+  } else {
+    lobbyStatus = hasHost
+      ? "Connected to host."
+      : "Connected. Waiting for lobby details.";
+  }
 
   return (
     <View style={styles.container}>
@@ -122,7 +143,7 @@ export function SurvivalLobbyScreen({
       />
       <View style={styles.lobbyScreen}>
         <Text style={styles.lobbyTitle}>Match Lobby</Text>
-        {isHost ? (
+        {isHost && (
           <View style={styles.lobbyHostAddress}>
             <Text style={styles.lobbySubtitle}>
               Share this address with Player 2:
@@ -144,67 +165,64 @@ export function SurvivalLobbyScreen({
               </Text>
             )}
           </View>
-        ) : (
-          <Text style={styles.lobbySubtitle}>
-            Connected to host. Waiting for the match to start.
-          </Text>
         )}
 
         <View style={styles.lobbyPlayerList}>
           <Text style={styles.lobbySectionTitle}>
             PLAYERS · {displayedPlayers.length}/2
           </Text>
-          {displayedPlayers.length === 0 ? (
-            <Text style={styles.lobbyEmptyText}>
-              {connected
-                ? "Waiting for lobby details..."
-                : "Connecting to lobby..."}
-            </Text>
-          ) : (
-            displayedPlayers.map((player) => {
-              const playerRole = player.role === "host" ? "host" : "guest";
-              const isLocalProfile =
-                (role === "host" && playerRole === "host") ||
-                (role === "join" && playerRole === "guest");
-              const picture = isProfilePictureId(player.profilePicture)
-                ? player.profilePicture
-                : isLocalProfile
-                  ? localProfilePicture
-                  : DEFAULT_PROFILE_PICTURE;
-              const border = player.profileBorder
-                ? getProfileBorder(player.profileBorder).id
-                : isLocalProfile
-                  ? localProfileBorder
-                  : DEFAULT_PROFILE_BORDER;
+          <Text
+            style={[
+              styles.lobbyConnectionStatus,
+              connectionStatus === "disconnected" &&
+                styles.lobbyConnectionLostText,
+            ]}
+          >
+            {lobbyStatus}
+          </Text>
+          {displayedPlayers.map((player) => {
+            const playerRole = player.role === "host" ? "host" : "guest";
+            const isLocalProfile =
+              (role === "host" && playerRole === "host") ||
+              (role === "join" && playerRole === "guest");
+            const picture = isProfilePictureId(player.profilePicture)
+              ? player.profilePicture
+              : isLocalProfile
+                ? localProfilePicture
+                : DEFAULT_PROFILE_PICTURE;
+            const border = player.profileBorder
+              ? getProfileBorder(player.profileBorder).id
+              : isLocalProfile
+                ? localProfileBorder
+                : DEFAULT_PROFILE_BORDER;
 
-              return (
-                <View key={player.id} style={styles.lobbyPlayerRow}>
-                  <View
-                    style={[
-                      styles.lobbyPlayerAvatar,
-                      getProfileBorderStyle(border),
-                    ]}
-                  >
-                    <Image
-                      source={PROFILE_PICTURES[picture]}
-                      style={styles.lobbyPlayerAvatarImage}
-                      contentFit="cover"
-                    />
-                    <ProfileBorderOverlay borderId={border} />
-                  </View>
-                  <View style={styles.lobbyPlayerDetails}>
-                    <Text style={styles.lobbyPlayerName}>
-                      {player.name ?? "Player"}
-                    </Text>
-                    <Text style={styles.lobbyPlayerRole}>
-                      {playerRole === "host" ? "HOST" : "PLAYER"}
-                    </Text>
-                  </View>
-                  <Text style={styles.lobbyPlayerStatus}>CONNECTED</Text>
+            return (
+              <View key={player.id} style={styles.lobbyPlayerRow}>
+                <View
+                  style={[
+                    styles.lobbyPlayerAvatar,
+                    getProfileBorderStyle(border),
+                  ]}
+                >
+                  <Image
+                    source={PROFILE_PICTURES[picture]}
+                    style={styles.lobbyPlayerAvatarImage}
+                    contentFit="cover"
+                  />
+                  <ProfileBorderOverlay borderId={border} />
                 </View>
-              );
-            })
-          )}
+                <View style={styles.lobbyPlayerDetails}>
+                  <Text style={styles.lobbyPlayerName}>
+                    {player.name ?? "Player"}
+                  </Text>
+                  <Text style={styles.lobbyPlayerRole}>
+                    {playerRole === "host" ? "HOST" : "PLAYER"}
+                  </Text>
+                </View>
+                <Text style={styles.lobbyPlayerStatus}>CONNECTED</Text>
+              </View>
+            );
+          })}
         </View>
 
         {isHost ? (
@@ -219,14 +237,18 @@ export function SurvivalLobbyScreen({
             ]}
           >
             <Text style={styles.lobbyStartButtonText}>
-              {connected ? "START GAME" : "CONNECTING..."}
+              {connected
+                ? "START GAME"
+                : connectionStatus === "disconnected"
+                  ? "CONNECTION LOST"
+                  : "CONNECTING..."}
             </Text>
           </Pressable>
-        ) : (
+        ) : connectionStatus === "connected" ? (
           <Text style={styles.lobbyWaitingText}>
             The host will start the game when everyone is ready.
           </Text>
-        )}
+        ) : null}
       </View>
     </View>
   );
@@ -323,7 +345,7 @@ export function SurvivalHud({
   score,
   enemiesRemaining,
   localMultiplayer,
-  localRoleLabel,
+  showConnectionLost,
   simultaneousGestures,
   statsPopupPlayerId,
   onToggleStats,
@@ -339,7 +361,7 @@ export function SurvivalHud({
   score: number;
   enemiesRemaining: number;
   localMultiplayer: boolean;
-  localRoleLabel: string;
+  showConnectionLost: boolean;
   simultaneousGestures: ReturnType<typeof usePanGesture>[];
   statsPopupPlayerId: PlayerState["id"] | null;
   onToggleStats: (playerId: PlayerState["id"]) => void;
@@ -555,13 +577,14 @@ export function SurvivalHud({
           labelStyle={styles.hudEnemyText}
         />
       </View>
-      {localMultiplayer && (
-        <View style={styles.hudRightStack}>
-          <View style={styles.localMultiplayerBadge}>
-            <Text style={styles.localMultiplayerBadgeText}>
-              {localRoleLabel}
-            </Text>
-          </View>
+      {localMultiplayer && showConnectionLost && (
+        <View
+          pointerEvents="none"
+          style={styles.multiplayerDisconnectedBanner}
+        >
+          <Text style={styles.multiplayerDisconnectedBannerText}>
+            MULTIPLAYER CONNECTION LOST
+          </Text>
         </View>
       )}
     </View>
@@ -1295,16 +1318,38 @@ export function SurvivalControlPanel({
                 };
                 const isSelected = selectedTowerSlot === slot;
                 const controlId = slot === 0 ? "tower1" : "tower2";
+                const statusLabel =
+                  details.status === "PICKUP"
+                    ? "PICK UP"
+                    : details.status === "PLACED"
+                      ? "DEPLOYED"
+                      : details.status === "SETTING"
+                        ? "PLACING"
+                        : details.status.startsWith("CD ")
+                          ? `WAIT ${details.status.slice(3)}`
+                          : details.status;
+                let statusToneStyle = styles.towerStatusBusy;
+                if (details.status === "PICKUP") {
+                  statusToneStyle = styles.towerStatusAction;
+                } else if (details.status === "CHARGING") {
+                  statusToneStyle = styles.towerStatusCharging;
+                } else if (details.status === "READY") {
+                  statusToneStyle = styles.towerStatusReady;
+                } else if (details.status === "PLACED") {
+                  statusToneStyle = styles.towerStatusPlaced;
+                } else if (details.status === "EMPTY") {
+                  statusToneStyle = styles.towerStatusUnavailable;
+                }
                 const accessibilityLabel = tower
                   ? `${
                       isPlaced
                         ? isRetrievable
-                          ? `${tower.name} ready to retrieve`
-                          : `${tower.name} placed, move close to retrieve`
+                          ? `Tower ${slot + 1}, ${tower.name}, ready to retrieve`
+                          : `Tower ${slot + 1}, ${tower.name}, placed, move close to retrieve`
                         : cooldown > 0
-                          ? `${tower.name} ready in ${Math.ceil(cooldown)} seconds`
-                          : `Select ${tower.name}`
-                    }; ${details.status}; health ${Math.round(details.healthRatio * 100)} percent${
+                          ? `Tower ${slot + 1}, ${tower.name}, ready in ${Math.ceil(cooldown)} seconds`
+                          : `Select tower ${slot + 1}, ${tower.name}`
+                    }; ${statusLabel}; health ${Math.round(details.healthRatio * 100)} percent${
                       details.shieldRatio !== null
                         ? `; shield ${Math.round(details.shieldRatio * 100)} percent`
                         : ""
@@ -1328,7 +1373,7 @@ export function SurvivalControlPanel({
                     key={`tower-${slot}`}
                     style={[
                       styles.actionButtonFrame,
-                      controlPositionStyle(controlId, 54, 54),
+                      controlPositionStyle(controlId, 60, 60),
                     ]}
                   >
                     <View
@@ -1352,76 +1397,93 @@ export function SurvivalControlPanel({
                           style={styles.weaponBackground}
                         />
                       </View>
+                      {tower && (
+                        <View
+                          pointerEvents="none"
+                          style={styles.towerSlotNumberBadge}
+                        >
+                          <Text style={styles.towerSlotNumberText}>
+                            T{slot + 1}
+                          </Text>
+                        </View>
+                      )}
                       {tower ? (
-                        isRetrievable ? (
-                          <Text style={styles.towerHandIcon}>✋</Text>
-                        ) : (
-                          <Image
-                            source={tower.towerImage}
-                            contentFit="contain"
-                            style={styles.towerButtonIcon}
-                          />
-                        )
+                        <Image
+                          source={tower.towerImage}
+                          contentFit="contain"
+                          style={styles.towerButtonIcon}
+                        />
                       ) : (
                         <Text style={styles.towerSlotPlaceholder}>
                           T{slot + 1}
                         </Text>
-                      )}
-                      {isPlaced && !isRetrievable && (
-                        <View
-                          pointerEvents="none"
-                          style={styles.towerPlacedBadge}
-                        >
-                          <Text style={styles.towerPlacedBadgeText}>SET</Text>
-                        </View>
-                      )}
-                      {!isPlaced && cooldown > 0 && (
-                        <View
-                          pointerEvents="none"
-                          style={styles.towerCooldownBadge}
-                        >
-                          <Text style={styles.towerPlacedBadgeText}>
-                            {Math.ceil(cooldown)}s
-                          </Text>
-                        </View>
                       )}
                     </View>
                     <View
                       pointerEvents="none"
                       style={styles.towerSlotStatus}
                     >
-                      <View style={styles.towerSlotStatusLabel}>
+                      <View
+                        style={[
+                          styles.towerSlotStatusLabel,
+                          statusToneStyle,
+                        ]}
+                      >
                         <Text
                           numberOfLines={1}
                           style={styles.towerSlotStatusText}
                         >
-                          {details.status}
+                          {statusLabel}
                         </Text>
                       </View>
-                      <View style={styles.towerSlotHealthTrack}>
+                      <View style={styles.towerSlotMetricRow}>
                         <View
                           style={[
-                            styles.towerSlotHealthFill,
-                            {
-                              width: `${details.healthRatio * 100}%`,
-                              backgroundColor:
-                                details.healthRatio <= 0.3
-                                  ? "#ef4444"
-                                  : details.healthRatio <= 0.65
-                                    ? "#facc15"
-                                    : "#4ade80",
-                            },
+                            styles.towerSlotMetricLabel,
+                            styles.towerSlotMetricHealthLabel,
                           ]}
-                        />
-                      </View>
-                      {details.shieldRatio !== null && (
+                        >
+                          <Text style={styles.towerSlotMetricLabelText}>
+                            HP
+                          </Text>
+                        </View>
                         <View style={styles.towerSlotHealthTrack}>
                           <View
                             style={[
-                              styles.towerSlotShieldFill,
-                              { width: `${details.shieldRatio * 100}%` },
+                              styles.towerSlotHealthFill,
+                              {
+                                width: `${details.healthRatio * 100}%`,
+                                backgroundColor:
+                                  details.healthRatio <= 0.3
+                                    ? "#ef4444"
+                                    : details.healthRatio <= 0.65
+                                      ? "#facc15"
+                                      : "#4ade80",
+                              },
                             ]}
                           />
+                        </View>
+                      </View>
+                      {details.shieldRatio !== null && (
+                        <View style={styles.towerSlotMetricRow}>
+                          <View
+                            style={[
+                              styles.towerSlotMetricLabel,
+                              styles.towerSlotMetricShieldLabel,
+                            ]}
+                          >
+                            <Text style={styles.towerSlotMetricLabelText}>
+                              SH
+                            </Text>
+                          </View>
+                          <View style={styles.towerSlotHealthTrack}>
+                            <View
+                              style={[
+                                styles.towerSlotShieldFill,
+                                { width: `${details.shieldRatio * 100}%` },
+                              ]}
+                            />
+                          </View>
                         </View>
                       )}
                     </View>

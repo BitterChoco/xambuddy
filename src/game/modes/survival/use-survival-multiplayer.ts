@@ -3,6 +3,10 @@ import type { MultiplayerSocket } from "@/services/network";
 import { useEffect, useRef, useState } from "react";
 
 export type MultiplayerReadiness = { host: boolean; join: boolean };
+export type MultiplayerConnectionStatus =
+  | "connecting"
+  | "connected"
+  | "disconnected";
 export type LobbyPlayer = {
   id: string;
   name?: string;
@@ -27,6 +31,10 @@ export function useSurvivalMultiplayer(
   });
   const [isLobby, setIsLobby] = useState(startsInLobby);
   const [isConnected, setIsConnected] = useState(false);
+  const [connectionStatus, setConnectionStatus] =
+    useState<MultiplayerConnectionStatus>(
+      startsInLobby ? "connecting" : "disconnected",
+    );
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
   const readinessRef = useRef(readiness);
   const socketRef = useRef<MultiplayerSocket | null>(null);
@@ -56,6 +64,8 @@ export function useSurvivalMultiplayer(
     setIsLobby,
     isConnected,
     setIsConnected,
+    connectionStatus,
+    setConnectionStatus,
     players,
     setPlayers,
     socketRef,
