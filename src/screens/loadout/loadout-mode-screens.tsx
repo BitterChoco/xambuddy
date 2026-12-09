@@ -1,6 +1,5 @@
 import { BackIcon } from "@/components/ui/back-icon";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
-import type { LocalHost } from "@/screens/loadout/loadout-controller";
 import { getRemoteAssetSource } from "@/services/assets";
 import { Image } from "expo-image";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -17,16 +16,13 @@ type LoadoutModeScreensProps = {
   multiplayerView: MultiplayerView;
   onMultiplayerViewChange: (view: MultiplayerView) => void;
   onStartBattle: () => void;
-  onRefreshHosts: () => void;
   onHostMatch: () => void;
-  onJoinMatch: (address: string) => void;
+  onJoinMatch: (roomCode: string) => void;
   isStartingHost: boolean;
   isConnecting: boolean;
-  isScanningHosts: boolean;
-  localHosts: LocalHost[];
-  hostScanMessage: string;
-  manualHostAddress: string;
-  onManualHostAddressChange: (address: string) => void;
+  statusMessage: string;
+  roomCode: string;
+  onRoomCodeChange: (roomCode: string) => void;
   playerName: string;
   onPlayerNameChange: (name: string) => void;
   onPlayerNameCommit: () => void;
@@ -112,16 +108,13 @@ export function LoadoutModeScreens({
   multiplayerView,
   onMultiplayerViewChange,
   onStartBattle,
-  onRefreshHosts,
   onHostMatch,
   onJoinMatch,
   isStartingHost,
   isConnecting,
-  isScanningHosts,
-  localHosts,
-  hostScanMessage,
-  manualHostAddress,
-  onManualHostAddressChange,
+  statusMessage,
+  roomCode,
+  onRoomCodeChange,
   playerName,
   onPlayerNameChange,
   onPlayerNameCommit,
@@ -136,17 +129,10 @@ export function LoadoutModeScreens({
     },
     {
       id: "local",
-      label: "Local Multiplayer",
-      description: "Team up over the same Wi-Fi or hotspot.",
-      status: "WI-FI / HOTSPOT",
+      label: "Room Code Multiplayer",
+      description: "Play together over Wi-Fi or mobile data.",
+      status: "ONLINE PLAY",
       available: true,
-    },
-    {
-      id: "online",
-      label: "Online Multiplayer",
-      description: "Online matchmaking is on the way.",
-      status: "COMING SOON",
-      available: false,
     },
   ];
 
@@ -165,7 +151,7 @@ export function LoadoutModeScreens({
           <View style={styles.titleGroup}>
             <Text style={styles.playEyebrow}>WILD PAW · PLAY</Text>
             <Text style={styles.pageTitle}>
-              {screen === "play" ? "Select Mode" : "Local Match"}
+              {screen === "play" ? "Select Mode" : "Online Match"}
             </Text>
           </View>
           {(screen === "play" || screen === "multiplayer") && (
@@ -173,7 +159,7 @@ export function LoadoutModeScreens({
               source={screen === "play" ? playIcon : localMatchIcon}
               style={styles.headerIcon}
               contentFit="contain"
-              accessibilityLabel={screen === "play" ? "Play" : "Local multiplayer"}
+              accessibilityLabel={screen === "play" ? "Play" : "Online multiplayer"}
             />
           )}
         </View>
@@ -209,19 +195,16 @@ export function LoadoutModeScreens({
                   <ModeOptionCard
                     index="01"
                     title="Host Match"
-                    description="Open a lobby and invite someone nearby."
-                    status="CREATE LOBBY"
+                    description="Create a room and share its code."
+                    status="CREATE ROOM"
                     onPress={() => onMultiplayerViewChange("host")}
                   />
                   <ModeOptionCard
                     index="02"
                     title="Join Match"
-                    description="Find a nearby host or enter their address."
-                    status="JOIN LOBBY"
-                    onPress={() => {
-                      onRefreshHosts();
-                      onMultiplayerViewChange("join");
-                    }}
+                    description="Enter a room code shared by the host."
+                    status="ENTER CODE"
+                    onPress={() => onMultiplayerViewChange("join")}
                   />
                 </View>
               )}
@@ -243,10 +226,10 @@ export function LoadoutModeScreens({
                     <View style={styles.formBadge}>
                       <Text style={styles.formBadgeText}>HOST A MATCH</Text>
                     </View>
-                    <Text style={styles.formTitle}>Create a local lobby</Text>
+                    <Text style={styles.formTitle}>Create an online room</Text>
                     <Text style={styles.helperText}>
-                      Your device will host the match. Keep it open and on Wi-Fi
-                      or hotspot while others join.
+                      Your room code will appear in the lobby. Share it with
+                      the player you want to invite.
                     </Text>
                     <View style={styles.formField}>
                       <Text style={styles.inputLabel}>PLAYER NAME</Text>
@@ -282,12 +265,12 @@ export function LoadoutModeScreens({
                           ? "STARTING LOBBY…"
                           : isConnecting
                             ? "CONNECTING…"
-                            : "START HOSTING"}
+                            : "CREATE ROOM"}
                       </Text>
                     </Pressable>
                   </View>
-                  {!!hostScanMessage && (
-                    <Text style={styles.feedbackText}>{hostScanMessage}</Text>
+                  {!!statusMessage && (
+                    <Text style={styles.feedbackText}>{statusMessage}</Text>
                   )}
                 </View>
               )}
@@ -309,98 +292,42 @@ export function LoadoutModeScreens({
                     <View style={styles.formBadge}>
                       <Text style={styles.formBadgeText}>JOIN A MATCH</Text>
                     </View>
-                    <Text style={styles.formTitle}>Find your team</Text>
+                    <Text style={styles.formTitle}>Join with a room code</Text>
                     <Text style={styles.helperText}>
-                      Connect to a host on the same Wi-Fi network or hotspot.
+                      Room codes work across Wi-Fi and mobile data.
                     </Text>
                     <View style={styles.formField}>
-                      <Text style={styles.inputLabel}>HOST IP ADDRESS</Text>
+                      <Text style={styles.inputLabel}>ROOM CODE</Text>
                       <TextInput
-                        value={manualHostAddress}
-                        onChangeText={onManualHostAddressChange}
+                        value={roomCode}
+                        onChangeText={onRoomCodeChange}
                         editable={!isConnecting}
-                        keyboardType="numbers-and-punctuation"
-                        placeholder="192.168.1.25"
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        maxLength={6}
+                        keyboardType="default"
+                        placeholder="ABC234"
                         placeholderTextColor="#718579"
                         style={styles.input}
                       />
                     </View>
-                    <View style={styles.inlineActions}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          disabled: isScanningHosts || isConnecting,
-                        }}
-                        onPress={onRefreshHosts}
-                        disabled={isScanningHosts || isConnecting}
-                        style={({ pressed }) => [
-                          styles.inlineButton,
-                          (isScanningHosts || isConnecting) &&
-                            styles.formPrimaryButtonDisabled,
-                          pressed &&
-                            !isScanningHosts &&
-                            !isConnecting &&
-                            styles.formButtonPressed,
-                        ]}
-                      >
-                        <Text style={styles.inlineButtonText}>
-                          {isScanningHosts ? "SCANNING…" : "REFRESH HOSTS"}
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: isConnecting }}
-                        disabled={isConnecting}
-                        onPress={() => onJoinMatch(manualHostAddress)}
-                        style={({ pressed }) => [
-                          styles.inlineButtonPrimary,
-                          isConnecting && styles.formPrimaryButtonDisabled,
-                          pressed && !isConnecting && styles.formButtonPressed,
-                        ]}
-                      >
-                        <Text style={styles.formPrimaryButtonText}>
-                          {isConnecting ? "CONNECTING…" : "CONNECT"}
-                        </Text>
-                      </Pressable>
-                    </View>
-                    {!!hostScanMessage && (
-                      <Text style={styles.feedbackText}>{hostScanMessage}</Text>
-                    )}
-                    {localHosts.length === 0 && !isScanningHosts && (
-                      <Text style={styles.emptyHostState}>
-                        No nearby hosts yet. Check your Wi-Fi or hotspot, then
-                        refresh.
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: isConnecting }}
+                      disabled={isConnecting}
+                      onPress={() => onJoinMatch(roomCode)}
+                      style={({ pressed }) => [
+                        styles.formPrimaryButton,
+                        isConnecting && styles.formPrimaryButtonDisabled,
+                        pressed && !isConnecting && styles.formButtonPressed,
+                      ]}
+                    >
+                      <Text style={styles.formPrimaryButtonText}>
+                        {isConnecting ? "JOINING ROOM…" : "JOIN ROOM"}
                       </Text>
-                    )}
-                    {localHosts.length > 0 && (
-                      <View style={styles.hostList}>
-                        <Text style={styles.inputLabel}>AVAILABLE HOSTS</Text>
-                        {localHosts.map((host) => (
-                          <Pressable
-                            key={host.id}
-                            accessibilityRole="button"
-                            accessibilityState={{ disabled: isConnecting }}
-                            accessibilityLabel={`Join ${host.name} at ${host.address}`}
-                            disabled={isConnecting}
-                            onPress={() => onJoinMatch(host.address)}
-                            style={({ pressed }) => [
-                              styles.hostCard,
-                              isConnecting && styles.formPrimaryButtonDisabled,
-                              pressed && !isConnecting && styles.formButtonPressed,
-                            ]}
-                          >
-                            <View style={styles.hostCardCopy}>
-                              <Text style={styles.hostName}>{host.name}</Text>
-                              <Text style={styles.hostAddress}>
-                                {host.address}
-                              </Text>
-                            </View>
-                            <Text style={styles.hostStatus}>
-                              {host.status.toUpperCase()}  ›
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
+                    </Pressable>
+                    {!!statusMessage && (
+                      <Text style={styles.feedbackText}>{statusMessage}</Text>
                     )}
                   </View>
                 </View>
@@ -676,54 +603,5 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 0.7,
-  },
-  inlineActions: { flexDirection: "row", gap: 10 },
-  inlineButton: {
-    flex: 1,
-    minHeight: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.38)",
-    backgroundColor: "rgba(4, 17, 13, 0.72)",
-  },
-  inlineButtonPrimary: {
-    flex: 1,
-    minHeight: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    backgroundColor: "#a3e635",
-  },
-  inlineButtonText: {
-    color: "#d9f99d",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.4,
-  },
-  emptyHostState: { color: "#94a3b8", fontSize: 10, lineHeight: 15 },
-  hostList: { gap: 7, marginTop: 3 },
-  hostCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    padding: 10,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: "rgba(163, 230, 53, 0.28)",
-    backgroundColor: "rgba(2, 12, 9, 0.7)",
-  },
-  hostCardCopy: { flex: 1, gap: 2 },
-  hostName: { color: "#f0fdf4", fontSize: 12, fontWeight: "900" },
-  hostAddress: { color: "#cbd5e1", fontSize: 10, fontWeight: "600" },
-  hostStatus: {
-    color: "#bef264",
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.3,
   },
 });

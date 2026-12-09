@@ -96,7 +96,8 @@ export function SurvivalLobbyScreen({
   role,
   localProfilePicture,
   localProfileBorder,
-  hostAddresses,
+  roomCode,
+  roomMessage,
   onStart,
 }: {
   styles: SurvivalUiStyles;
@@ -108,19 +109,23 @@ export function SurvivalLobbyScreen({
   role: "host" | "join" | undefined;
   localProfilePicture: ProfilePictureId;
   localProfileBorder: string;
-  hostAddresses: { address: string; interfaceName: string }[];
+  roomCode: string;
+  roomMessage: string;
   onStart: () => void;
 }) {
   const displayedPlayers = players.length
     ? players
     : isHost
-      ? [{ id: "local-host", name: name ?? "Host", role: "host" }]
+      ? [{ id: "host-placeholder", name: name ?? "Host", role: "host" }]
       : [];
   const hasGuest = players.some((player) => player.role !== "host");
   const hasHost = players.some((player) => player.role === "host");
+  const canStart = connected && hasGuest;
   let lobbyStatus: string;
-  if (connectionStatus === "connecting") {
-    lobbyStatus = isHost ? "Starting local lobby..." : "Connecting to host...";
+  if (roomMessage) {
+    lobbyStatus = roomMessage;
+  } else if (connectionStatus === "connecting") {
+    lobbyStatus = isHost ? "Creating online room..." : "Joining online room...";
   } else if (connectionStatus === "disconnected") {
     lobbyStatus = "Connection lost. Leave the match and reconnect.";
   } else if (isHost) {
@@ -146,24 +151,14 @@ export function SurvivalLobbyScreen({
         {isHost && (
           <View style={styles.lobbyHostAddress}>
             <Text style={styles.lobbySubtitle}>
-              Share this address with Player 2:
+              Share this room code with Player 2:
             </Text>
-            {hostAddresses.length > 0 ? (
-              hostAddresses.map(({ address, interfaceName }) => (
-                <Text key={address} selectable style={styles.lobbyAddressText}>
-                  {address}:8765 · {interfaceName}
-                </Text>
-              ))
-            ) : (
-              <Text style={styles.lobbyAddressText}>
-                No local IP found — check Wi-Fi or hotspot settings.
-              </Text>
-            )}
-            {hostAddresses.length > 0 && (
-              <Text style={styles.lobbyAddressHint}>
-                Press and hold to copy; share the Wi-Fi or hotspot entry.
-              </Text>
-            )}
+            <Text selectable style={styles.lobbyAddressText}>
+              {roomCode || "Generating…"}
+            </Text>
+            <Text style={styles.lobbyAddressHint}>
+              Enter this code to join from any network.
+            </Text>
           </View>
         )}
 
@@ -228,20 +223,22 @@ export function SurvivalLobbyScreen({
         {isHost ? (
           <Pressable
             accessibilityRole="button"
-            disabled={!connected}
+            disabled={!canStart}
             onPress={onStart}
             style={({ pressed }) => [
               styles.lobbyStartButton,
-              !connected && styles.lobbyStartButtonDisabled,
-              pressed && connected && styles.lobbyStartButtonPressed,
+              !canStart && styles.lobbyStartButtonDisabled,
+              pressed && canStart && styles.lobbyStartButtonPressed,
             ]}
           >
             <Text style={styles.lobbyStartButtonText}>
-              {connected
+              {canStart
                 ? "START GAME"
                 : connectionStatus === "disconnected"
                   ? "CONNECTION LOST"
-                  : "CONNECTING..."}
+                  : connected
+                    ? "WAITING FOR PLAYER"
+                    : "CONNECTING..."}
             </Text>
           </Pressable>
         ) : connectionStatus === "connected" ? (

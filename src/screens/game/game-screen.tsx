@@ -14,9 +14,7 @@ export default function GameScreen() {
     skinColor,
     mode,
     multiplayerRole,
-    hostAddress,
-    hostIpAddress,
-    hostIpAddresses,
+    roomCode,
     playerName,
     profilePicture,
     profileBorder,
@@ -29,9 +27,7 @@ export default function GameScreen() {
     skinColor?: string;
     mode?: string;
     multiplayerRole?: string;
-    hostAddress?: string;
-    hostIpAddress?: string;
-    hostIpAddresses?: string;
+    roomCode?: string;
     playerName?: string;
     profilePicture?: string;
     profileBorder?: string;
@@ -54,9 +50,7 @@ export default function GameScreen() {
         selectedSkinColor={skinColor}
         multiplayerMode={mode}
         multiplayerRole={multiplayerRole}
-        hostAddress={hostAddress}
-        hostIpAddress={hostIpAddress}
-        hostIpAddresses={hostIpAddresses}
+        roomCode={roomCode}
         playerName={playerName}
         profilePicture={profilePicture}
         profileBorder={profileBorder}

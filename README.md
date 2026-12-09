@@ -80,33 +80,39 @@ the platform app IDs in `app.json` and the separate rewarded ad unit IDs in
 `src/constants/ads-config.ts`. App IDs contain `~`; ad unit IDs contain `/`.
 Invalid or missing ad unit IDs fall back to Google's test ad unit.
 
-## Local multiplayer
+## Online multiplayer
 
-In the installed Android or iOS app, choose **Local Multiplayer → Host Match →
-Start hosting**. The host phone starts the lobby server and displays its LAN IP
-in the game screen. On another phone connected to the same Wi-Fi or hotspot,
-choose **Join Match** and enter that IP. Internet access and a separate computer
-are not required. Keep the host app open while playing.
+Online matches use a Node.js Socket.IO service and six-character room codes.
+Players can use Wi-Fi or mobile data; neither phone hosts a server or needs
+local-network access. The room host must keep the game open while the match is
+active. Rooms are held in memory and disappear when the host disconnects or the
+service restarts.
 
-Phone hosting requires a development or release build that includes the native
-TCP socket module; Expo Go does not include it. Rebuild and reinstall after
-installing the networking dependencies or changing native settings in
-`app.json`.
+### Deploy the multiplayer service
 
-### Windows Node server (legacy / backend testing)
+1. Deploy this repository with `render.yaml` on Render. The blueprint creates
+   the Node service from the `server` directory and exposes `/health`.
+2. Copy the service's HTTPS URL, for example
+   `https://wild-paw-multiplayer.onrender.com`.
+3. Set `EXPO_PUBLIC_MULTIPLAYER_SERVER_URL` in each build profile in
+   `eas.json` to the Render URL. The current profiles are already configured
+   for `https://wild-paw-server.onrender.com`. For local development, create a
+   root `.env.local` file with:
 
-The standalone Node.js server is still included and can run on Windows. From
-PowerShell in the project folder, run `npm install` once, then start it with
-`npm run multiplayer:server`. Leave that terminal open while testing. Check
-that it is up by opening `http://localhost:8765/health` on the same computer;
-from another device, use `http://<Windows-PC-LAN-IP>:8765/health` instead.
-Find the PC's address with `ipconfig` under the active Wi-Fi adapter, and allow
-inbound TCP port 8765 through Windows Firewall if testing across the LAN.
+   ```env
+   EXPO_PUBLIC_MULTIPLAYER_SERVER_URL=https://wild-paw-multiplayer.onrender.com
+   ```
 
-This script speaks the older WebSocket protocol. It is useful for backend tests
-or clients that still use that protocol, but it is **not compatible with the
-current installed mobile app's phone-hosted TCP protocol**. For current
-Android/iOS multiplayer tests, use the phone-hosting steps above.
+4. Restart Expo with `npx expo start -c`, then build and install an Android
+   or iOS app so the configured URL is included. EAS uses the profile's `env`
+   values when building remotely.
+5. In **Play → Room Code Multiplayer**, one player creates a room and shares
+   the displayed code. The other player enters that code and joins.
+
+Install the backend's test dependencies with `npm --prefix server install`,
+then run `npm run multiplayer:test`. The deployed endpoint can be checked at
+`<service-url>/health`. Online play cannot connect until the service is
+deployed and its URL is configured in the app.
 
 In the output, you'll find options to open the app in a
 

@@ -18,13 +18,13 @@ import {
     subscribeToPlayerXp,
 } from "@/constants/player-experience";
 import type { HeroSelectionTab } from "@/screens/loadout/hero-selection-screen";
-import type { LocalLobbyParams } from "@/screens/loadout/loadout-controller";
+import type { MultiplayerLobbyParams } from "@/screens/loadout/loadout-controller";
 import {
     LoadoutScreen,
     type LoadoutScreenName,
 } from "@/screens/loadout/loadout-screen";
 import { useLoadoutEquipment } from "@/screens/loadout/use-loadout-equipment";
-import { useLocalMultiplayerLobby } from "@/screens/loadout/use-local-multiplayer-lobby";
+import { useMultiplayerLobby } from "@/screens/loadout/use-multiplayer-lobby";
 import { usePlayerProfile } from "@/screens/loadout/use-player-profile";
 import { useMailbox } from "@/services/mailbox";
 import { router } from "expo-router";
@@ -155,7 +155,7 @@ export function useLoadoutState(): LoadoutScreenProps {
   ]);
 
   const getLobbyParams = useCallback(
-    (): LocalLobbyParams => ({
+    (): MultiplayerLobbyParams => ({
       heroId: hero.id,
       skinId: selectedSkin.id,
       skinColor: selectedSkin.color,
@@ -175,7 +175,7 @@ export function useLoadoutState(): LoadoutScreenProps {
       selectedSkin,
     ],
   );
-  const lobby = useLocalMultiplayerLobby(getLobbyParams);
+  const lobby = useMultiplayerLobby(getLobbyParams);
 
   return {
     screen,
@@ -218,16 +218,13 @@ export function useLoadoutState(): LoadoutScreenProps {
     multiplayerView: lobby.multiplayerView,
     onMultiplayerViewChange: lobby.setMultiplayerView,
     onStartBattle: startBattle,
-    onRefreshHosts: () => void lobby.refreshLocalHosts(),
-    onHostMatch: lobby.hostLocalMatch,
-    onJoinMatch: lobby.joinLocalMatch,
+    onHostMatch: lobby.hostMultiplayerMatch,
+    onJoinMatch: lobby.joinMultiplayerMatch,
     isStartingHost: lobby.isStartingHost,
     isConnecting: lobby.isConnecting,
-    isScanningHosts: lobby.isScanningHosts,
-    localHosts: lobby.localHosts,
-    hostScanMessage: lobby.hostScanMessage,
-    manualHostAddress: lobby.manualHostAddress,
-    onManualHostAddressChange: lobby.setManualHostAddress,
+    statusMessage: lobby.statusMessage,
+    roomCode: lobby.roomCode,
+    onRoomCodeChange: lobby.setRoomCode,
     onPlayerNameChange: profile.setProfileName,
     onPlayerNameCommit: profile.commitProfileName,
   };

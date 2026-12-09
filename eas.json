@@ -6,13 +6,22 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_MULTIPLAYER_SERVER_URL": "https://wild-paw-server.onrender.com"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_MULTIPLAYER_SERVER_URL": "https://wild-paw-server.onrender.com"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_MULTIPLAYER_SERVER_URL": "https://wild-paw-server.onrender.com"
+      }
     }
   },
   "submit": {

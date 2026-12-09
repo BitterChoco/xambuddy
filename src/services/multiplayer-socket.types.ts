@@ -1,4 +1,4 @@
-/** Shared socket and protocol event types for native and web local-multiplayer implementations. */
+/** WebSocket-like interface used by the Socket.IO multiplayer transport. */
 
 export type MultiplayerMessageEvent = { data: string };
 

@@ -24,7 +24,6 @@ import {
 } from "@/services/assets";
 import { configureAppAudio, createAppAudioPlayer } from "@/services/audio";
 import * as Application from "expo-application";
-import * as Network from "expo-network";
 import { Image } from "expo-image";
 import { useNetworkState } from "expo-network";
 import { DarkTheme, Stack, ThemeProvider, usePathname } from "expo-router";
@@ -34,15 +33,11 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, Platform, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { probeLocalServer } from "@/services/local-multiplayer-network";
-import { storage } from "@/services/storage";
 
 const loadingScreenImage = require("@/assets/images/loading_screen.jpg");
 const loadingMusic = require("@/assets/sound/turning_pages-lantern-in-the-glade-600973.mp3");
 const menuMusic = getRemoteAssetSource("game/music/menu_1.mp3");
 const battleMusic = getRemoteAssetSource("game/music/battle_1.mp3");
-const LOCAL_NETWORK_NOTICE_KEY = "wild-paw.permission-notice.local-network.v1";
-
 type AppUpdateState = AppUpdateProgress & {
   status:
     | "checking"
@@ -108,13 +103,6 @@ export default function RootLayout() {
   const [assetLoadAttempt, setAssetLoadAttempt] = useState(0);
   const [musicVolume, setMusicVolume] = useState(0.5);
   const [isAudioModeReady, setIsAudioModeReady] = useState(false);
-  const [isPermissionNoticeReady, setIsPermissionNoticeReady] =
-    useState(Platform.OS === "web");
-  const [isPermissionNoticeVisible, setIsPermissionNoticeVisible] =
-    useState(false);
-  const [isPermissionChoiceSaving, setIsPermissionChoiceSaving] =
-    useState(false);
-  const [permissionNoticeError, setPermissionNoticeError] = useState("");
   const activeTrackRef = useRef<string | number | null>(null);
   const musicVolumeRef = useRef(musicVolume);
   const isInternetUnavailable =
@@ -125,32 +113,6 @@ export default function RootLayout() {
     appUpdateState.status !== "required" &&
     appUpdateState.status !== "installing";
   const isInternetUnavailableRef = useRef(isInternetUnavailable);
-
-  useEffect(() => {
-    if (Platform.OS === "web") return;
-
-    let isMounted = true;
-    void storage
-      .getItem(LOCAL_NETWORK_NOTICE_KEY)
-      .then((choice) => {
-        if (!isMounted) return;
-        setIsPermissionNoticeVisible(choice === null);
-      })
-      .catch(() => {
-        if (!isMounted) return;
-        setPermissionNoticeError(
-          "Couldn't load your permission choice. This notice may appear again next time.",
-        );
-        setIsPermissionNoticeVisible(true);
-      })
-      .finally(() => {
-        if (isMounted) setIsPermissionNoticeReady(true);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -398,32 +360,6 @@ export default function RootLayout() {
     }
 
     retryAssetDownload();
-  };
-
-  const savePermissionChoice = async (choice: "allowed" | "declined") => {
-    setIsPermissionChoiceSaving(true);
-    setPermissionNoticeError("");
-    try {
-      if (
-        choice === "allowed" &&
-        Platform.OS === "ios" &&
-        networkState.type === Network.NetworkStateType.WIFI
-      ) {
-        const address = await Network.getIpAddressAsync();
-        if (address !== "0.0.0.0") {
-          // iOS displays its Local Network prompt when the app first attempts LAN traffic.
-          await probeLocalServer(address, 1000, 1);
-        }
-      }
-      await storage.setItem(LOCAL_NETWORK_NOTICE_KEY, choice);
-      setIsPermissionNoticeVisible(false);
-    } catch {
-      setPermissionNoticeError(
-        "Couldn't save this choice. Please try again.",
-      );
-    } finally {
-      setIsPermissionChoiceSaving(false);
-    }
   };
 
   const isAppUpdateBlocking = appUpdateState.status !== "complete";
@@ -685,126 +621,6 @@ export default function RootLayout() {
             </View>
           </View>
         )}
-        {isPermissionNoticeReady &&
-          isPermissionNoticeVisible &&
-          !isLoadingScreenVisible && (
-            <View
-              accessibilityViewIsModal
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                bottom: 0,
-                left: 0,
-                zIndex: 10,
-                elevation: 10,
-                alignItems: "center",
-                justifyContent: "center",
-                padding: 20,
-                backgroundColor: "rgba(0,0,0,0.78)",
-              }}
-            >
-              <View
-                style={{
-                  width: "100%",
-                  maxWidth: 480,
-                  padding: 24,
-                  borderRadius: 18,
-                  borderWidth: 1,
-                  borderColor: "rgba(52, 211, 153, 0.55)",
-                  backgroundColor: "#0b2118",
-                }}
-              >
-                <Text
-                  accessibilityRole="header"
-                  style={{
-                    color: "#ecfdf5",
-                    fontSize: 22,
-                    fontWeight: "900",
-                    textAlign: "center",
-                  }}
-                >
-                  Local Network Access
-                </Text>
-                <Text
-                  style={{
-                    marginTop: 12,
-                    color: "#d1fae5",
-                    fontSize: 15,
-                    lineHeight: 22,
-                    textAlign: "center",
-                  }}
-                >
-                  Wild Paw uses your local Wi-Fi network to host or join nearby
-                  multiplayer matches. This access is only needed for local
-                  multiplayer.
-                </Text>
-                <Text
-                  style={{
-                    marginTop: 10,
-                    color: "#a7f3d0",
-                    fontSize: 13,
-                    lineHeight: 19,
-                    textAlign: "center",
-                  }}
-                >
-                  {Platform.OS === "ios"
-                    ? "If needed, iOS will ask you to allow this when you continue. You can still play without local multiplayer."
-                    : "Android handles local network access automatically for this app version; no separate system prompt is needed."}
-                </Text>
-                {permissionNoticeError ? (
-                  <Text
-                    accessibilityRole="alert"
-                    style={{
-                      marginTop: 12,
-                      color: "#fca5a5",
-                      fontSize: 12,
-                      textAlign: "center",
-                    }}
-                  >
-                    {permissionNoticeError}
-                  </Text>
-                ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isPermissionChoiceSaving}
-                  onPress={() => void savePermissionChoice("allowed")}
-                  style={{
-                    alignItems: "center",
-                    marginTop: 20,
-                    paddingVertical: 13,
-                    borderRadius: 10,
-                    backgroundColor: isPermissionChoiceSaving
-                      ? "#047857"
-                      : "#059669",
-                    opacity: isPermissionChoiceSaving ? 0.7 : 1,
-                  }}
-                >
-                  <Text style={{ color: "#fff", fontWeight: "800" }}>
-                    {isPermissionChoiceSaving
-                      ? "Please wait…"
-                      : Platform.OS === "ios"
-                        ? "Continue"
-                        : "Got it"}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isPermissionChoiceSaving}
-                  onPress={() => void savePermissionChoice("declined")}
-                  style={{
-                    alignItems: "center",
-                    marginTop: 8,
-                    paddingVertical: 11,
-                  }}
-                >
-                  <Text style={{ color: "#a7f3d0", fontWeight: "700" }}>
-                    Not now
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
       </View>
     </GestureHandlerRootView>
   );

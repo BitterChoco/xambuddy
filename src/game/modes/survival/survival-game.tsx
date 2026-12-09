@@ -183,11 +183,7 @@ import { useSurvivalMultiplayer } from "@/game/modes/survival/use-survival-multi
 import { showRewardedAd } from "@/services/ads";
 import { getRemoteAssetSource } from "@/services/assets";
 import { createAppAudioPlayer } from "@/services/audio";
-import {
-  createMultiplayerSocket,
-  startLocalHostServer,
-  stopLocalHostServer,
-} from "@/services/network";
+import { createMultiplayerSocket } from "@/services/network";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -1808,9 +1804,7 @@ export function SurvivalGame({
   selectedSkinId = "",
   multiplayerMode,
   multiplayerRole,
-  hostAddress,
-  hostIpAddress,
-  hostIpAddresses,
+  roomCode,
   playerName,
   profilePicture,
   profileBorder,
@@ -1823,9 +1817,7 @@ export function SurvivalGame({
   selectedSkinId?: string;
   multiplayerMode?: string;
   multiplayerRole?: string;
-  hostAddress?: string;
-  hostIpAddress?: string;
-  hostIpAddresses?: string;
+  roomCode?: string;
   playerName?: string;
   profilePicture?: string;
   profileBorder?: string;
@@ -1833,6 +1825,8 @@ export function SurvivalGame({
   orbSkinId?: string;
   buddyId?: string;
 }) {
+  const [activeRoomCode, setActiveRoomCode] = useState(roomCode ?? "");
+  const [multiplayerRoomMessage, setMultiplayerRoomMessage] = useState("");
   const localProfilePicture = isProfilePictureId(profilePicture)
     ? profilePicture
     : DEFAULT_PROFILE_PICTURE;
@@ -1856,7 +1850,10 @@ export function SurvivalGame({
       initial.player.name = playerName ?? initial.player.name;
     }
     initial.player.name = playerName ?? initial.player.name;
-    if (multiplayerMode === "local-host" || multiplayerMode === "local-join") {
+    if (
+      multiplayerMode === "online-host" ||
+      multiplayerMode === "online-join"
+    ) {
       initial.isRunning = false;
       initial.message = "Waiting in lobby";
     }
@@ -2003,7 +2000,8 @@ export function SurvivalGame({
   );
   const multiplayer = useSurvivalMultiplayer(
     game,
-    multiplayerMode === "local-host" || multiplayerMode === "local-join",
+    multiplayerMode === "online-host" ||
+      multiplayerMode === "online-join",
   );
   const {
     readiness: multiplayerReadiness,
@@ -2070,51 +2068,9 @@ export function SurvivalGame({
       transform: [{ scale: control.size }],
     };
   };
-  const hostAddressesToShare = useMemo(() => {
-    const addresses: { address: string; interfaceName: string }[] = [];
-
-    try {
-      const parsed = JSON.parse(hostIpAddresses ?? "[]") as unknown;
-      if (Array.isArray(parsed)) {
-        for (const entry of parsed) {
-          if (
-            entry &&
-            typeof entry === "object" &&
-            "address" in entry &&
-            typeof entry.address === "string" &&
-            entry.address !== "0.0.0.0"
-          ) {
-            const interfaceName =
-              "interfaceName" in entry &&
-              typeof entry.interfaceName === "string"
-                ? entry.interfaceName
-                : "network";
-            if (
-              !addresses.some(
-                (candidate) => candidate.address === entry.address,
-              )
-            ) {
-              addresses.push({ address: entry.address, interfaceName });
-            }
-          }
-        }
-      }
-    } catch {
-      // Older navigation links may not include the serialized address list.
-    }
-
-    if (
-      addresses.length === 0 &&
-      hostIpAddress &&
-      hostIpAddress !== "0.0.0.0"
-    ) {
-      addresses.push({ address: hostIpAddress, interfaceName: "network" });
-    }
-
-    return addresses;
-  }, [hostIpAddress, hostIpAddresses]);
   const isLocalMultiplayer =
-    multiplayerMode === "local-host" || multiplayerMode === "local-join";
+    multiplayerMode === "online-host" ||
+    multiplayerMode === "online-join";
   const localPlayerId: PlayerState["id"] =
     multiplayerRole === "join" ? "join" : "host";
   const reviveTargetIsAlive =
@@ -2655,7 +2611,7 @@ export function SurvivalGame({
 
   const playerNumber = multiplayerRole === "join" ? 2 : 1;
   const playerBadge = `P${playerNumber}`;
-  const localNetworkRole = multiplayerRole === "join" ? "guest" : "host";
+  const multiplayerPeerRole = multiplayerRole === "join" ? "guest" : "host";
   const makeHudPlayer = (
     id: string,
     badge: string,
@@ -2663,7 +2619,7 @@ export function SurvivalGame({
     player: PlayerState,
   ) => {
     const lobbyProfile = lobbyPlayers.find((entry) => entry.role === role);
-    const isLocalProfile = role === localNetworkRole;
+    const isLocalProfile = role === multiplayerPeerRole;
     return {
       id,
       badge,
@@ -3135,30 +3091,24 @@ export function SurvivalGame({
   ]);
 
   useEffect(() => {
-    if (multiplayerRole !== "host") {
-      return;
-    }
-    void startLocalHostServer().catch(() => undefined);
-    return () => stopLocalHostServer();
-  }, [multiplayerRole]);
-
-  useEffect(() => {
     if (!isLocalMultiplayer) {
       return;
     }
 
     setIsMultiplayerConnected(false);
     setMultiplayerConnectionStatus("connecting");
-    const socket = createMultiplayerSocket(hostAddress || "127.0.0.1");
+    const socket = createMultiplayerSocket();
     multiplayerSocketRef.current = socket;
 
     socket.onopen = () => {
       setIsMultiplayerConnected(true);
       setMultiplayerConnectionStatus("connected");
+      setMultiplayerRoomMessage("");
       socket.send(
         JSON.stringify({
           type: "register",
           role: multiplayerRole === "host" ? "host" : "join",
+          roomCode,
           hero: selectedHero,
           skinId: selectedSkinId,
           skinColor: selectedSkinColor,
@@ -3189,7 +3139,11 @@ export function SurvivalGame({
       try {
         const message = JSON.parse(event.data as string) as {
           type?: string;
+          message?: string;
+          roomCode?: string;
+          roomId?: string;
           room?: {
+            id?: string;
             players?: {
               id: string;
               role?: string;
@@ -3218,7 +3172,25 @@ export function SurvivalGame({
           input?: Partial<PlayerInput>;
         };
 
+        if (
+          message.type === "host-accepted" ||
+          message.type === "join-accepted"
+        ) {
+          setActiveRoomCode(message.roomCode ?? message.roomId ?? "");
+          setMultiplayerRoomMessage("");
+          return;
+        }
+
+        if (message.type === "room-error") {
+          setMultiplayerRoomMessage(
+            message.message ?? "Could not join this room.",
+          );
+          return;
+        }
+
         if (message.type === "room-state" && message.room) {
+          setActiveRoomCode(message.room.id ?? "");
+          setMultiplayerRoomMessage("");
           setLobbyPlayers(message.room.players ?? []);
           const roomGameState = message.room.gameState;
           if (multiplayerRole === "join" && roomGameState?.isRunning) {
@@ -3481,9 +3453,10 @@ export function SurvivalGame({
       }
     };
 
-    socket.onerror = () => {
+    socket.onerror = (error) => {
       setIsMultiplayerConnected(false);
       setMultiplayerConnectionStatus("disconnected");
+      if (error.message) setMultiplayerRoomMessage(error.message);
     };
     socket.onclose = () => {
       setIsMultiplayerConnected(false);
@@ -3499,7 +3472,7 @@ export function SurvivalGame({
       }
     };
   }, [
-    hostAddress,
+    roomCode,
     isLocalMultiplayer,
     multiplayerRole,
     playerName,
@@ -6196,7 +6169,8 @@ export function SurvivalGame({
           role={multiplayerRole === "join" ? "join" : "host"}
           localProfilePicture={localProfilePicture}
           localProfileBorder={localProfileBorder}
-          hostAddresses={hostAddressesToShare}
+          roomCode={activeRoomCode}
+          roomMessage={multiplayerRoomMessage}
           onStart={startMultiplayerGame}
         />
       </SafeAreaView>
@@ -7751,13 +7725,7 @@ export function SurvivalGame({
           !isMultiplayerLobby && (
             <View pointerEvents="none" style={styles.hostInfoFooter}>
               <Text style={styles.hostInfoFooterText}>
-                HOST ·{" "}
-                {hostAddressesToShare[0]?.address ??
-                  hostIpAddress ??
-                  "IP unavailable"}
-                {hostAddressesToShare[0]?.address || hostIpAddress
-                  ? ":8765"
-                  : ""}
+                ROOM CODE · {activeRoomCode || "CONNECTING…"}
               </Text>
             </View>
           )}

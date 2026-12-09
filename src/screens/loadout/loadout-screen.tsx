@@ -18,7 +18,6 @@ import {
   HeroSelectionScreen,
   type HeroSelectionTab,
 } from "@/screens/loadout/hero-selection-screen";
-import type { LocalHost } from "@/screens/loadout/loadout-controller";
 import {
   LoadoutModeScreens,
   type LoadoutModeScreen,
@@ -72,16 +71,13 @@ type LoadoutScreenProps = {
   multiplayerView: MultiplayerView;
   onMultiplayerViewChange: (view: MultiplayerView) => void;
   onStartBattle: () => void;
-  onRefreshHosts: () => void;
   onHostMatch: () => void;
-  onJoinMatch: (address: string) => void;
+  onJoinMatch: (roomCode: string) => void;
   isStartingHost: boolean;
   isConnecting: boolean;
-  isScanningHosts: boolean;
-  localHosts: LocalHost[];
-  hostScanMessage: string;
-  manualHostAddress: string;
-  onManualHostAddressChange: (address: string) => void;
+  statusMessage: string;
+  roomCode: string;
+  onRoomCodeChange: (roomCode: string) => void;
   onPlayerNameChange: (name: string) => void;
   onPlayerNameCommit: () => void;
 };
@@ -240,16 +236,13 @@ export function LoadoutScreen({
   multiplayerView,
   onMultiplayerViewChange,
   onStartBattle,
-  onRefreshHosts,
   onHostMatch,
   onJoinMatch,
   isStartingHost,
   isConnecting,
-  isScanningHosts,
-  localHosts,
-  hostScanMessage,
-  manualHostAddress,
-  onManualHostAddressChange,
+  statusMessage,
+  roomCode,
+  onRoomCodeChange,
   onPlayerNameChange,
   onPlayerNameCommit,
 }: LoadoutScreenProps) {
@@ -332,16 +325,13 @@ export function LoadoutScreen({
           multiplayerView={multiplayerView}
           onMultiplayerViewChange={onMultiplayerViewChange}
           onStartBattle={onStartBattle}
-          onRefreshHosts={onRefreshHosts}
           onHostMatch={onHostMatch}
           onJoinMatch={onJoinMatch}
           isStartingHost={isStartingHost}
           isConnecting={isConnecting}
-          isScanningHosts={isScanningHosts}
-          localHosts={localHosts}
-          hostScanMessage={hostScanMessage}
-          manualHostAddress={manualHostAddress}
-          onManualHostAddressChange={onManualHostAddressChange}
+          statusMessage={statusMessage}
+          roomCode={roomCode}
+          onRoomCodeChange={onRoomCodeChange}
           playerName={playerName}
           onPlayerNameChange={onPlayerNameChange}
           onPlayerNameCommit={onPlayerNameCommit}
