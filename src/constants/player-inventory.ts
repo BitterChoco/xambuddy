@@ -6,6 +6,7 @@ import {
     PROFILE_BORDERS,
     PROFILE_PICTURE_CHOICES,
 } from "@/constants/game-catalog";
+import { DEV_GRANT_ALL_STORE_ITEMS } from "@/constants/development-config";
 import { BUDDIES } from "@/game/character/buddy/buddy-catalog";
 import {
     DEFAULT_ORB_SKIN_ID,
@@ -15,6 +16,7 @@ import {
   DEFAULT_WEAPON_ID,
   isWeaponId,
   type WeaponId,
+  WEAPONS,
 } from "@/game/character/weapon/weapon-catalog";
 import {
   isTowerId,
@@ -22,7 +24,9 @@ import {
   type TowerId,
 } from "@/game/character/tower/tower-catalog";
 
-const INVENTORY_STORAGE_KEY = "wild-paw.player-inventory";
+const INVENTORY_STORAGE_KEY = DEV_GRANT_ALL_STORE_ITEMS
+  ? "wild-paw.player-inventory.dev"
+  : "wild-paw.player-inventory";
 const inventoryListeners = new Set<(inventory: PlayerInventory) => void>();
 
 export type PlayerInventory = {
@@ -56,23 +60,61 @@ export const DEFAULT_PLAYER_INVENTORY: PlayerInventory = {
 };
 
 export function initializeDefaultPlayerInventory() {
+  const ownedHeroes = DEV_GRANT_ALL_STORE_ITEMS
+    ? HEROES.map((hero) => hero.id)
+    : [DEFAULT_HERO_ID];
   DEFAULT_PLAYER_INVENTORY.weapons.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.weapons.length,
-    DEFAULT_WEAPON_ID,
+    ...new Set(
+      DEV_GRANT_ALL_STORE_ITEMS
+        ? WEAPONS.map((weapon) => weapon.id)
+        : [DEFAULT_WEAPON_ID],
+    ),
   );
   DEFAULT_PLAYER_INVENTORY.equippedWeapon = DEFAULT_WEAPON_ID;
   DEFAULT_PLAYER_INVENTORY.heroes.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.heroes.length,
-    DEFAULT_HERO_ID,
+    ...ownedHeroes,
   );
   DEFAULT_PLAYER_INVENTORY.profilePictures.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.profilePictures.length,
     ...PROFILE_PICTURE_CHOICES.filter((picture) =>
+      DEV_GRANT_ALL_STORE_ITEMS ||
       DEFAULT_PLAYER_INVENTORY.heroes.includes(picture.id),
     ).map((picture) => picture.id),
+  );
+  DEFAULT_PLAYER_INVENTORY.skins.splice(
+    0,
+    DEFAULT_PLAYER_INVENTORY.skins.length,
+    ...(DEV_GRANT_ALL_STORE_ITEMS
+      ? HEROES.flatMap((hero) =>
+          hero.skins.map((skin) => `${hero.id}:${skin.id}`),
+        )
+      : []),
+  );
+  DEFAULT_PLAYER_INVENTORY.orbSkins.splice(
+    0,
+    DEFAULT_PLAYER_INVENTORY.orbSkins.length,
+    ...(DEV_GRANT_ALL_STORE_ITEMS
+      ? ORB_SKINS.map((skin) => skin.id)
+      : [DEFAULT_ORB_SKIN_ID]),
+  );
+  DEFAULT_PLAYER_INVENTORY.buddies.splice(
+    0,
+    DEFAULT_PLAYER_INVENTORY.buddies.length,
+    ...(DEV_GRANT_ALL_STORE_ITEMS ? BUDDIES.map((buddy) => buddy.id) : []),
+  );
+  DEFAULT_PLAYER_INVENTORY.borders.splice(
+    0,
+    DEFAULT_PLAYER_INVENTORY.borders.length,
+    ...(DEV_GRANT_ALL_STORE_ITEMS
+      ? PROFILE_BORDERS.filter((border) => border.id !== "none").map(
+          (border) => border.id,
+        )
+      : []),
   );
 }
 
@@ -121,25 +163,50 @@ function normalizeInventory(value: unknown): PlayerInventory {
           typeof id === "string" && validProfilePictureIds.has(id),
       )
     : [];
-  const ownedHeroes = Array.from(new Set([DEFAULT_HERO_ID, ...heroes]));
+  const ownedHeroes = Array.from(
+    new Set([
+      DEFAULT_HERO_ID,
+      ...(DEV_GRANT_ALL_STORE_ITEMS ? HEROES.map((hero) => hero.id) : []),
+      ...heroes,
+    ]),
+  );
   const profilePictures = Array.from(
     new Set([
+      ...(DEV_GRANT_ALL_STORE_ITEMS
+        ? PROFILE_PICTURE_CHOICES.map((picture) => picture.id)
+        : []),
       ...storedProfilePictures,
       ...ownedHeroes.filter((heroId) => validProfilePictureIds.has(heroId)),
     ]),
   );
-  const skins = Array.isArray(stored.skins)
-    ? stored.skins.filter(
-        (id): id is string => typeof id === "string" && validSkinIds.has(id),
-      )
-    : [];
+  const skins = Array.from(
+    new Set([
+      ...(DEV_GRANT_ALL_STORE_ITEMS
+        ? HEROES.flatMap((hero) =>
+            hero.skins.map((skin) => `${hero.id}:${skin.id}`),
+          )
+        : []),
+      ...(Array.isArray(stored.skins)
+        ? stored.skins.filter(
+            (id): id is string =>
+              typeof id === "string" && validSkinIds.has(id),
+          )
+        : []),
+    ]),
+  );
   const weapons = Array.isArray(stored.weapons)
     ? stored.weapons.filter(
         (id): id is WeaponId => typeof id === "string" && isWeaponId(id),
       )
     : [];
   const ownedWeapons = Array.from(
-    new Set<WeaponId>([DEFAULT_WEAPON_ID, ...weapons]),
+    new Set<WeaponId>([
+      DEFAULT_WEAPON_ID,
+      ...(DEV_GRANT_ALL_STORE_ITEMS
+        ? WEAPONS.map((weapon) => weapon.id)
+        : []),
+      ...weapons,
+    ]),
   );
   const equippedWeapon =
     typeof stored.equippedWeapon === "string" &&
@@ -159,7 +226,15 @@ function normalizeInventory(value: unknown): PlayerInventory {
         (id): id is string => typeof id === "string" && validOrbSkinIds.has(id),
       )
     : [];
-  const ownedOrbSkins = Array.from(new Set([DEFAULT_ORB_SKIN_ID, ...orbSkins]));
+  const ownedOrbSkins = Array.from(
+    new Set([
+      DEFAULT_ORB_SKIN_ID,
+      ...(DEV_GRANT_ALL_STORE_ITEMS
+        ? ORB_SKINS.map((skin) => skin.id)
+        : []),
+      ...orbSkins,
+    ]),
+  );
   const equippedOrbSkin =
     typeof stored.equippedOrbSkin === "string" &&
     ownedOrbSkins.includes(stored.equippedOrbSkin)
@@ -170,17 +245,29 @@ function normalizeInventory(value: unknown): PlayerInventory {
         (id): id is string => typeof id === "string" && validBuddyIds.has(id),
       )
     : [];
-  const ownedBuddies = Array.from(new Set(buddies));
+  const ownedBuddies = Array.from(
+    new Set([
+      ...(DEV_GRANT_ALL_STORE_ITEMS ? BUDDIES.map((buddy) => buddy.id) : []),
+      ...buddies,
+    ]),
+  );
   const borders = Array.isArray(stored.borders)
     ? Array.from(
         new Set(
-          stored.borders.filter(
-            (id): id is string =>
-              typeof id === "string" && validBorderIds.has(id),
-          ),
+          [
+            ...(DEV_GRANT_ALL_STORE_ITEMS
+              ? Array.from(validBorderIds)
+              : []),
+            ...stored.borders.filter(
+              (id): id is string =>
+                typeof id === "string" && validBorderIds.has(id),
+            ),
+          ],
         ),
       )
-    : [];
+    : DEV_GRANT_ALL_STORE_ITEMS
+      ? Array.from(validBorderIds)
+      : [];
   const equippedBuddy =
     typeof stored.equippedBuddy === "string" &&
     ownedBuddies.includes(stored.equippedBuddy)

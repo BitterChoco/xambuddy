@@ -29,6 +29,7 @@ import {
     spendDiamonds,
     subscribeToDiamondBalance,
 } from "@/constants/diamond-wallet";
+import { DEV_GRANT_ALL_STORE_ITEMS } from "@/constants/development-config";
 import {
     DEFAULT_HERO_ID,
     getHeroImage,
@@ -252,7 +253,7 @@ export default function StoreScreen() {
       image: buddy.source,
       price: getBuddyPricing(buddy.id, buddy.rarity),
       owned: inventory.buddies.includes(buddy.id),
-      locked: playerLevel.level < 10,
+      locked: !DEV_GRANT_ALL_STORE_ITEMS && playerLevel.level < 10,
       description: getBuddyBonusSummary(buddy),
     }));
     const weapons = WEAPONS.map((weapon) => ({

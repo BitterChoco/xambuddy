@@ -30,6 +30,12 @@ type AppUpdateManifest = {
   version: string;
 };
 
+type RetrievedAppUpdateManifest = {
+  manifest: AppUpdateManifest;
+  isCached: boolean;
+  networkError?: Error;
+};
+
 type SavedUpdateDownload = {
   version: string;
   path: string;
@@ -97,7 +103,9 @@ function cleanupInstalledApkDownloads(installedVersion: string) {
   }
 }
 
-async function getManifest(onProgress: (progress: AppUpdateProgress) => void) {
+async function getManifest(
+  onProgress: (progress: AppUpdateProgress) => void,
+): Promise<RetrievedAppUpdateManifest> {
   const cachedManifestFile = new File(Paths.document, "app_manifest.json");
   onProgress({
     progress: 0,
@@ -112,7 +120,11 @@ async function getManifest(onProgress: (progress: AppUpdateProgress) => void) {
     APP_UPDATE_MANIFEST_FALLBACK_URL,
   ]) {
     try {
-      const response = await fetch(url, { cache: "no-store" });
+      const requestUrl = new URL(url);
+      requestUrl.searchParams.set("_", Date.now().toString());
+      const response = await fetch(requestUrl.toString(), {
+        cache: "no-store",
+      });
       if (!response.ok) {
         lastError = new Error(
           `App update manifest request failed with HTTP ${response.status}.`,
@@ -122,7 +134,7 @@ async function getManifest(onProgress: (progress: AppUpdateProgress) => void) {
 
       const manifest = validateManifest(await response.json());
       await cachedManifestFile.write(JSON.stringify(manifest));
-      return manifest;
+      return { manifest, isCached: false };
     } catch (error) {
       lastError =
         error instanceof Error
@@ -133,7 +145,11 @@ async function getManifest(onProgress: (progress: AppUpdateProgress) => void) {
 
   if (cachedManifestFile.exists) {
     try {
-      return validateManifest(await cachedManifestFile.json());
+      return {
+        manifest: validateManifest(await cachedManifestFile.json()),
+        isCached: true,
+        networkError: lastError,
+      };
     } catch {
       // Report the network error if there is no usable cached manifest.
     }
@@ -312,7 +328,16 @@ export async function checkAndInstallAndroidUpdate(
   // version on the next launch, then remove that version's APK and sidecar files.
   cleanupInstalledApkDownloads(installedVersion);
 
-  const manifest = await getManifest(onProgress);
+  const { manifest, isCached, networkError } = await getManifest(onProgress);
+  if (
+    isCached &&
+    compareVersions(manifest.version, installedVersion) <= 0
+  ) {
+    throw new Error(
+      `Could not verify the latest app version because the update manifest could not be reached. ${networkError?.message ?? ""}`.trim(),
+    );
+  }
+
   if (compareVersions(manifest.version, installedVersion) <= 0) {
     onProgress({
       progress: 100,

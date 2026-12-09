@@ -23,6 +23,13 @@ the manifest with the assets at `wild-paw/data/manifest.json`; keep the app's
 `storage-release-manifest.json` snapshot in sync. The hero catalog itself is
 published at `wild-paw/data/assets/game/constants/heroes.json`.
 
+## Development inventory
+
+`src/constants/development-config.ts` has a `grantAllStoreItems` switch enabled
+for development builds. It grants the full store catalog to existing and new
+development profiles, while keeping that inventory in a separate storage key
+from production profiles.
+
 ## Android app updates
 
 The Android loading screen checks `wild-paw/data/app_manifest.json` before
