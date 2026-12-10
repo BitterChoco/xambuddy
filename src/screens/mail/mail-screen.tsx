@@ -1,4 +1,5 @@
 import { BackIcon } from "@/components/ui/back-icon";
+import { PixelArtImage } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -8,21 +9,21 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getRemoteAssetSource } from "@/services/assets";
 import {
-    claimMail,
-    deleteMail,
-    deleteReadMails,
-    markAllMailRead,
-    markMailRead,
-    useMailbox,
-    type ClaimedTotals,
-    type MailMessage,
+  claimMail,
+  deleteMail,
+  deleteReadMails,
+  markAllMailRead,
+  markMailRead,
+  useMailbox,
+  type ClaimedTotals,
+  type MailMessage,
 } from "@/services/mailbox";
 
 const mailBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 const mailIcon = getRemoteAssetSource("game/icons/email_1.png");
 const trashIcon = getRemoteAssetSource("game/icons/trash_1.png");
 const rewardIcons = {
-  coin: getRemoteAssetSource("game/icons/coins_1.png"),
+  coin: getRemoteAssetSource("game/icons/coin_1.png"),
   exp: getRemoteAssetSource("game/icons/xp_1.png"),
   diamond: getRemoteAssetSource("game/icons/diamond_1.png"),
 };
@@ -146,6 +147,10 @@ export default function MailScreen() {
             <BackIcon />
           </Pressable>
           <View style={styles.titleGroup}>
+            <PixelArtImage
+              asset="titleBox"
+              style={StyleSheet.absoluteFill}
+            />
             <Text style={styles.eyebrow}>WILD PAW · MESSAGES</Text>
             <Text style={styles.title}>Mailbox</Text>
           </View>
@@ -158,8 +163,16 @@ export default function MailScreen() {
         </View>
 
         <View style={styles.card}>
+          <PixelArtImage
+            asset="panelBorder"
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.tabs}>
             <View style={[styles.tab, styles.activeTab]}>
+              <PixelArtImage
+                asset="selectedTab"
+                style={StyleSheet.absoluteFill}
+              />
               <Text style={[styles.tabText, styles.activeTabText]}>INBOX</Text>
             </View>
             <View style={styles.inboxActions}>
@@ -174,6 +187,10 @@ export default function MailScreen() {
                     styles.actionButtonDisabled,
                 ]}
               >
+                <PixelArtImage
+                  asset="blueButton"
+                  style={StyleSheet.absoluteFill}
+                />
                 <Text style={styles.actionButtonText}>MARK ALL AS READ</Text>
               </Pressable>
               <Pressable
@@ -187,6 +204,10 @@ export default function MailScreen() {
                     styles.actionButtonDisabled,
                 ]}
               >
+                <PixelArtImage
+                  asset="blueButton"
+                  style={StyleSheet.absoluteFill}
+                />
                 <Text style={styles.actionButtonText}>DELETE READ EMAILS</Text>
               </Pressable>
               <View style={styles.inboxCount}>
@@ -254,6 +275,10 @@ export default function MailScreen() {
                           openMail.claimed && styles.claimButtonDone,
                         ]}
                       >
+                        <PixelArtImage
+                          asset="yellowButton"
+                          style={StyleSheet.absoluteFill}
+                        />
                         <Text style={styles.claimButtonText}>
                           {openMail.claimed ? "CLAIMED" : "CLAIM"}
                         </Text>
@@ -311,6 +336,10 @@ export default function MailScreen() {
                         onPress={() => setClaimedSummary(null)}
                         style={styles.claimButton}
                       >
+                        <PixelArtImage
+                          asset="yellowButton"
+                          style={StyleSheet.absoluteFill}
+                        />
                         <Text style={styles.claimButtonText}>OK</Text>
                       </Pressable>
                     </View>
@@ -403,11 +432,11 @@ export default function MailScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#06150f",
+    backgroundColor: "#070e24",
   },
   scrim: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 12, 9, 0.76)",
+    backgroundColor: "rgba(2, 7, 24, 0.68)",
   },
   page: {
     flex: 1,
@@ -426,13 +455,10 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   backButton: {
-    minWidth: 68,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.28)",
-    backgroundColor: "rgba(5, 18, 14, 0.82)",
+    width: 58,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
   },
   backButtonText: {
     color: "#d9f99d",
@@ -442,15 +468,20 @@ const styles = StyleSheet.create({
   },
   titleGroup: {
     flex: 1,
+    position: "relative",
+    minHeight: 46,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   eyebrow: {
-    color: "#a3e635",
+    color: "#c5b5ff",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 2,
   },
   title: {
-    color: "#f0fdf4",
+    color: "#f5f7ff",
     fontSize: 19,
     fontWeight: "900",
     textShadowColor: "rgba(0,0,0,0.75)",
@@ -464,10 +495,10 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     overflow: "hidden",
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    borderRadius: 14,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "rgba(7, 14, 36, 0.96)",
     shadowColor: "#000",
     shadowOpacity: 0.4,
     shadowRadius: 20,
@@ -481,7 +512,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(217, 249, 157, 0.15)",
+    borderBottomColor: "rgba(126, 151, 220, 0.25)",
   },
   tab: {
     minWidth: 100,
@@ -489,20 +520,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignSelf: "stretch",
     paddingHorizontal: 10,
-    borderBottomWidth: 2,
+    minHeight: 42,
+    position: "relative",
+    borderBottomWidth: 0,
     borderBottomColor: "transparent",
   },
-  activeTab: {
-    borderBottomColor: "#a3e635",
-  },
+  activeTab: { borderBottomColor: "transparent" },
   tabText: {
-    color: "#94a3b8",
+    color: "#c0c9e2",
     fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.8,
   },
   activeTabText: {
-    color: "#d9f99d",
+    color: "#fff2ad",
   },
   inboxCount: {
     paddingHorizontal: 8,
@@ -583,6 +614,8 @@ const styles = StyleSheet.create({
   },
   inboxActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   actionButton: {
+    position: "relative",
+    overflow: "hidden",
     paddingHorizontal: 8,
     height: 26,
     alignItems: "center",
@@ -590,7 +623,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: "rgba(163, 230, 53, 0.4)",
-    backgroundColor: "rgba(163, 230, 53, 0.12)",
+    backgroundColor: "transparent",
   },
   actionButtonDisabled: { opacity: 0.35 },
   actionButtonText: {
@@ -640,11 +673,13 @@ const styles = StyleSheet.create({
   rewardIcon: { width: 26, height: 26 },
   rewardAmount: { color: "#fff", fontSize: 15, fontWeight: "900" },
   claimButton: {
+    position: "relative",
+    overflow: "hidden",
     alignSelf: "flex-start",
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: "#a3e635",
+    backgroundColor: "transparent",
   },
   claimButtonDone: { backgroundColor: "rgba(148, 163, 184, 0.35)" },
   claimButtonText: {

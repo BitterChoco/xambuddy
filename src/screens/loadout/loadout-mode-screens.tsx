@@ -1,4 +1,5 @@
 import { BackIcon } from "@/components/ui/back-icon";
+import { PixelArtImage } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { getRemoteAssetSource } from "@/services/assets";
 import { Image } from "expo-image";
@@ -57,6 +58,10 @@ function ModeOptionCard({
         pressed && !disabled && styles.modeOptionCardPressed,
       ]}
     >
+      <PixelArtImage
+        asset={index === "01" ? "selectedItemCard" : "itemCard"}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.modeOptionTopRow}>
         <View
           style={[
@@ -88,6 +93,10 @@ function ModeOptionCard({
           disabled && styles.modeOptionActionDisabled,
         ]}
       >
+        <PixelArtImage
+          asset={index === "01" ? "yellowButton" : "blueButton"}
+          style={StyleSheet.absoluteFill}
+        />
         <Text
           style={[
             styles.modeOptionActionText,
@@ -149,6 +158,10 @@ export function LoadoutModeScreens({
             <BackIcon />
           </Pressable>
           <View style={styles.titleGroup}>
+            <PixelArtImage
+              asset="titleBox"
+              style={StyleSheet.absoluteFill}
+            />
             <Text style={styles.playEyebrow}>WILD PAW · PLAY</Text>
             <Text style={styles.pageTitle}>
               {screen === "play" ? "Select Mode" : "Online Match"}
@@ -164,6 +177,10 @@ export function LoadoutModeScreens({
           )}
         </View>
         <View style={[styles.playSelectionCard, styles.contentCardExpanded]}>
+          <PixelArtImage
+            asset="panelBorder"
+            style={StyleSheet.absoluteFill}
+          />
           {(screen === "play" || multiplayerView === "choice") && (
             <View style={styles.modeSectionHeading}>
               <Text style={styles.modeSectionTitle}>
@@ -217,12 +234,20 @@ export function LoadoutModeScreens({
                       onPress={() => onMultiplayerViewChange("choice")}
                       style={styles.multiplayerBackButton}
                     >
+                      <PixelArtImage
+                        asset="blueButton"
+                        style={StyleSheet.absoluteFill}
+                      />
                       <Text style={styles.multiplayerBackButtonText}>
                         ‹  HOST / JOIN
                       </Text>
                     </Pressable>
                   </View>
                   <View style={styles.multiplayerFormCard}>
+                    <PixelArtImage
+                      asset="panelBorder"
+                      style={StyleSheet.absoluteFill}
+                    />
                     <View style={styles.formBadge}>
                       <Text style={styles.formBadgeText}>HOST A MATCH</Text>
                     </View>
@@ -260,6 +285,10 @@ export function LoadoutModeScreens({
                           styles.formButtonPressed,
                       ]}
                     >
+                      <PixelArtImage
+                        asset="yellowButton"
+                        style={StyleSheet.absoluteFill}
+                      />
                       <Text style={styles.formPrimaryButtonText}>
                         {isStartingHost
                           ? "STARTING LOBBY…"
@@ -283,12 +312,20 @@ export function LoadoutModeScreens({
                       onPress={() => onMultiplayerViewChange("choice")}
                       style={styles.multiplayerBackButton}
                     >
+                      <PixelArtImage
+                        asset="blueButton"
+                        style={StyleSheet.absoluteFill}
+                      />
                       <Text style={styles.multiplayerBackButtonText}>
                         ‹  HOST / JOIN
                       </Text>
                     </Pressable>
                   </View>
                   <View style={styles.multiplayerFormCard}>
+                    <PixelArtImage
+                      asset="panelBorder"
+                      style={StyleSheet.absoluteFill}
+                    />
                     <View style={styles.formBadge}>
                       <Text style={styles.formBadgeText}>JOIN A MATCH</Text>
                     </View>
@@ -322,6 +359,10 @@ export function LoadoutModeScreens({
                         pressed && !isConnecting && styles.formButtonPressed,
                       ]}
                     >
+                      <PixelArtImage
+                        asset="yellowButton"
+                        style={StyleSheet.absoluteFill}
+                      />
                       <Text style={styles.formPrimaryButtonText}>
                         {isConnecting ? "JOINING ROOM…" : "JOIN ROOM"}
                       </Text>
@@ -363,19 +404,21 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   backButton: {
-    minWidth: 42,
-    minHeight: 40,
+    width: 58,
+    height: 54,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.28)",
-    backgroundColor: "rgba(5, 18, 14, 0.82)",
   },
-  titleGroup: { flex: 1 },
+  titleGroup: {
+    flex: 1,
+    position: "relative",
+    minHeight: 46,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   pageTitle: {
-    color: "#f0fdf4",
+    color: "#f5f7ff",
     fontSize: 19,
     fontWeight: "900",
     textShadowColor: "rgba(0,0,0,0.75)",
@@ -386,10 +429,10 @@ const styles = StyleSheet.create({
   playSelectionCard: {
     width: "100%",
     padding: 12,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    borderRadius: 14,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "rgba(7, 14, 36, 0.96)",
     overflow: "hidden",
     shadowColor: "#000",
     shadowOpacity: 0.4,
@@ -399,7 +442,7 @@ const styles = StyleSheet.create({
   },
   contentCardExpanded: { flex: 1 },
   playEyebrow: {
-    color: "#a3e635",
+    color: "#c5b5ff",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 2,
@@ -410,10 +453,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: "rgba(163, 230, 53, 0.15)",
+    backgroundColor: "rgba(250, 204, 21, 0.15)",
   },
   modeSectionTitle: {
-    color: "#bef264",
+    color: "#ffdc62",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1.2,
@@ -432,6 +475,8 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   modeOptionCard: {
+    position: "relative",
+    overflow: "hidden",
     flex: 1,
     minWidth: 0,
     minHeight: 142,
@@ -439,13 +484,13 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.2)",
-    backgroundColor: "rgba(15, 35, 25, 0.94)",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   modeOptionCardFeatured: {
-    borderWidth: 1.5,
-    borderColor: "rgba(163, 230, 53, 0.72)",
-    backgroundColor: "rgba(48, 75, 35, 0.75)",
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   modeOptionCardDisabled: { opacity: 0.56 },
   modeOptionCardPressed: { transform: [{ scale: 0.97 }] },
@@ -485,37 +530,41 @@ const styles = StyleSheet.create({
   },
   modeOptionCopy: { flex: 1, justifyContent: "center", paddingVertical: 8 },
   modeOptionTitle: {
-    color: "#f0fdf4",
+    color: "#f5f7ff",
     fontSize: 14,
     fontWeight: "900",
   },
   modeOptionDescription: {
     marginTop: 4,
-    color: "#b5c8bc",
+    color: "#c0c9e2",
     fontSize: 9,
     lineHeight: 13,
   },
   modeOptionAction: {
+    position: "relative",
+    overflow: "hidden",
+    alignSelf: "flex-start",
+    width: 96,
     minHeight: 30,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.24)",
-    backgroundColor: "rgba(4, 17, 13, 0.65)",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   modeOptionActionFeatured: {
-    borderColor: "#a3e635",
-    backgroundColor: "#a3e635",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
-  modeOptionActionDisabled: { backgroundColor: "rgba(4, 17, 13, 0.35)" },
+  modeOptionActionDisabled: { backgroundColor: "transparent" },
   modeOptionActionText: {
-    color: "#d9f99d",
+    color: "#eaf0ff",
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 0.8,
   },
-  modeOptionActionTextFeatured: { color: "#14220b" },
+  modeOptionActionTextFeatured: { color: "#241b05" },
   multiplayerPanel: {
     flex: 1,
     width: "100%",
@@ -525,29 +574,32 @@ const styles = StyleSheet.create({
   },
   multiplayerNavRow: { flexDirection: "row", justifyContent: "flex-start" },
   multiplayerBackButton: {
+    position: "relative",
+    overflow: "hidden",
     minHeight: 30,
     justifyContent: "center",
     paddingHorizontal: 9,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.28)",
-    backgroundColor: "rgba(5, 18, 14, 0.82)",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   multiplayerBackButtonText: {
-    color: "#d9f99d",
+    color: "#edf2ff",
     fontSize: 9,
     fontWeight: "900",
     textTransform: "uppercase",
     letterSpacing: 0.8,
   },
   multiplayerFormCard: {
+    position: "relative",
     flex: 1,
     width: "100%",
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(163, 230, 53, 0.35)",
-    backgroundColor: "rgba(15, 35, 25, 0.94)",
+    borderColor: "transparent",
+    backgroundColor: "rgba(7, 14, 36, 0.96)",
     gap: 9,
   },
   formBadge: {
@@ -588,18 +640,20 @@ const styles = StyleSheet.create({
   helperText: { color: "#cbd5e1", fontSize: 11, lineHeight: 16 },
   feedbackText: { color: "#bef264", fontSize: 10, fontWeight: "700" },
   formPrimaryButton: {
+    position: "relative",
+    overflow: "hidden",
     minHeight: 38,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: "#a3e635",
+    backgroundColor: "transparent",
   },
   formPrimaryButtonDisabled: { opacity: 0.55 },
   formButtonPressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   formPrimaryButtonText: {
-    color: "#14220b",
+    color: "#241b05",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 0.7,

@@ -1,4 +1,5 @@
 import { BackIcon } from "@/components/ui/back-icon";
+import { PixelArtImage } from "@/components/ui/pixel-ui";
 import { NewBadge } from "@/components/ui/new-badge";
 import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
@@ -182,6 +183,10 @@ export default function ProfileScreen() {
             <BackIcon />
           </Pressable>
           <View style={styles.titleGroup}>
+            <PixelArtImage
+              asset="titleBox"
+              style={StyleSheet.absoluteFill}
+            />
             <Text style={styles.eyebrow}>WILD PAW · PLAYER</Text>
             <Text style={styles.title}>Profile</Text>
           </View>
@@ -203,6 +208,10 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.card}>
+          <PixelArtImage
+            asset="panelBorder"
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.cardHeader}>
             <View>
               <Text style={styles.cardKicker}>PLAYER PROFILE</Text>
@@ -304,6 +313,10 @@ export default function ProfileScreen() {
                     profileTab === tab.id && styles.activeTab,
                   ]}
                 >
+                  <PixelArtImage
+                    asset={profileTab === tab.id ? "selectedTab" : "tab"}
+                    style={StyleSheet.absoluteFill}
+                  />
                   <Text style={styles.tabIcon}>{tab.icon}</Text>
                   <Text
                     style={[
@@ -339,6 +352,10 @@ export default function ProfileScreen() {
                           selected && styles.optionCardSelected,
                         ]}
                       >
+                        <PixelArtImage
+                          asset={selected ? "selectedItemCard" : "itemCard"}
+                          style={StyleSheet.absoluteFill}
+                        />
                         {isNew("picture", picture.id) && <NewBadge />}
                         <View
                           style={[
@@ -384,6 +401,10 @@ export default function ProfileScreen() {
                             selected && styles.optionCardSelected,
                           ]}
                         >
+                          <PixelArtImage
+                            asset={selected ? "selectedItemCard" : "itemCard"}
+                            style={StyleSheet.absoluteFill}
+                          />
                           {isNew("border", border.id) && <NewBadge />}
                           <View
                             style={[
@@ -424,10 +445,10 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#06150f" },
+  safeArea: { flex: 1, backgroundColor: "#070e24" },
   scrim: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 12, 9, 0.76)",
+    backgroundColor: "rgba(2, 7, 24, 0.68)",
   },
   page: {
     flex: 1,
@@ -446,13 +467,10 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   backButton: {
-    minWidth: 68,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.28)",
-    backgroundColor: "rgba(5, 18, 14, 0.82)",
+    width: 58,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
   },
   backButtonText: {
     color: "#d9f99d",
@@ -460,15 +478,22 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.8,
   },
-  titleGroup: { flex: 1 },
+  titleGroup: {
+    flex: 1,
+    position: "relative",
+    minHeight: 46,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   eyebrow: {
-    color: "#a3e635",
+    color: "#c5b5ff",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 2,
   },
   title: {
-    color: "#f0fdf4",
+    color: "#f5f7ff",
     fontSize: 19,
     fontWeight: "900",
     textShadowColor: "rgba(0,0,0,0.75)",
@@ -487,10 +512,10 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     overflow: "hidden",
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    borderRadius: 14,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "rgba(7, 14, 36, 0.96)",
     shadowColor: "#000",
     shadowOpacity: 0.4,
     shadowRadius: 20,
@@ -621,19 +646,21 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", gap: 8 },
   tab: {
     flex: 1,
+    maxWidth: 210,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 7,
-    minHeight: 38,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: "rgba(148, 163, 184, 0.28)",
-    backgroundColor: "rgba(8, 24, 19, 0.78)",
+    minHeight: 42,
+    position: "relative",
+    borderRadius: 0,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   activeTab: {
-    backgroundColor: "rgba(21, 128, 61, 0.32)",
-    borderColor: "#4ade80",
+    backgroundColor: "transparent",
+    borderColor: "transparent",
   },
   tabIcon: { color: "#a7f3d0", fontSize: 15, fontWeight: "900" },
   tabText: {

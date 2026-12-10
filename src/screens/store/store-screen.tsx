@@ -3,74 +3,79 @@
  */
 
 import { BackIcon } from "@/components/ui/back-icon";
+import {
+  PixelArtImage,
+  PixelPanelFrame,
+  PixelTitleBox,
+} from "@/components/ui/pixel-ui";
 import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
-    awardCoins,
-    getCoinBalance,
-    spendCoins,
-    subscribeToCoinBalance,
+  awardCoins,
+  getCoinBalance,
+  spendCoins,
+  subscribeToCoinBalance,
 } from "@/constants/coin-wallet";
-import {
-    awardDiamonds,
-    getDiamondBalance,
-    spendDiamonds,
-    subscribeToDiamondBalance,
-} from "@/constants/diamond-wallet";
 import { GRANT_ALL_STORE_ITEMS } from "@/constants/development-config";
 import {
-    DEFAULT_HERO_ID,
-    getHeroImage,
-    getRarityCardImage,
-    getSkinImage,
-    HEROES,
-    ITEM_RARITIES,
-    PROFILE_BORDERS,
-    PROFILE_PICTURE_CHOICES,
-    type BundledImage,
-    type ItemRarity,
+  awardDiamonds,
+  getDiamondBalance,
+  spendDiamonds,
+  subscribeToDiamondBalance,
+} from "@/constants/diamond-wallet";
+import {
+  DEFAULT_HERO_ID,
+  getHeroImage,
+  getRarityCardImage,
+  getSkinImage,
+  HEROES,
+  ITEM_RARITIES,
+  PROFILE_BORDERS,
+  PROFILE_PICTURE_CHOICES,
+  type BundledImage,
+  type ItemRarity,
 } from "@/constants/game-catalog";
 import {
-    getPlayerLevelProgress,
-    getPlayerXp,
-    subscribeToPlayerXp,
+  getPlayerLevelProgress,
+  getPlayerXp,
+  subscribeToPlayerXp,
 } from "@/constants/player-experience";
 import {
-    DEFAULT_PLAYER_INVENTORY,
-    loadPlayerInventory,
-    savePlayerInventory,
-    type PlayerInventory,
+  DEFAULT_PLAYER_INVENTORY,
+  loadPlayerInventory,
+  savePlayerInventory,
+  type PlayerInventory,
 } from "@/constants/player-inventory";
 import {
-    getBuddyPricing,
-    getHeroPricing,
-    getOrbPricing,
-    getProfileBorderPricing,
-    getProfilePicturePricing,
-    getSkinPricing,
-    getWeaponPricing,
-    type StoreCurrency,
+  getBuddyPricing,
+  getHeroPricing,
+  getOrbPricing,
+  getProfileBorderPricing,
+  getProfilePicturePricing,
+  getSkinPricing,
+  getWeaponPricing,
+  type StoreCurrency,
 } from "@/constants/store-pricing";
 import {
-    BUDDIES,
-    getBuddyBonusSummary,
+  BUDDIES,
+  getBuddyBonusSummary,
 } from "@/game/character/buddy/buddy-catalog";
 import {
-    DEFAULT_ORB_SKIN_ID,
-    getOrbRarityColor,
-    ORB_SKINS,
+  DEFAULT_ORB_SKIN_ID,
+  getOrbRarityColor,
+  ORB_SKINS,
 } from "@/game/character/orb/orb-catalog";
 import {
   getWeaponBonusSummary,
@@ -80,7 +85,7 @@ import { getRemoteAssetSource } from "@/services/assets";
 
 const backdrop = getRemoteAssetSource("game/functions/background_1.png");
 const storeIcon = getRemoteAssetSource("game/icons/shop_1.png");
-const coinIcon = getRemoteAssetSource("game/icons/coins_1.png");
+const coinIcon = getRemoteAssetSource("game/icons/coin_1.png");
 const diamondIcon = getRemoteAssetSource("game/icons/diamond_1.png");
 
 type StoreTab =
@@ -455,10 +460,10 @@ export default function StoreScreen() {
           >
             <BackIcon />
           </Pressable>
-          <View style={styles.titleGroup}>
+          <PixelTitleBox style={styles.titleGroup}>
             <Text style={styles.eyebrow}>WILD PAW · MARKET</Text>
             <Text style={styles.title}>Store</Text>
-          </View>
+          </PixelTitleBox>
           <Image
             source={storeIcon}
             style={styles.headerIcon}
@@ -491,7 +496,7 @@ export default function StoreScreen() {
           </View>
         </View>
 
-        <View style={styles.card}>
+        <PixelPanelFrame style={styles.card}>
           <View style={styles.tabs}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {tabLabels.map((entry) => (
@@ -506,6 +511,10 @@ export default function StoreScreen() {
                   }}
                   style={[styles.tab, tab === entry.id && styles.activeTab]}
                 >
+                  <PixelArtImage
+                    asset={tab === entry.id ? "selectedTab" : "tab"}
+                    style={StyleSheet.absoluteFill}
+                  />
                   <Text
                     style={[
                       styles.tabText,
@@ -536,6 +545,10 @@ export default function StoreScreen() {
                     onPress={() => setRarity(value as RarityFilter)}
                     style={[styles.chip, selected && styles.selectedChip]}
                   >
+                    <PixelArtImage
+                      asset={selected ? "yellowButton" : "blueButton"}
+                      style={StyleSheet.absoluteFill}
+                    />
                     <Text
                       style={[
                         styles.chipText,
@@ -567,6 +580,14 @@ export default function StoreScreen() {
                           heroFilter === hero.id && styles.selectedChip,
                         ]}
                       >
+                        <PixelArtImage
+                          asset={
+                            heroFilter === hero.id
+                              ? "yellowButton"
+                              : "blueButton"
+                          }
+                          style={StyleSheet.absoluteFill}
+                        />
                         <Text
                           style={[
                             styles.chipText,
@@ -590,6 +611,10 @@ export default function StoreScreen() {
               onPress={() => setOwnedOnly((value) => !value)}
               style={[styles.chip, ownedOnly && styles.selectedChip]}
             >
+              <PixelArtImage
+                asset={ownedOnly ? "yellowButton" : "blueButton"}
+                style={StyleSheet.absoluteFill}
+              />
               <Text
                 style={[styles.chipText, ownedOnly && styles.selectedChipText]}
               >
@@ -597,6 +622,10 @@ export default function StoreScreen() {
               </Text>
             </Pressable>
             <Pressable onPress={cycleSort} style={styles.sortButton}>
+              <PixelArtImage
+                asset="blueButton"
+                style={StyleSheet.absoluteFill}
+              />
               <Text style={styles.sortText}>
                 {sortOrder === "featured"
                   ? "FEATURED"
@@ -651,6 +680,10 @@ export default function StoreScreen() {
                             style={styles.itemCardBackground}
                             contentFit="fill"
                             pointerEvents="none"
+                          />
+                          <PixelArtImage
+                            asset={selected ? "selectedItemCard" : "itemCard"}
+                            style={StyleSheet.absoluteFill}
                           />
                           {!item.owned && item.price.discountPercent > 0 && (
                             <View pointerEvents="none" style={styles.saleBadge}>
@@ -716,7 +749,7 @@ export default function StoreScreen() {
                 )}
               </View>
 
-              <View
+              <PixelPanelFrame
                 style={[
                   styles.detailPane,
                   isCompact && styles.detailPaneCompact,
@@ -860,6 +893,10 @@ export default function StoreScreen() {
                               styles.disabledButton,
                           ]}
                         >
+                          <PixelArtImage
+                            asset="yellowButton"
+                            style={StyleSheet.absoluteFill}
+                          />
                           <Text style={styles.buyButtonText}>
                             {purchasingItem === selectedItem.id
                               ? "BUYING…"
@@ -878,20 +915,20 @@ export default function StoreScreen() {
                     No items in this category.
                   </Text>
                 )}
-              </View>
+              </PixelPanelFrame>
             </View>
           )}
-        </View>
+        </PixelPanelFrame>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#06150f" },
+  safeArea: { flex: 1, backgroundColor: "#070e24" },
   scrim: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 12, 9, 0.76)",
+    backgroundColor: "rgba(2, 7, 24, 0.68)",
   },
   page: {
     flex: 1,
@@ -910,13 +947,10 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   backButton: {
-    minWidth: 68,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.28)",
-    backgroundColor: "rgba(5, 18, 14, 0.82)",
+    width: 58,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
   },
   backButtonText: {
     color: "#d9f99d",
@@ -926,13 +960,13 @@ const styles = StyleSheet.create({
   },
   titleGroup: { flex: 1 },
   eyebrow: {
-    color: "#a3e635",
+    color: "#d8ccff",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1.6,
   },
   title: {
-    color: "#f0fdf4",
+    color: "#f5f7ff",
     fontSize: 19,
     fontWeight: "900",
     textShadowColor: "rgba(0,0,0,0.75)",
@@ -948,8 +982,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(5, 18, 14, 0.9)",
+    borderColor: "rgba(126, 151, 220, 0.42)",
+    backgroundColor: "rgba(8, 15, 39, 0.94)",
   },
   currencyBalances: { flexDirection: "row", alignItems: "center", gap: 6 },
   diamondBalanceBadge: { borderColor: "rgba(103, 232, 249, 0.55)" },
@@ -958,10 +992,10 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     overflow: "hidden",
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    borderRadius: 14,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "rgba(7, 14, 36, 0.96)",
     shadowColor: "#000",
     shadowOpacity: 0.4,
     shadowRadius: 20,
@@ -972,24 +1006,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     paddingHorizontal: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(217, 249, 157, 0.15)",
+    borderBottomColor: "rgba(126, 151, 220, 0.25)",
   },
   tab: {
     minWidth: 72,
+    minHeight: 42,
     alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+    overflow: "hidden",
     paddingHorizontal: 10,
     paddingVertical: 9,
-    borderBottomWidth: 2,
+    borderBottomWidth: 0,
     borderBottomColor: "transparent",
   },
-  activeTab: { borderBottomColor: "#a3e635" },
+  activeTab: { borderBottomColor: "transparent" },
   tabText: {
-    color: "#94a3b8",
+    color: "#c0c9e2",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 0.6,
   },
-  activeTabText: { color: "#d9f99d" },
+  activeTabText: { color: "#fff2ad" },
   toolbar: {
     minHeight: 42,
     flexDirection: "row",
@@ -1001,36 +1039,40 @@ const styles = StyleSheet.create({
   },
   filterList: { alignItems: "center", gap: 5, paddingRight: 4 },
   chip: {
+    position: "relative",
+    overflow: "hidden",
     minHeight: 26,
     justifyContent: "center",
     paddingHorizontal: 9,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.2)",
-    backgroundColor: "rgba(5, 18, 14, 0.82)",
+    borderColor: "transparent",
+    backgroundColor: "rgba(8, 15, 39, 0.94)",
   },
   selectedChip: {
-    borderColor: "rgba(163, 230, 53, 0.75)",
-    backgroundColor: "rgba(163, 230, 53, 0.15)",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
-  chipText: { color: "#b6c8bc", fontSize: 8, fontWeight: "900" },
-  selectedChipText: { color: "#d9f99d" },
+  chipText: { color: "#d0d8ed", fontSize: 8, fontWeight: "900" },
+  selectedChipText: { color: "#1a1b28" },
   sortButton: {
+    position: "relative",
+    overflow: "hidden",
     minHeight: 26,
     justifyContent: "center",
     paddingHorizontal: 8,
     borderRadius: 8,
-    backgroundColor: "rgba(163, 230, 53, 0.12)",
+    backgroundColor: "transparent",
   },
-  sortText: { color: "#d9f99d", fontSize: 8, fontWeight: "900" },
+  sortText: { color: "#eaf0ff", fontSize: 8, fontWeight: "900" },
   message: {
     paddingHorizontal: 12,
     paddingVertical: 5,
-    color: "#bef264",
+    color: "#f8dc65",
     fontSize: 10,
     fontWeight: "700",
   },
-  storeBody: { flex: 1, flexDirection: "row", gap: 10, padding: 10 },
+  storeBody: { flex: 1, flexDirection: "row", gap: 10, padding: 14 },
   storeBodyCompact: { flexDirection: "column-reverse" },
   catalogPane: { flex: 1.5, minHeight: 0 },
   catalogGrid: {
@@ -1045,6 +1087,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   itemCard: {
+    position: "relative",
     width: "22%",
     maxWidth: 100,
     height: 98,
@@ -1052,13 +1095,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     padding: 0,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.2)",
-    backgroundColor: "rgba(15, 35, 25, 0.94)",
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "rgba(8, 15, 39, 0.94)",
   },
   itemCardSelected: {
-    borderColor: "#a3e635",
-    borderWidth: 2,
+    borderColor: "transparent",
   },
   itemCardBackground: { ...StyleSheet.absoluteFill, opacity: 0.55 },
   itemCardArtwork: {
@@ -1127,8 +1169,8 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(163, 230, 53, 0.28)",
-    backgroundColor: "rgba(15, 35, 25, 0.86)",
+    borderColor: "transparent",
+    backgroundColor: "rgba(13, 19, 53, 0.9)",
   },
   detailPaneCompact: {
     width: "100%",
@@ -1229,23 +1271,27 @@ const styles = StyleSheet.create({
   detailPriceIcon: { width: 16, height: 16 },
   detailPrice: {
     marginTop: 8,
-    color: "#bef264",
+    color: "#ffda54",
     fontSize: 11,
     fontWeight: "900",
   },
   buyButton: {
-    minHeight: 36,
-    alignSelf: "stretch",
+    position: "relative",
+    overflow: "hidden",
+    minHeight: 40,
+    minWidth: 140,
+    maxWidth: "100%",
+    alignSelf: "center",
     alignItems: "center",
     justifyContent: "center",
     marginTop: 9,
     paddingHorizontal: 10,
     borderRadius: 10,
-    backgroundColor: "#a3e635",
+    backgroundColor: "transparent",
   },
   disabledButton: { opacity: 0.5 },
   buyButtonText: {
-    color: "#14220b",
+    color: "#231b05",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.5,

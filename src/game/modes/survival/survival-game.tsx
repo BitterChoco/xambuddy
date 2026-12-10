@@ -1991,6 +1991,11 @@ export function SurvivalGame({
     "loading" | "success" | "error" | null
   >(null);
   const [isFireHeld, setIsFireHeld] = useState(false);
+  const [fireAimJoystick, setFireAimJoystick] = useState({
+    x: 0,
+    y: 0,
+    active: false,
+  });
   const [autoFireEnabled, setAutoFireEnabled] = useState(true);
   const [ghostAnimationTime, setGhostAnimationTime] = useState(0);
   const [autoAimTargetId, setAutoAimTargetId] = useState<number | null>(null);
@@ -2760,6 +2765,7 @@ export function SurvivalGame({
   };
   const movementRef = useRef<Vector>({ x: 0, y: 0 });
   const lastJoystickVisualUpdateRef = useRef(0);
+  const lastFireAimVisualUpdateRef = useRef(0);
   const aimRef = useRef<Vector>({ x: 1, y: 0 });
   const autoFireTargetRef = useRef<Vector | null>(null);
   const autoAimTargetIdRef = useRef<number | null>(null);
@@ -4127,7 +4133,8 @@ export function SurvivalGame({
     if (
       autoAimTarget &&
       selectedWeaponRef.current === "gun" &&
-      selectedTowerSlotRef.current === null
+      selectedTowerSlotRef.current === null &&
+      !isFireHeld
     ) {
       const direction = normalize({
         x: autoAimTarget.x - localPlayer.x,
@@ -6019,7 +6026,21 @@ export function SurvivalGame({
     () => undefined,
   );
   const updateFireAim = (deltaX: number, deltaY: number) => {
-    if (Math.hypot(deltaX, deltaY) > 2) {
+    const distance = Math.hypot(deltaX, deltaY);
+    if (distance > 0) {
+      const now = Date.now();
+      if (now - lastFireAimVisualUpdateRef.current >= 1000 / 30) {
+        lastFireAimVisualUpdateRef.current = now;
+        const scale = Math.min(15 / distance, 1);
+        setFireAimJoystick((current) => ({
+          ...current,
+          x: deltaX * scale,
+          y: deltaY * scale,
+          active: true,
+        }));
+      }
+    }
+    if (distance > 2) {
       const direction = normalize({ x: deltaX, y: deltaY });
       aimRef.current = direction;
       setAimDirection(direction);
@@ -6111,6 +6132,7 @@ export function SurvivalGame({
         setIsFireHeld(false);
         return;
       }
+      setFireAimJoystick({ x: 0, y: 0, active: true });
       if (selectedWeaponRef.current === "grenade") {
         setIsFireHeld(false);
         grenadeAimOriginRef.current = {
@@ -6137,12 +6159,14 @@ export function SurvivalGame({
       isOverGrenadeCancel,
       setIsFireHeld,
       setGrenadeAim,
+      setFireAimJoystick,
       towerActionActive,
     ],
   );
 
   const finishFireAim = useCallback(
     (event: { absoluteX: number; absoluteY: number }) => {
+      setFireAimJoystick({ x: 0, y: 0, active: false });
       if (towerActionActive) {
         setIsFireHeld(false);
         return;
@@ -6181,6 +6205,7 @@ export function SurvivalGame({
       setIsFireHeld,
       setSelectedTowerSlot,
       setGrenadeAim,
+      setFireAimJoystick,
       towerActionActive,
     ],
   );
@@ -7872,6 +7897,7 @@ export function SurvivalGame({
           }
           player={localPlayer}
           joystick={joystick}
+          fireAimJoystick={fireAimJoystick}
           selectedWeapon={selectedWeapon}
           equippedTowerIds={localPlayer.equippedTowerIds}
           placedTowerSlots={placedTowerSlots}
@@ -9719,15 +9745,15 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
   },
-  actionTopRow: {
-    ...StyleSheet.absoluteFill,
-  },
-  fireButtonFrame: {
+  fireAimJoystickFrame: {
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
     width: 84,
     height: 84,
+  },
+  actionTopRow: {
+    ...StyleSheet.absoluteFill,
   },
   actionButtonFrame: {
     position: "absolute",
@@ -9741,27 +9767,42 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  fireButton: {
+  fireAimJoystickPad: {
     position: "relative",
     width: 84,
     height: 84,
+    borderRadius: 999,
+    backgroundColor: "rgba(15, 23, 42, 0.72)",
+    borderWidth: 2,
+    borderColor: "#fca5a5",
     justifyContent: "center",
     alignItems: "center",
   },
-  fireButtonBackgroundIcon: {
-    opacity: 0.55,
+  fireAimJoystickStick: {
     position: "absolute",
-    width: "70%",
-    height: "70%",
-    alignSelf: "center",
+    width: 54,
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: "#fecaca",
+  },
+  fireAimJoystickActive: {
+    backgroundColor: "rgba(127, 29, 29, 0.82)",
+    borderColor: "#fecaca",
+  },
+  fireAimJoystickIcon: {
+    position: "absolute",
+    width: 34,
+    height: 34,
     zIndex: 1,
   },
-  fireButtonLabel: {
-    zIndex: 1,
+  fireAimJoystickLabel: {
+    zIndex: 2,
+    position: "absolute",
+    bottom: 3,
+    fontSize: 9,
+    lineHeight: 10,
     textShadowColor: "rgba(0, 0, 0, 0.8)",
     textShadowRadius: 3,
-    position: "absolute",
-    alignSelf: "center",
   },
   buttonText: {
     color: "#fff",

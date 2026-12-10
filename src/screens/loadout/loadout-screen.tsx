@@ -12,8 +12,8 @@ import type { ItemKind } from "@/constants/new-items";
 import type { PlayerInventory } from "@/constants/player-inventory";
 import { getBuddy } from "@/game/character/buddy/buddy-catalog";
 import { getOrbSkin } from "@/game/character/orb/orb-catalog";
-import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
 import type { TowerId } from "@/game/character/tower/tower-catalog";
+import type { WeaponId } from "@/game/character/weapon/weapon-catalog";
 import {
   HeroSelectionScreen,
   type HeroSelectionTab,
@@ -83,7 +83,7 @@ type LoadoutScreenProps = {
 };
 
 const menuBackground = getRemoteAssetSource("game/functions/background_1.png");
-const coinImage = getRemoteAssetSource("game/icons/coins_1.png");
+const coinImage = getRemoteAssetSource("game/icons/coin_1.png");
 const diamondImage = getRemoteAssetSource("game/icons/diamond_1.png");
 const shopImage = getRemoteAssetSource("game/icons/shop_1.png");
 const calendarImage = getRemoteAssetSource("game/icons/calendar_1.png");

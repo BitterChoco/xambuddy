@@ -1,5 +1,6 @@
 import { ControlLayoutEditor } from "@/components/control-layout-editor";
 import { BackIcon } from "@/components/ui/back-icon";
+import { PixelArtImage } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import Slider from "@react-native-community/slider";
 import * as Application from "expo-application";
@@ -114,6 +115,10 @@ export default function SettingsScreen() {
             <BackIcon />
           </Pressable>
           <View style={styles.titleGroup}>
+            <PixelArtImage
+              asset="titleBox"
+              style={StyleSheet.absoluteFill}
+            />
             <Text style={styles.eyebrow}>WILD PAW · PREFERENCES</Text>
             <Text style={styles.title}>Settings</Text>
           </View>
@@ -126,6 +131,10 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.card}>
+          <PixelArtImage
+            asset="panelBorder"
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.tabs}>
             <Pressable
               accessibilityRole="tab"
@@ -137,6 +146,10 @@ export default function SettingsScreen() {
                 activeTab === "general" && styles.tabButtonSelected,
               ]}
             >
+              <PixelArtImage
+                asset={activeTab === "general" ? "selectedTab" : "tab"}
+                style={StyleSheet.absoluteFill}
+              />
               <Image
                 source={generalTabIcon}
                 style={styles.tabIcon}
@@ -154,6 +167,10 @@ export default function SettingsScreen() {
                 activeTab === "audio" && styles.tabButtonSelected,
               ]}
             >
+              <PixelArtImage
+                asset={activeTab === "audio" ? "selectedTab" : "tab"}
+                style={StyleSheet.absoluteFill}
+              />
               <Image
                 source={audioTabIcon}
                 style={styles.tabIcon}
@@ -171,6 +188,10 @@ export default function SettingsScreen() {
                 activeTab === "controls" && styles.tabButtonSelected,
               ]}
             >
+              <PixelArtImage
+                asset={activeTab === "controls" ? "selectedTab" : "tab"}
+                style={StyleSheet.absoluteFill}
+              />
               <Image
                 source={controlsTabIcon}
                 style={styles.tabIcon}
@@ -374,11 +395,11 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#06150f",
+    backgroundColor: "#070e24",
   },
   scrim: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 12, 9, 0.76)",
+    backgroundColor: "rgba(2, 7, 24, 0.68)",
   },
   page: {
     flex: 1,
@@ -397,13 +418,10 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   backButton: {
-    minWidth: 68,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.28)",
-    backgroundColor: "rgba(5, 18, 14, 0.82)",
+    width: 58,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
   },
   backButtonText: {
     color: "#d9f99d",
@@ -413,15 +431,20 @@ const styles = StyleSheet.create({
   },
   titleGroup: {
     flex: 1,
+    position: "relative",
+    minHeight: 46,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   eyebrow: {
-    color: "#a3e635",
+    color: "#c5b5ff",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1.6,
   },
   title: {
-    color: "#f0fdf4",
+    color: "#f5f7ff",
     fontSize: 19,
     fontWeight: "900",
     textShadowColor: "rgba(0,0,0,0.75)",
@@ -435,11 +458,12 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     overflow: "hidden",
-    padding: 12,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    paddingHorizontal: 12,
+    paddingBottom: 12,
+    borderRadius: 14,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "rgba(7, 14, 36, 0.96)",
     shadowColor: "#000",
     shadowOpacity: 0.4,
     shadowRadius: 20,
@@ -462,21 +486,24 @@ const styles = StyleSheet.create({
     maxWidth: 620,
     alignSelf: "center",
     flexDirection: "row",
+    justifyContent: "center",
     gap: 8,
     marginBottom: 8,
   },
   tabButton: {
     flex: 1,
+    maxWidth: 190,
     minHeight: 34,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.24)",
-    backgroundColor: "rgba(15, 35, 25, 0.86)",
+    position: "relative",
+    borderRadius: 0,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   tabButtonSelected: {
-    borderColor: "rgba(190, 242, 100, 0.8)",
+    borderColor: "transparent",
     backgroundColor: "rgba(54, 83, 20, 0.72)",
   },
   tabIcon: { width: 26, height: 26 },

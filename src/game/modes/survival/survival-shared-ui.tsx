@@ -22,17 +22,16 @@ import {
   getEnemyFacing,
   isInsideArenaFence,
 } from "@/game/character/enemy/enemy-system";
-import { getWeaponAssets } from "@/game/character/weapon/weapon-catalog";
 import {
   getTowerById,
   type TowerRecord,
 } from "@/game/character/tower/tower-catalog";
+import { getWeaponAssets } from "@/game/character/weapon/weapon-catalog";
 import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import {
   getActiveBuffs,
   type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
-import { getEntityDepthIndex } from "@/game/modes/survival/survival-math";
 import {
   ENTITY_VISUAL_SCALE,
   HIGH_DAMAGE_DURATION,
@@ -40,6 +39,7 @@ import {
   SPEED_BOOST_DURATION,
   getHeroExperienceRequired,
 } from "@/game/modes/survival/survival-config";
+import { getEntityDepthIndex } from "@/game/modes/survival/survival-math";
 import type {
   GameState,
   PlayerState,
@@ -53,8 +53,8 @@ import {
   getEnemySpriteAssetSource,
   getRemoteAssetSource,
 } from "@/services/assets";
-import { memo } from "react";
 import { Image } from "expo-image";
+import { memo } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import {
   GestureDetector,
@@ -76,7 +76,7 @@ const bossBackground = getRemoteAssetSource("game/arena/arena_1.png");
 const playerHudBoxImage = getRemoteAssetSource("game/functions/box_3.png");
 const scoreBoxImage = getRemoteAssetSource("game/functions/box_1.png");
 const enemiesBoxImage = getRemoteAssetSource("game/functions/box_2.png");
-const coinImage = getRemoteAssetSource("game/icons/coins_1.png");
+const coinImage = getRemoteAssetSource("game/icons/coin_1.png");
 const trophyImage = getRemoteAssetSource("game/icons/trophy_1.png");
 const xpImage = getRemoteAssetSource("game/icons/xp_1.png");
 const playIcon = getRemoteAssetSource("game/icons/play_1.png");
@@ -1164,6 +1164,7 @@ export function SurvivalControlPanel({
   revivePanel,
   player,
   joystick,
+  fireAimJoystick,
   selectedWeapon,
   equippedTowerIds,
   placedTowerSlots,
@@ -1189,6 +1190,7 @@ export function SurvivalControlPanel({
   revivePanel: boolean;
   player: PlayerState;
   joystick: { x: number; y: number };
+  fireAimJoystick: { x: number; y: number; active: boolean };
   selectedWeapon: "gun" | "grenade";
   equippedTowerIds: string[];
   placedTowerSlots: number[];
@@ -1258,20 +1260,38 @@ export function SurvivalControlPanel({
               <GestureDetector gesture={gestures.fire}>
                 <View
                   style={[
-                    styles.fireButtonFrame,
+                    styles.fireAimJoystickFrame,
                     controlPositionStyle("fire", 84, 84),
                   ]}
                 >
-                  <View style={styles.fireButton}>
-                    <View style={styles.imageBorder}>
-                      <Image
-                        source={getRemoteAssetSource(
-                          "game/icons/action_button_3.png",
-                        )}
-                        contentFit="fill"
-                        style={styles.weaponBackground}
-                      />
-                    </View>
+                  <View
+                    accessible
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      carriedTower
+                        ? "Aim and place tower"
+                        : selectedWeapon === "gun"
+                          ? "Aim and fire"
+                          : "Aim and throw grenade"
+                    }
+                    style={[
+                      styles.fireAimJoystickPad,
+                      fireAimJoystick.active && styles.fireAimJoystickActive,
+                    ]}
+                  >
+                    <Image
+                      source={getRemoteAssetSource("game/icons/joystick_1.png")}
+                      contentFit="fill"
+                      style={[
+                        styles.fireAimJoystickStick,
+                        {
+                          transform: [
+                            { translateX: fireAimJoystick.x },
+                            { translateY: fireAimJoystick.y },
+                          ],
+                        },
+                      ]}
+                    />
                     <Image
                       pointerEvents="none"
                       source={
@@ -1282,13 +1302,13 @@ export function SurvivalControlPanel({
                             : getRemoteAssetSource("game/icons/bomb_1.png")
                       }
                       contentFit="contain"
-                      style={styles.fireButtonBackgroundIcon}
+                      style={styles.fireAimJoystickIcon}
                     />
                     <Text
                       pointerEvents="none"
                       style={[
                         styles.buttonText,
-                        styles.fireButtonLabel,
+                        styles.fireAimJoystickLabel,
                         !carriedTower &&
                           selectedWeapon === "grenade" &&
                           styles.grenadeFireButtonText,

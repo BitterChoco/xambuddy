@@ -1,5 +1,6 @@
 import EntityShadow from "@/components/ui/entity-shadow";
 import { NewBadge } from "@/components/ui/new-badge";
+import { PixelArtImage } from "@/components/ui/pixel-ui";
 import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { getWeaponAssets, type WeaponId } from "@/game/character/weapon/weapon-catalog";
@@ -270,6 +271,10 @@ export function MainMenuScreen({
             pressed && styles.buttonPressed,
           ]}
         >
+          <PixelArtImage
+            asset="blueButton"
+            style={StyleSheet.absoluteFill}
+          />
           <Text style={styles.heroButtonText}>LOADOUT</Text>
           {hasNewItems && <NewBadge />}
         </Pressable>
@@ -278,12 +283,20 @@ export function MainMenuScreen({
       <View style={styles.playControls}>
         {isModePickerOpen && (
           <View style={styles.modeOptions}>
+            <PixelArtImage
+              asset="panelBorder"
+              style={StyleSheet.absoluteFill}
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: true }}
               disabled
               style={[styles.modeOption, styles.modeOptionDisabled]}
             >
+              <PixelArtImage
+                asset="blueButton"
+                style={StyleSheet.absoluteFill}
+              />
               <Text style={styles.modeOptionText}>Explore</Text>
               <Text style={styles.lockIcon}>🔒</Text>
             </Pressable>
@@ -296,6 +309,10 @@ export function MainMenuScreen({
               }}
               style={[styles.modeOption, styles.modeOptionSelected]}
             >
+              <PixelArtImage
+                asset="yellowButton"
+                style={StyleSheet.absoluteFill}
+              />
               <Text
                 style={[styles.modeOptionText, styles.modeOptionSelectedText]}
               >
@@ -309,6 +326,10 @@ export function MainMenuScreen({
               disabled
               style={[styles.modeOption, styles.modeOptionDisabled]}
             >
+              <PixelArtImage
+                asset="blueButton"
+                style={StyleSheet.absoluteFill}
+              />
               <Text style={styles.modeOptionText}>Adventure</Text>
               <Text style={styles.lockIcon}>🔒</Text>
             </Pressable>
@@ -324,6 +345,10 @@ export function MainMenuScreen({
             pressed && styles.buttonPressed,
           ]}
         >
+          <PixelArtImage
+            asset="blueButton"
+            style={StyleSheet.absoluteFill}
+          />
           <Text style={styles.modeButtonText}>
             {selectedMode.toUpperCase()} {isModePickerOpen ? "⌄" : "⌃"}
           </Text>
@@ -337,6 +362,10 @@ export function MainMenuScreen({
             pressed && styles.buttonPressed,
           ]}
         >
+          <PixelArtImage
+            asset="yellowButton"
+            style={StyleSheet.absoluteFill}
+          />
           <Text style={styles.playButtonText}>PLAY</Text>
         </Pressable>
       </View>
@@ -393,18 +422,20 @@ const styles = StyleSheet.create({
     zIndex: 4,
   },
   heroButton: {
+    position: "relative",
+    overflow: "hidden",
     minWidth: 148,
     minHeight: 42,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.42)",
-    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    borderRadius: 0,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   heroButtonText: {
-    color: "#d9f99d",
+    color: "#edf2ff",
     fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.7,
@@ -418,6 +449,7 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
   modeOptions: {
+    position: "relative",
     zIndex: 61,
     elevation: 61,
     width: 170,
@@ -433,6 +465,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
   },
   modeOption: {
+    position: "relative",
+    overflow: "hidden",
     minHeight: 34,
     flexDirection: "row",
     alignItems: "center",
@@ -440,48 +474,52 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.14)",
-    backgroundColor: "rgba(15, 35, 25, 0.94)",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   modeOptionDisabled: { opacity: 0.58 },
   modeOptionSelected: {
-    borderColor: "rgba(163, 230, 53, 0.75)",
-    backgroundColor: "rgba(163, 230, 53, 0.15)",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   modeOptionText: {
     color: "#cbd5e1",
     fontSize: 11,
     fontWeight: "800",
   },
-  modeOptionSelectedText: { color: "#d9f99d" },
+  modeOptionSelectedText: { color: "#241b05" },
   lockIcon: { fontSize: 11 },
   selectedCheck: { color: "#bef264", fontSize: 13, fontWeight: "900" },
   modeButton: {
+    position: "relative",
+    overflow: "hidden",
     minWidth: 170,
     minHeight: 34,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 9,
     borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   modeButtonText: {
-    color: "#d9f99d",
+    color: "#edf2ff",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.8,
   },
   playButton: {
+    position: "relative",
+    overflow: "hidden",
     width: 170,
     minHeight: 50,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
-    backgroundColor: "#a3e635",
+    borderRadius: 0,
+    backgroundColor: "transparent",
   },
   playButtonText: {
-    color: "#14220b",
+    color: "#241b05",
     fontSize: 16,
     fontWeight: "900",
     letterSpacing: 1,

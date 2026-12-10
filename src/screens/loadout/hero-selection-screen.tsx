@@ -1,39 +1,40 @@
 import { BackIcon } from "@/components/ui/back-icon";
+import { PixelArtImage } from "@/components/ui/pixel-ui";
 import { NewBadge } from "@/components/ui/new-badge";
 import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 
 import {
-    getSkinImage,
-    type HeroRecord,
-    type SkinRecord,
+  getSkinImage,
+  type HeroRecord,
+  type SkinRecord,
 } from "@/constants/game-catalog";
 import type { ItemKind } from "@/constants/new-items";
 import type { PlayerInventory } from "@/constants/player-inventory";
 import {
-    getBuddy,
-    getBuddyBonusSummary,
+  getBuddy,
+  getBuddyBonusSummary,
 } from "@/game/character/buddy/buddy-catalog";
 import { ORB_SKINS } from "@/game/character/orb/orb-catalog";
+import {
+  MAX_EQUIPPED_TOWERS,
+  TOWERS,
+  type TowerId,
+} from "@/game/character/tower/tower-catalog";
 import {
   getWeaponAssets,
   getWeaponBonusSummary,
   WEAPONS,
   type WeaponId,
 } from "@/game/character/weapon/weapon-catalog";
-import {
-  MAX_EQUIPPED_TOWERS,
-  TOWERS,
-  type TowerId,
-} from "@/game/character/tower/tower-catalog";
 import { getRemoteAssetSource } from "@/services/assets";
 
 export type HeroSelectionTab = "hero" | "orb" | "buddy" | "weapon" | "tower";
@@ -71,7 +72,7 @@ type HeroSelectionScreenProps = {
   onBack: () => void;
 };
 
-const coinIcon = getRemoteAssetSource("game/icons/coins_1.png");
+const coinIcon = getRemoteAssetSource("game/icons/coin_1.png");
 const diamondIcon = getRemoteAssetSource("game/icons/diamond_1.png");
 
 function Artwork({
@@ -188,6 +189,10 @@ export function HeroSelectionScreen({
                       contentFit="fill"
                       pointerEvents="none"
                     />
+                    <PixelArtImage
+                      asset={selected ? "selectedItemCard" : "itemCard"}
+                      style={StyleSheet.absoluteFill}
+                    />
                     <View
                       pointerEvents="none"
                       style={styles.itemCardArtwork}
@@ -254,6 +259,10 @@ export function HeroSelectionScreen({
                         style={styles.itemCardBackground}
                         contentFit="fill"
                         pointerEvents="none"
+                      />
+                      <PixelArtImage
+                        asset={selected ? "selectedItemCard" : "itemCard"}
+                        style={StyleSheet.absoluteFill}
                       />
                       <View
                         pointerEvents="none"
@@ -377,6 +386,10 @@ export function HeroSelectionScreen({
                       contentFit="fill"
                       pointerEvents="none"
                     />
+                    <PixelArtImage
+                      asset={selected ? "selectedItemCard" : "itemCard"}
+                      style={StyleSheet.absoluteFill}
+                    />
                     <View
                       pointerEvents="none"
                       style={styles.itemCardArtwork}
@@ -448,6 +461,10 @@ export function HeroSelectionScreen({
                     style={styles.itemCardBackground}
                     contentFit="fill"
                     pointerEvents="none"
+                  />
+                  <PixelArtImage
+                    asset={selected ? "selectedItemCard" : "itemCard"}
+                    style={StyleSheet.absoluteFill}
                   />
                   <View
                     pointerEvents="none"
@@ -579,6 +596,12 @@ export function HeroSelectionScreen({
                     contentFit="fill"
                     pointerEvents="none"
                   />
+                  <PixelArtImage
+                    asset={
+                      equippedCount > 0 ? "selectedItemCard" : "itemCard"
+                    }
+                    style={StyleSheet.absoluteFill}
+                  />
                   <View pointerEvents="none" style={styles.itemCardArtwork}>
                     <Image
                       source={tower.towerImage}
@@ -686,6 +709,10 @@ export function HeroSelectionScreen({
                 contentFit="fill"
                 pointerEvents="none"
               />
+              <PixelArtImage
+                asset={selected ? "selectedItemCard" : "itemCard"}
+                style={StyleSheet.absoluteFill}
+              />
               <View pointerEvents="none" style={styles.itemCardArtwork}>
                 <Image
                   source={buddy.source}
@@ -723,6 +750,10 @@ export function HeroSelectionScreen({
           <BackIcon />
         </Pressable>
         <View style={styles.titleGroup}>
+          <PixelArtImage
+            asset="titleBox"
+            style={StyleSheet.absoluteFill}
+          />
           <Text style={styles.eyebrow}>WILD PAW · COLLECTION</Text>
           <Text style={styles.title}>Choose Your Hero</Text>
         </View>
@@ -753,6 +784,10 @@ export function HeroSelectionScreen({
       </View>
 
       <View style={styles.card}>
+        <PixelArtImage
+          asset="panelBorder"
+          style={StyleSheet.absoluteFill}
+        />
         <View style={styles.tabs}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {tabs.map((tab) => (
@@ -766,6 +801,10 @@ export function HeroSelectionScreen({
                   selectionTab === tab.id && styles.activeTab,
                 ]}
               >
+                <PixelArtImage
+                  asset={selectionTab === tab.id ? "selectedTab" : "tab"}
+                  style={StyleSheet.absoluteFill}
+                />
                 <Text
                   style={[
                     styles.tabText,
@@ -884,13 +923,10 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   backButton: {
-    minWidth: 68,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.28)",
-    backgroundColor: "rgba(5, 18, 14, 0.82)",
+    width: 58,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
   },
   backButtonText: {
     color: "#d9f99d",
@@ -898,15 +934,22 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.8,
   },
-  titleGroup: { flex: 1 },
+  titleGroup: {
+    flex: 1,
+    position: "relative",
+    minHeight: 46,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   eyebrow: {
-    color: "#a3e635",
+    color: "#c5b5ff",
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1.6,
   },
   title: {
-    color: "#f0fdf4",
+    color: "#f5f7ff",
     fontSize: 19,
     fontWeight: "900",
     textShadowColor: "rgba(0,0,0,0.75)",
@@ -921,8 +964,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(5, 18, 14, 0.9)",
+    borderColor: "rgba(126, 151, 220, 0.42)",
+    backgroundColor: "rgba(8, 15, 39, 0.94)",
   },
   currencyBalances: { flexDirection: "row", alignItems: "center", gap: 6 },
   diamondBalanceBadge: { borderColor: "rgba(103, 232, 249, 0.55)" },
@@ -931,10 +974,10 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     overflow: "hidden",
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(4, 17, 13, 0.94)",
+    borderRadius: 14,
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "rgba(7, 14, 36, 0.96)",
     shadowColor: "#000",
     shadowOpacity: 0.4,
     shadowRadius: 20,
@@ -945,25 +988,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     paddingHorizontal: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(217, 249, 157, 0.15)",
+    borderBottomColor: "rgba(126, 151, 220, 0.25)",
   },
   tab: {
     minWidth: 72,
+    minHeight: 42,
     alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+    overflow: "hidden",
     paddingHorizontal: 10,
     paddingVertical: 9,
-    borderBottomWidth: 2,
+    borderBottomWidth: 0,
     borderBottomColor: "transparent",
   },
-  activeTab: { borderBottomColor: "#a3e635" },
+  activeTab: { borderBottomColor: "transparent" },
   tabText: {
-    color: "#94a3b8",
+    color: "#c0c9e2",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 0.6,
   },
-  activeTabText: { color: "#d9f99d" },
-  storeBody: { flex: 1, flexDirection: "row", gap: 10, padding: 10 },
+  activeTabText: { color: "#fff2ad" },
+  storeBody: { flex: 1, flexDirection: "row", gap: 10, padding: 14 },
   storeBodyCompact: { flexDirection: "column-reverse" },
   catalogPane: { flex: 1.5, minHeight: 0 },
   catalogScroll: { flexGrow: 1, paddingBottom: 8 },
@@ -1017,14 +1064,14 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     padding: 0,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.2)",
-    backgroundColor: "rgba(15, 35, 25, 0.94)",
+    position: "relative",
+    borderWidth: 0,
+    borderColor: "transparent",
+    backgroundColor: "rgba(8, 15, 39, 0.94)",
   },
   itemCardSelected: {
-    borderColor: "#a3e635",
-    borderWidth: 2,
-    backgroundColor: "rgba(48, 75, 35, 0.96)",
+    borderColor: "transparent",
+    backgroundColor: "rgba(8, 15, 39, 0.94)",
   },
   itemCardBackground: { ...StyleSheet.absoluteFill, opacity: 0.55 },
   itemCardArtwork: {
