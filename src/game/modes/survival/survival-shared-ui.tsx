@@ -53,8 +53,9 @@ import {
   getEnemySpriteAssetSource,
   getRemoteAssetSource,
 } from "@/services/assets";
+import { memo } from "react";
 import { Image } from "expo-image";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import {
   GestureDetector,
   usePanGesture,
@@ -90,6 +91,7 @@ export function SurvivalLobbyScreen({
   styles,
   isHost,
   players,
+  isLobbyClosed,
   connected,
   connectionStatus,
   name,
@@ -98,11 +100,15 @@ export function SurvivalLobbyScreen({
   localProfileBorder,
   roomCode,
   roomMessage,
+  isReady,
   onStart,
+  onToggleReady,
+  onLeave,
 }: {
   styles: SurvivalUiStyles;
   isHost: boolean;
   players: LobbyPlayer[];
+  isLobbyClosed: boolean;
   connected: boolean;
   connectionStatus: MultiplayerConnectionStatus;
   name?: string;
@@ -111,7 +117,10 @@ export function SurvivalLobbyScreen({
   localProfileBorder: string;
   roomCode: string;
   roomMessage: string;
+  isReady: boolean;
   onStart: () => void;
+  onToggleReady: () => void;
+  onLeave: () => void;
 }) {
   const displayedPlayers = players.length
     ? players
@@ -120,9 +129,15 @@ export function SurvivalLobbyScreen({
       : [];
   const hasGuest = players.some((player) => player.role !== "host");
   const hasHost = players.some((player) => player.role === "host");
-  const canStart = connected && hasGuest;
+  const guestIsReady = players.some(
+    (player) => player.role !== "host" && player.ready,
+  );
+  const canStart =
+    connected && !isLobbyClosed && hasGuest && guestIsReady;
   let lobbyStatus: string;
-  if (roomMessage) {
+  if (isLobbyClosed) {
+    lobbyStatus = "Lobby was closed by the host. Press Exit Lobby to confirm.";
+  } else if (roomMessage) {
     lobbyStatus = roomMessage;
   } else if (connectionStatus === "connecting") {
     lobbyStatus = isHost ? "Creating online room..." : "Joining online room...";
@@ -130,11 +145,15 @@ export function SurvivalLobbyScreen({
     lobbyStatus = "Connection lost. Leave the match and reconnect.";
   } else if (isHost) {
     lobbyStatus = hasGuest
-      ? "Player 2 connected. Ready to start."
+      ? guestIsReady
+        ? "Player 2 is ready. You can start the game."
+        : "Player 2 connected. Waiting for them to get ready."
       : "Lobby open. Waiting for Player 2.";
   } else {
     lobbyStatus = hasHost
-      ? "Connected to host."
+      ? isReady
+        ? "Ready. Waiting for the host to start."
+        : "Connected to host. Mark ready when you are ready."
       : "Connected. Waiting for lobby details.";
   }
 
@@ -142,25 +161,27 @@ export function SurvivalLobbyScreen({
     <View style={styles.container}>
       <Image
         source={bossBackground}
-        style={styles.arenaBackground}
+        style={StyleSheet.absoluteFill}
         contentFit="cover"
         pointerEvents="none"
       />
       <View style={styles.lobbyScreen}>
         <Text style={styles.lobbyTitle}>Match Lobby</Text>
-        {isHost && (
-          <View style={styles.lobbyHostAddress}>
-            <Text style={styles.lobbySubtitle}>
-              Share this room code with Player 2:
-            </Text>
-            <Text selectable style={styles.lobbyAddressText}>
-              {roomCode || "Generating…"}
-            </Text>
+        <View style={styles.lobbyHostAddress}>
+          <Text style={styles.lobbySubtitle}>
+            {isHost
+              ? "Share this room key with Player 2:"
+              : "Room key for this lobby:"}
+          </Text>
+          <Text selectable style={styles.lobbyAddressText}>
+            {roomCode || "Generating…"}
+          </Text>
+          {isHost && (
             <Text style={styles.lobbyAddressHint}>
-              Enter this code to join from any network.
+              Enter this key to join from any network.
             </Text>
-          </View>
-        )}
+          )}
+        </View>
 
         <View style={styles.lobbyPlayerList}>
           <Text style={styles.lobbySectionTitle}>
@@ -169,7 +190,7 @@ export function SurvivalLobbyScreen({
           <Text
             style={[
               styles.lobbyConnectionStatus,
-              connectionStatus === "disconnected" &&
+              (connectionStatus === "disconnected" || isLobbyClosed) &&
                 styles.lobbyConnectionLostText,
             ]}
           >
@@ -214,38 +235,85 @@ export function SurvivalLobbyScreen({
                     {playerRole === "host" ? "HOST" : "PLAYER"}
                   </Text>
                 </View>
-                <Text style={styles.lobbyPlayerStatus}>CONNECTED</Text>
+                <Text style={styles.lobbyPlayerStatus}>
+                  {player.ready || playerRole === "host" ? "READY" : "NOT READY"}
+                </Text>
               </View>
             );
           })}
         </View>
 
         {isHost ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={!canStart}
-            onPress={onStart}
-            style={({ pressed }) => [
-              styles.lobbyStartButton,
-              !canStart && styles.lobbyStartButtonDisabled,
-              pressed && canStart && styles.lobbyStartButtonPressed,
-            ]}
-          >
-            <Text style={styles.lobbyStartButtonText}>
-              {canStart
-                ? "START GAME"
-                : connectionStatus === "disconnected"
-                  ? "CONNECTION LOST"
-                  : connected
-                    ? "WAITING FOR PLAYER"
-                    : "CONNECTING..."}
-            </Text>
-          </Pressable>
-        ) : connectionStatus === "connected" ? (
-          <Text style={styles.lobbyWaitingText}>
-            The host will start the game when everyone is ready.
-          </Text>
-        ) : null}
+          <>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!canStart}
+              onPress={onStart}
+              style={({ pressed }) => [
+                styles.lobbyStartButton,
+                !canStart && styles.lobbyStartButtonDisabled,
+                pressed && canStart && styles.lobbyStartButtonPressed,
+              ]}
+            >
+              <Text style={styles.lobbyStartButtonText}>
+                {canStart
+                  ? "START GAME"
+                  : connectionStatus === "disconnected"
+                    ? "CONNECTION LOST"
+                    : !connected
+                      ? "CONNECTING..."
+                      : hasGuest
+                        ? "WAITING FOR READY"
+                        : "WAITING FOR PLAYER"}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onLeave}
+              style={({ pressed }) => [
+                styles.lobbyLeaveButton,
+                pressed && styles.lobbyLeaveButtonPressed,
+              ]}
+            >
+              <Text style={styles.lobbyLeaveButtonText}>EXIT LOBBY</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            {!isLobbyClosed && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{
+                  disabled: !connected,
+                  selected: isReady,
+                }}
+                disabled={!connected}
+                onPress={onToggleReady}
+                style={({ pressed }) => [
+                  styles.lobbyStartButton,
+                  !connected && styles.lobbyStartButtonDisabled,
+                  pressed && connected && styles.lobbyStartButtonPressed,
+                ]}
+              >
+                <Text style={styles.lobbyStartButtonText}>
+                  {isReady ? "CANCEL READY" : "READY"}
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={onLeave}
+              style={({ pressed }) => [
+                styles.lobbyLeaveButton,
+                pressed && styles.lobbyLeaveButtonPressed,
+              ]}
+            >
+              <Text style={styles.lobbyLeaveButtonText}>
+                {isLobbyClosed ? "EXIT LOBBY" : "LEAVE LOBBY"}
+              </Text>
+            </Pressable>
+          </>
+        )}
       </View>
     </View>
   );
@@ -771,7 +839,7 @@ function GameOverStat({
   );
 }
 
-export function SurvivalEnemyLayer({
+export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
   styles,
   game,
   animationTime,
@@ -1060,7 +1128,23 @@ export function SurvivalEnemyLayer({
       ))}
     </>
   );
-}
+}, (previous, next) => {
+  const previousGame = previous.game;
+  const nextGame = next.game;
+  // Player coordinates are predicted locally more frequently than enemy snapshots.
+  return (
+    previous.styles === next.styles &&
+    previousGame.enemies === nextGame.enemies &&
+    previousGame.enemyDeathEffects === nextGame.enemyDeathEffects &&
+    previousGame.towers === nextGame.towers &&
+    previousGame.bossPhase === nextGame.bossPhase &&
+    previousGame.bossPhaseTimer === nextGame.bossPhaseTimer &&
+    previousGame.bossAttackPhase === nextGame.bossAttackPhase &&
+    previousGame.bossDashDirection === nextGame.bossDashDirection &&
+    Math.floor(previous.animationTime * 8) ===
+      Math.floor(next.animationTime * 8)
+  );
+});
 
 type ControlId =
   | "joystick"

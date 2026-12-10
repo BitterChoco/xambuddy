@@ -82,7 +82,7 @@ type LoadoutScreenProps = {
   onPlayerNameCommit: () => void;
 };
 
-const menuBackground = require("@/assets/images/background_1.png");
+const menuBackground = getRemoteAssetSource("game/functions/background_1.png");
 const coinImage = getRemoteAssetSource("game/icons/coins_1.png");
 const diamondImage = getRemoteAssetSource("game/icons/diamond_1.png");
 const shopImage = getRemoteAssetSource("game/icons/shop_1.png");

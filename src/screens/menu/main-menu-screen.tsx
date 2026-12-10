@@ -44,7 +44,7 @@ export function MainMenuScreen({
   const [orbY] = useState(() => new Animated.Value(0));
   const [buddyX] = useState(() => new Animated.Value(0));
   const [buddyTilt] = useState(() => new Animated.Value(0));
-  const spriteHeight = Math.min(height * 0.7, width * 0.42, 390);
+  const spriteHeight = Math.min(height * 0.7, width * 0.42, 390) * 0.8;
   const spriteWidth = spriteHeight * 0.70;
   const buddyWidth = spriteHeight * 0.28;
   const buddyHeight = spriteHeight * 0.25;

@@ -223,6 +223,8 @@ export function getRemoteAssetSource(path: string) {
   const safePath = path.replace(/^\/+/, "");
   const cachedSource = remoteAssetSources.get(safePath);
   if (cachedSource) return cachedSource;
+  const isImageAsset =
+    /\.(apng|avif|gif|heic|ico|jpe?g|png|psd|svg|webp)$/i.test(safePath);
 
   const localFile =
     Platform.OS === "web"
@@ -231,9 +233,14 @@ export function getRemoteAssetSource(path: string) {
 
   const source = {
     get uri() {
-      if (Platform.OS !== "web") return localFile!.uri;
-      const baseUri = `${REMOTE_ASSET_BASE_URL}/${encodePath(safePath)}`;
       const revision = getAssetRevision(safePath);
+      if (Platform.OS !== "web") {
+        const uri = localFile!.uri;
+        return isImageAsset && revision !== "unversioned"
+          ? `${uri}?v=${encodeURIComponent(revision)}`
+          : uri;
+      }
+      const baseUri = `${REMOTE_ASSET_BASE_URL}/${encodePath(safePath)}`;
       return revision === "unversioned"
         ? baseUri
         : getRemoteAssetUrl(safePath, revision);

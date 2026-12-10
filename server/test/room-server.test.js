@@ -22,7 +22,7 @@ function waitForMessage(socket, predicate) {
   });
 }
 
-test("host codes admit one guest and reject unknown codes", async () => {
+test("host codes admit one guest and close the lobby when the host leaves", async () => {
   const { httpServer, io } = createMultiplayerServer();
   httpServer.listen(0, "127.0.0.1");
   await once(httpServer, "listening");
@@ -98,6 +98,13 @@ test("host codes admit one guest and reject unknown codes", async () => {
       JSON.stringify({ type: "register", role: "join", roomCode: "XXXXXX" }),
     );
     assert.match((await rejection).message, /Room code not found/);
+
+    const lobbyClosed = waitForMessage(
+      guest,
+      (message) => message.type === "lobby-closed",
+    );
+    host.disconnect();
+    assert.equal((await lobbyClosed).type, "lobby-closed");
   } finally {
     for (const client of clients) client.disconnect();
     await new Promise((resolve) => io.close(resolve));

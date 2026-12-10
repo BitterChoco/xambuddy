@@ -29,7 +29,7 @@ import {
     spendDiamonds,
     subscribeToDiamondBalance,
 } from "@/constants/diamond-wallet";
-import { DEV_GRANT_ALL_STORE_ITEMS } from "@/constants/development-config";
+import { GRANT_ALL_STORE_ITEMS } from "@/constants/development-config";
 import {
     DEFAULT_HERO_ID,
     getHeroImage,
@@ -78,7 +78,7 @@ import {
 } from "@/game/character/weapon/weapon-catalog";
 import { getRemoteAssetSource } from "@/services/assets";
 
-const backdrop = require("@/assets/images/background_1.png");
+const backdrop = getRemoteAssetSource("game/functions/background_1.png");
 const storeIcon = getRemoteAssetSource("game/icons/shop_1.png");
 const coinIcon = getRemoteAssetSource("game/icons/coins_1.png");
 const diamondIcon = getRemoteAssetSource("game/icons/diamond_1.png");
@@ -253,7 +253,7 @@ export default function StoreScreen() {
       image: buddy.source,
       price: getBuddyPricing(buddy.id, buddy.rarity),
       owned: inventory.buddies.includes(buddy.id),
-      locked: !DEV_GRANT_ALL_STORE_ITEMS && playerLevel.level < 10,
+      locked: !GRANT_ALL_STORE_ITEMS && playerLevel.level < 10,
       description: getBuddyBonusSummary(buddy),
     }));
     const weapons = WEAPONS.map((weapon) => ({

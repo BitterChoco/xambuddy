@@ -6,7 +6,7 @@ import {
     PROFILE_BORDERS,
     PROFILE_PICTURE_CHOICES,
 } from "@/constants/game-catalog";
-import { DEV_GRANT_ALL_STORE_ITEMS } from "@/constants/development-config";
+import { GRANT_ALL_STORE_ITEMS } from "@/constants/development-config";
 import { BUDDIES } from "@/game/character/buddy/buddy-catalog";
 import {
     DEFAULT_ORB_SKIN_ID,
@@ -24,7 +24,7 @@ import {
   type TowerId,
 } from "@/game/character/tower/tower-catalog";
 
-const INVENTORY_STORAGE_KEY = DEV_GRANT_ALL_STORE_ITEMS
+const INVENTORY_STORAGE_KEY = GRANT_ALL_STORE_ITEMS
   ? "wild-paw.player-inventory.dev"
   : "wild-paw.player-inventory";
 const inventoryListeners = new Set<(inventory: PlayerInventory) => void>();
@@ -60,14 +60,14 @@ export const DEFAULT_PLAYER_INVENTORY: PlayerInventory = {
 };
 
 export function initializeDefaultPlayerInventory() {
-  const ownedHeroes = DEV_GRANT_ALL_STORE_ITEMS
+  const ownedHeroes = GRANT_ALL_STORE_ITEMS
     ? HEROES.map((hero) => hero.id)
     : [DEFAULT_HERO_ID];
   DEFAULT_PLAYER_INVENTORY.weapons.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.weapons.length,
     ...new Set(
-      DEV_GRANT_ALL_STORE_ITEMS
+      GRANT_ALL_STORE_ITEMS
         ? WEAPONS.map((weapon) => weapon.id)
         : [DEFAULT_WEAPON_ID],
     ),
@@ -82,14 +82,14 @@ export function initializeDefaultPlayerInventory() {
     0,
     DEFAULT_PLAYER_INVENTORY.profilePictures.length,
     ...PROFILE_PICTURE_CHOICES.filter((picture) =>
-      DEV_GRANT_ALL_STORE_ITEMS ||
+      GRANT_ALL_STORE_ITEMS ||
       DEFAULT_PLAYER_INVENTORY.heroes.includes(picture.id),
     ).map((picture) => picture.id),
   );
   DEFAULT_PLAYER_INVENTORY.skins.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.skins.length,
-    ...(DEV_GRANT_ALL_STORE_ITEMS
+    ...(GRANT_ALL_STORE_ITEMS
       ? HEROES.flatMap((hero) =>
           hero.skins.map((skin) => `${hero.id}:${skin.id}`),
         )
@@ -98,19 +98,19 @@ export function initializeDefaultPlayerInventory() {
   DEFAULT_PLAYER_INVENTORY.orbSkins.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.orbSkins.length,
-    ...(DEV_GRANT_ALL_STORE_ITEMS
+    ...(GRANT_ALL_STORE_ITEMS
       ? ORB_SKINS.map((skin) => skin.id)
       : [DEFAULT_ORB_SKIN_ID]),
   );
   DEFAULT_PLAYER_INVENTORY.buddies.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.buddies.length,
-    ...(DEV_GRANT_ALL_STORE_ITEMS ? BUDDIES.map((buddy) => buddy.id) : []),
+    ...(GRANT_ALL_STORE_ITEMS ? BUDDIES.map((buddy) => buddy.id) : []),
   );
   DEFAULT_PLAYER_INVENTORY.borders.splice(
     0,
     DEFAULT_PLAYER_INVENTORY.borders.length,
-    ...(DEV_GRANT_ALL_STORE_ITEMS
+    ...(GRANT_ALL_STORE_ITEMS
       ? PROFILE_BORDERS.filter((border) => border.id !== "none").map(
           (border) => border.id,
         )
@@ -166,13 +166,13 @@ function normalizeInventory(value: unknown): PlayerInventory {
   const ownedHeroes = Array.from(
     new Set([
       DEFAULT_HERO_ID,
-      ...(DEV_GRANT_ALL_STORE_ITEMS ? HEROES.map((hero) => hero.id) : []),
+      ...(GRANT_ALL_STORE_ITEMS ? HEROES.map((hero) => hero.id) : []),
       ...heroes,
     ]),
   );
   const profilePictures = Array.from(
     new Set([
-      ...(DEV_GRANT_ALL_STORE_ITEMS
+      ...(GRANT_ALL_STORE_ITEMS
         ? PROFILE_PICTURE_CHOICES.map((picture) => picture.id)
         : []),
       ...storedProfilePictures,
@@ -181,7 +181,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
   );
   const skins = Array.from(
     new Set([
-      ...(DEV_GRANT_ALL_STORE_ITEMS
+      ...(GRANT_ALL_STORE_ITEMS
         ? HEROES.flatMap((hero) =>
             hero.skins.map((skin) => `${hero.id}:${skin.id}`),
           )
@@ -202,7 +202,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
   const ownedWeapons = Array.from(
     new Set<WeaponId>([
       DEFAULT_WEAPON_ID,
-      ...(DEV_GRANT_ALL_STORE_ITEMS
+      ...(GRANT_ALL_STORE_ITEMS
         ? WEAPONS.map((weapon) => weapon.id)
         : []),
       ...weapons,
@@ -229,7 +229,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
   const ownedOrbSkins = Array.from(
     new Set([
       DEFAULT_ORB_SKIN_ID,
-      ...(DEV_GRANT_ALL_STORE_ITEMS
+      ...(GRANT_ALL_STORE_ITEMS
         ? ORB_SKINS.map((skin) => skin.id)
         : []),
       ...orbSkins,
@@ -247,7 +247,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
     : [];
   const ownedBuddies = Array.from(
     new Set([
-      ...(DEV_GRANT_ALL_STORE_ITEMS ? BUDDIES.map((buddy) => buddy.id) : []),
+      ...(GRANT_ALL_STORE_ITEMS ? BUDDIES.map((buddy) => buddy.id) : []),
       ...buddies,
     ]),
   );
@@ -255,7 +255,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
     ? Array.from(
         new Set(
           [
-            ...(DEV_GRANT_ALL_STORE_ITEMS
+            ...(GRANT_ALL_STORE_ITEMS
               ? Array.from(validBorderIds)
               : []),
             ...stored.borders.filter(
@@ -265,7 +265,7 @@ function normalizeInventory(value: unknown): PlayerInventory {
           ],
         ),
       )
-    : DEV_GRANT_ALL_STORE_ITEMS
+    : GRANT_ALL_STORE_ITEMS
       ? Array.from(validBorderIds)
       : [];
   const equippedBuddy =

@@ -25,7 +25,7 @@ import {
 } from "@/constants/player-settings";
 import { getRemoteAssetSource } from "@/services/assets";
 
-const settingsBackdrop = require("@/assets/images/background_1.png");
+const settingsBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 const settingsIcon = getRemoteAssetSource("game/icons/settings_1.png");
 const vibrationIcon = getRemoteAssetSource("game/icons/vibrate_1.png");
 const generalTabIcon = getRemoteAssetSource(

@@ -20,7 +20,8 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_MULTIPLAYER_SERVER_URL": "https://wild-paw-server.onrender.com"
+        "EXPO_PUBLIC_MULTIPLAYER_SERVER_URL": "https://wild-paw-server.onrender.com",
+        "EXPO_PUBLIC_GRANT_ALL_STORE_ITEMS": "true"
       }
     }
   },

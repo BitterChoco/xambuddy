@@ -11,6 +11,7 @@ export type LobbyPlayer = {
   id: string;
   name?: string;
   role?: string;
+  ready?: boolean;
   hero?: string;
   profilePicture?: string;
   profileBorder?: string;
@@ -30,6 +31,7 @@ export function useSurvivalMultiplayer(
     join: false,
   });
   const [isLobby, setIsLobby] = useState(startsInLobby);
+  const [isLobbyClosed, setIsLobbyClosed] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionStatus, setConnectionStatus] =
     useState<MultiplayerConnectionStatus>(
@@ -62,6 +64,8 @@ export function useSurvivalMultiplayer(
     readinessRef,
     isLobby,
     setIsLobby,
+    isLobbyClosed,
+    setIsLobbyClosed,
     isConnected,
     setIsConnected,
     connectionStatus,

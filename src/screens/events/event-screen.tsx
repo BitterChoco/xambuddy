@@ -34,7 +34,7 @@ import {
     type LoginRoadmapState,
 } from "@/services/weekly-login";
 
-const eventBackdrop = require("@/assets/images/background_1.png");
+const eventBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 const eventIcon = getRemoteAssetSource("game/icons/calendar_1.png");
 const watchAdsIcon = getRemoteAssetSource("game/icons/watch_ads_1.png");
 const weeklyRewardIcons = {

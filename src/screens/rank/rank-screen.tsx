@@ -29,7 +29,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
  */
 
 const PROFILE_STORAGE_KEY = "wild-paw.player-profile";
-const rankBackdrop = require("@/assets/images/background_1.png");
+const rankBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 const rankIcon = getRemoteAssetSource("game/icons/rank_1.png");
 
 type RankTab = "score" | "level";

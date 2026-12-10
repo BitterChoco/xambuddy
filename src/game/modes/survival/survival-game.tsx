@@ -205,37 +205,31 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const MULTIPLAYER_SOCKET_OPEN = 1;
+const JOINER_POSITION_SNAP_DISTANCE = 48;
 const TOWER_REMOVAL_RANGE = 30;
 const TOWER_ACTION_DURATION = 1;
 const TOWER_FREEZE_REAPPLY_COOLDOWN = 0.5;
 const TOWER_RANGE_PREVIEW_COLORS = {
   burn: {
-    borderColor: "rgba(251, 146, 60, 0.95)",
-    backgroundColor: "rgba(249, 115, 22, 0.055)",
+    backgroundColor: "rgba(249, 115, 22, 0.12)",
   },
   default: {
-    borderColor: "rgba(148, 163, 184, 0.9)",
-    backgroundColor: "rgba(148, 163, 184, 0.055)",
+    backgroundColor: "rgba(148, 163, 184, 0.12)",
   },
   freeze: {
-    borderColor: "rgba(125, 211, 252, 0.95)",
-    backgroundColor: "rgba(56, 189, 248, 0.055)",
+    backgroundColor: "rgba(56, 189, 248, 0.12)",
   },
   heal: {
-    borderColor: "rgba(74, 222, 128, 0.95)",
-    backgroundColor: "rgba(34, 197, 94, 0.055)",
+    backgroundColor: "rgba(34, 197, 94, 0.12)",
   },
   poison: {
-    borderColor: "rgba(192, 132, 252, 0.95)",
-    backgroundColor: "rgba(168, 85, 247, 0.055)",
+    backgroundColor: "rgba(168, 85, 247, 0.12)",
   },
   shield: {
-    borderColor: "rgba(96, 165, 250, 0.95)",
-    backgroundColor: "rgba(59, 130, 246, 0.055)",
+    backgroundColor: "rgba(59, 130, 246, 0.12)",
   },
   slow: {
-    borderColor: "rgba(250, 204, 21, 0.95)",
-    backgroundColor: "rgba(234, 179, 8, 0.055)",
+    backgroundColor: "rgba(234, 179, 8, 0.12)",
   },
 } as const;
 const essenceImage = getRemoteAssetSource("game/icons/essence_1.png");
@@ -581,7 +575,7 @@ function getShieldTowerObstacles(
   });
 }
 
-const TOWER_COLLISION_RADIUS = 20;
+const TOWER_COLLISION_RADIUS = 12;
 
 function getTowerCollisionTargets(
   towers: PlacedTower[],
@@ -712,7 +706,7 @@ function blockEnemiesAtTowers({
     } | null = null;
 
     for (const tower of shieldTowers) {
-      const radius = tower.range + enemy.radius * collisionScale;
+      const radius = tower.range + enemy.radius * collisionScale * 0.5;
       const startDistance = Math.hypot(start.x - tower.x, start.y - tower.y);
       const endDistance = Math.hypot(end.x - tower.x, end.y - tower.y);
       if (startDistance <= radius && endDistance > startDistance) continue;
@@ -1001,25 +995,48 @@ function ActiveBuffBadge({ buff }: { buff: ActiveBuff }) {
 
 function PlayerBuffIndicators({ player }: { player: PlayerState }) {
   const activeBuffs = getActiveBuffs(player);
-
-  if (activeBuffs.length === 0) {
-    return null;
-  }
-
   const badgeWidth = activeBuffs.length * 18 + (activeBuffs.length - 1) * 3;
 
   return (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.playerWorldBuffs,
-        { left: player.radius - badgeWidth / 2 },
-      ]}
-    >
-      {activeBuffs.map((buff) => (
-        <ActiveBuffBadge key={buff.kind} buff={buff} />
-      ))}
-    </View>
+    <>
+      {activeBuffs.length > 0 && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.playerWorldBuffs,
+            { left: player.radius - badgeWidth / 2 },
+          ]}
+        >
+          {activeBuffs.map((buff) => (
+            <ActiveBuffBadge key={buff.kind} buff={buff} />
+          ))}
+        </View>
+      )}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.playerWorldHealthTrack,
+          { left: player.radius - 16 },
+        ]}
+      >
+        <View
+          style={[
+            styles.playerWorldHealthFill,
+            {
+              width: `${Math.min(
+                100,
+                Math.max(
+                  0,
+                  player.maxHealth > 0
+                    ? (player.health / player.maxHealth) * 100
+                    : 0,
+                ),
+              )}%`,
+            },
+          ]}
+        />
+      </View>
+    </>
   );
 }
 
@@ -2009,6 +2026,8 @@ export function SurvivalGame({
     readinessRef: multiplayerReadinessRef,
     isLobby: isMultiplayerLobby,
     setIsLobby: setIsMultiplayerLobby,
+    isLobbyClosed,
+    setIsLobbyClosed,
     isConnected: isMultiplayerConnected,
     setIsConnected: setIsMultiplayerConnected,
     connectionStatus: multiplayerConnectionStatus,
@@ -2198,6 +2217,16 @@ export function SurvivalGame({
   const hasEquippedOrb =
     (game.player.orbEquipped && !game.player.isDead) ||
     (!!game.joinPlayer?.orbEquipped && !game.joinPlayer.isDead);
+  const hasActiveTowerEffect = game.towers.some((placedTower) => {
+    const tower = getTowerById(placedTower.towerId);
+    return (
+      !!tower &&
+      !(
+        placedTower.shieldRechargeTimer > 0 &&
+        (tower.bonuses.shield ?? 0) > 0
+      )
+    );
+  });
   const hostAimDirection =
     localPlayerId === "host" ? aimDirection : game.player.facing;
   const joinAimDirection =
@@ -2578,7 +2607,12 @@ export function SurvivalGame({
   }, [game.bossPhase, game.bossHitId]);
 
   useEffect(() => {
-    if (!hasDownedPlayer && !hasEquippedOrb && !localPlayer.buddyId) {
+    if (
+      !hasDownedPlayer &&
+      !hasEquippedOrb &&
+      !localPlayer.buddyId &&
+      !hasActiveTowerEffect
+    ) {
       return;
     }
 
@@ -2595,7 +2629,12 @@ export function SurvivalGame({
 
     animationFrame = requestAnimationFrame(animateGhost);
     return () => cancelAnimationFrame(animationFrame);
-  }, [hasDownedPlayer, hasEquippedOrb, localPlayer.buddyId]);
+  }, [
+    hasDownedPlayer,
+    hasEquippedOrb,
+    hasActiveTowerEffect,
+    localPlayer.buddyId,
+  ]);
 
   useEffect(() => {
     if (Platform.OS !== "android" || !game.isRunning) {
@@ -2644,21 +2683,17 @@ export function SurvivalGame({
     player: PlayerState;
     profilePicture: ProfilePictureId;
     profileBorder: string;
-  }[] = isLocalMultiplayer
-    ? [
-        makeHudPlayer("host", "P1", "host", game.player),
-        ...(game.joinPlayer
-          ? [makeHudPlayer("join", "P2", "guest", game.joinPlayer)]
-          : []),
-      ]
-    : [
-        makeHudPlayer(
-          localPlayerId,
-          playerBadge,
-          localPlayerId === "host" ? "host" : "guest",
-          localPlayer,
-        ),
-      ];
+  }[] = [
+    makeHudPlayer(
+      localPlayerId,
+      playerBadge,
+      localPlayerId === "host" ? "host" : "guest",
+      localPlayer,
+    ),
+  ];
+  const guestIsReady = lobbyPlayers.some(
+    (player) => player.role !== "host" && player.ready,
+  );
   const reviveCountdown = game.reviveState
     ? Math.max(0, Math.ceil(REVIVE_DURATION - game.reviveState.progress))
     : isReviveRequested
@@ -2684,7 +2719,7 @@ export function SurvivalGame({
       ARENA_FENCE_PADDING + localPlayer.radius + 24,
   };
   const fencePulseOpacity =
-    0.45 + (Math.sin(ghostAnimationTime * 6) + 1) * 0.25;
+    0.22 + (Math.sin(ghostAnimationTime * 6) + 1) * 0.09;
   const arenaCamera = useMemo(() => {
     const scaledArenaWidth = ARENA_WIDTH * arenaScale;
     const scaledArenaHeight = ARENA_HEIGHT * arenaScale;
@@ -3101,6 +3136,7 @@ export function SurvivalGame({
     multiplayerSocketRef.current = socket;
 
     socket.onopen = () => {
+      setIsLobbyClosed(false);
       setIsMultiplayerConnected(true);
       setMultiplayerConnectionStatus("connected");
       setMultiplayerRoomMessage("");
@@ -3184,6 +3220,14 @@ export function SurvivalGame({
         if (message.type === "room-error") {
           setMultiplayerRoomMessage(
             message.message ?? "Could not join this room.",
+          );
+          return;
+        }
+
+        if (message.type === "lobby-closed" && multiplayerRole === "join") {
+          setIsLobbyClosed(true);
+          setMultiplayerRoomMessage(
+            "The host closed the lobby. Press EXIT LOBBY to return to the menu.",
           );
           return;
         }
@@ -3353,7 +3397,49 @@ export function SurvivalGame({
 
         if (message.type === "remote-sync" && message.payload) {
           if (multiplayerRole === "join") {
-            setGame(message.payload);
+            const authoritativeState = message.payload;
+            setGame((previous) => {
+              const predictedPlayer = previous.joinPlayer;
+              const authoritativePlayer = authoritativeState.joinPlayer;
+              if (
+                !authoritativeState.isRunning ||
+                authoritativeState.isPaused ||
+                authoritativeState.powerUpChoices.length > 0 ||
+                !predictedPlayer ||
+                !authoritativePlayer ||
+                predictedPlayer.isDead ||
+                authoritativePlayer.isDead
+              ) {
+                return authoritativeState;
+              }
+
+              const positionError = Math.hypot(
+                authoritativePlayer.x - predictedPlayer.x,
+                authoritativePlayer.y - predictedPlayer.y,
+              );
+              const keepPredictedPosition =
+                positionError <= JOINER_POSITION_SNAP_DISTANCE;
+
+              return {
+                ...authoritativeState,
+                joinPlayer: {
+                  ...authoritativePlayer,
+                  x: keepPredictedPosition
+                    ? predictedPlayer.x
+                    : authoritativePlayer.x,
+                  y: keepPredictedPosition
+                    ? predictedPlayer.y
+                    : authoritativePlayer.y,
+                  movement: predictedPlayer.movement,
+                  facing: predictedPlayer.facing,
+                  visualFacing: predictedPlayer.visualFacing,
+                  isAiming: predictedPlayer.isAiming,
+                  isManualAiming: predictedPlayer.isManualAiming,
+                  orbSide: predictedPlayer.orbSide,
+                  orbFacing: predictedPlayer.orbFacing,
+                },
+              };
+            });
             if (message.payload.isRunning) {
               setIsMultiplayerLobby(false);
             }
@@ -3493,6 +3579,7 @@ export function SurvivalGame({
     setIsMultiplayerConnected,
     setMultiplayerConnectionStatus,
     setIsMultiplayerLobby,
+    setIsLobbyClosed,
     setLobbyPlayers,
     setMultiplayerReadiness,
   ]);
@@ -3858,8 +3945,21 @@ export function SurvivalGame({
     router.replace("/");
   }, []);
 
+  const leaveMultiplayerLobby = useCallback(() => {
+    multiplayerSocketRef.current?.close();
+    multiplayerSocketRef.current = null;
+    goToMenu();
+  }, [goToMenu, multiplayerSocketRef]);
+
+  const toggleMultiplayerReady = useCallback(() => {
+    setMultiplayerReadiness((previous) => ({
+      ...previous,
+      join: !previous.join,
+    }));
+  }, [setMultiplayerReadiness]);
+
   const startMultiplayerGame = () => {
-    if (multiplayerRole !== "host") {
+    if (multiplayerRole !== "host" || !guestIsReady) {
       return;
     }
 
@@ -5896,7 +5996,7 @@ export function SurvivalGame({
 
       return nextState;
     });
-  });
+  }, isLocalMultiplayer && multiplayerRole === "join" ? 30 : 60);
 
   const updateJoystick = (x: number, y: number) => {
     const dx = x - 45;
@@ -6163,6 +6263,7 @@ export function SurvivalGame({
           styles={styles as unknown as SurvivalUiStyles}
           isHost={isHost}
           players={lobbyPlayers}
+          isLobbyClosed={isLobbyClosed}
           connected={isMultiplayerConnected}
           connectionStatus={multiplayerConnectionStatus}
           name={playerName}
@@ -6171,7 +6272,10 @@ export function SurvivalGame({
           localProfileBorder={localProfileBorder}
           roomCode={activeRoomCode}
           roomMessage={multiplayerRoomMessage}
+          isReady={multiplayerReadiness.join}
           onStart={startMultiplayerGame}
+          onToggleReady={toggleMultiplayerReady}
+          onLeave={leaveMultiplayerLobby}
         />
       </SafeAreaView>
     );
@@ -6672,7 +6776,6 @@ export function SurvivalGame({
                     styles.towerRangePreview,
                     getTowerRangePreviewColors(tower),
                     {
-                      borderWidth: Math.max(1, 1.5 / arenaScale),
                       left: placedTower.x - tower.range,
                       top: placedTower.y - tower.range,
                       width: tower.range * 2,
@@ -6781,7 +6884,6 @@ export function SurvivalGame({
                     styles.towerRangePreview,
                     rangeColors,
                     {
-                      borderWidth: Math.max(1, 1.5 / arenaScale),
                       left: player.x - tower.range,
                       top: player.y - tower.range,
                       width: tower.range * 2,
@@ -7967,12 +8069,23 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.3,
   },
-  lobbyWaitingText: {
-    color: "#d1d5db",
-    fontSize: 13,
-    fontWeight: "600",
-    marginTop: 18,
-    textAlign: "center",
+  lobbyLeaveButton: {
+    marginTop: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(252, 165, 165, 0.6)",
+    backgroundColor: "rgba(127, 29, 29, 0.55)",
+  },
+  lobbyLeaveButtonPressed: {
+    backgroundColor: "rgba(153, 27, 27, 0.8)",
+  },
+  lobbyLeaveButtonText: {
+    color: "#fecaca",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1,
   },
   arenaBackground: {
     position: "absolute",
@@ -7999,24 +8112,24 @@ const styles = StyleSheet.create({
     left: ARENA_FENCE_PADDING,
     top: ARENA_FENCE_PADDING,
     width: ARENA_WIDTH - ARENA_FENCE_PADDING * 2,
-    height: 4,
+    height: 2,
   },
   arenaFenceRight: {
-    left: ARENA_WIDTH - ARENA_FENCE_PADDING - 4,
+    left: ARENA_WIDTH - ARENA_FENCE_PADDING - 2,
     top: ARENA_FENCE_PADDING,
-    width: 4,
+    width: 2,
     height: ARENA_HEIGHT - ARENA_FENCE_PADDING * 2,
   },
   arenaFenceBottom: {
     left: ARENA_FENCE_PADDING,
-    top: ARENA_HEIGHT - ARENA_FENCE_PADDING - 4,
+    top: ARENA_HEIGHT - ARENA_FENCE_PADDING - 2,
     width: ARENA_WIDTH - ARENA_FENCE_PADDING * 2,
-    height: 4,
+    height: 2,
   },
   arenaFenceLeft: {
     left: ARENA_FENCE_PADDING,
     top: ARENA_FENCE_PADDING,
-    width: 4,
+    width: 2,
     height: ARENA_HEIGHT - ARENA_FENCE_PADDING * 2,
   },
   arenaStage: {
@@ -8342,6 +8455,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 3,
     zIndex: 8,
+  },
+  playerWorldHealthTrack: {
+    position: "absolute",
+    top: -4,
+    width: 32,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(15, 23, 42, 0.85)",
+    overflow: "hidden",
+    zIndex: 8,
+  },
+  playerWorldHealthFill: {
+    height: "100%",
+    borderRadius: 2,
+    backgroundColor: "#4ade80",
   },
   rapidFireBuffBadge: {
     width: 18,

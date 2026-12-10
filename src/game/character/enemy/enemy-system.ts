@@ -23,7 +23,7 @@ export type TowerCollisionTarget = {
   y: number;
   radius: number;
 };
-export const TOWER_HUNTER_ATTACK_RADIUS = 20;
+export const TOWER_HUNTER_ATTACK_RADIUS = 12;
 export const TOWER_HUNTER_SPAWN_CHANCE = 0.1;
 
 export type Enemy = {
@@ -148,7 +148,7 @@ export type ConsumableDropConfig = {
 
 export const ARENA_WIDTH = 640;
 export const ARENA_HEIGHT = 360;
-export const ARENA_FENCE_PADDING = 36;
+export const ARENA_FENCE_PADDING = 48;
 export const MAX_ACTIVE_ENEMIES = 18;
 export const WAVES_PER_ARENA = 10;
 export const BOSS_WARNING_DURATION = 5;

@@ -18,7 +18,7 @@ import {
     type MailMessage,
 } from "@/services/mailbox";
 
-const mailBackdrop = require("@/assets/images/background_1.png");
+const mailBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 const mailIcon = getRemoteAssetSource("game/icons/email_1.png");
 const trashIcon = getRemoteAssetSource("game/icons/trash_1.png");
 const rewardIcons = {

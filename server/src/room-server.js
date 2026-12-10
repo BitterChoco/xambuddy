@@ -271,8 +271,7 @@ export function createMultiplayerServer() {
         socket.to(roomCode).emit(
           "message",
           JSON.stringify({
-            type: "room-error",
-            message: "The host disconnected. Create a new room to continue.",
+            type: "lobby-closed",
           }),
         );
         rooms.delete(roomCode);

@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getRemoteAssetSource } from "@/services/assets";
 
-const tasksBackdrop = require("@/assets/images/background_1.png");
+const tasksBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 const tasksIcon = getRemoteAssetSource("game/icons/task_1.png");
 
 const taskPreviews = [

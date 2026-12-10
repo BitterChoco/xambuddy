@@ -17,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { getRemoteAssetSource } from "@/services/assets";
 
 const FRIENDS_STORAGE_KEY = "wild-paw.player-friends";
-const friendsBackdrop = require("@/assets/images/background_1.png");
+const friendsBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 const friendsIcon = getRemoteAssetSource("game/icons/friends_1.png");
 
 type Friend = {

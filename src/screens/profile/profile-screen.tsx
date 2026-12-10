@@ -29,9 +29,10 @@ import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { storage } from "@/services/storage";
+import { getRemoteAssetSource } from "@/services/assets";
 
 const PROFILE_STORAGE_KEY = "wild-paw.player-profile";
-const profileBackdrop = require("@/assets/images/background_1.png");
+const profileBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 
 type ProfileTab = "picture" | "border";
 type SavedProfile = {

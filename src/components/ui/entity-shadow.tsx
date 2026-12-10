@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
 type EntityShadowProps = {
@@ -8,7 +9,7 @@ type EntityShadowProps = {
   opacity?: number;
 };
 
-export default function EntityShadow({
+function EntityShadow({
   x,
   y,
   width,
@@ -33,14 +34,12 @@ export default function EntityShadow({
   );
 }
 
+export default memo(EntityShadow);
+
 const styles = StyleSheet.create({
   shadow: {
     position: "absolute",
     borderRadius: 999,
     backgroundColor: "#000",
-    shadowColor: "#000",
-    shadowOpacity: 0.24,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
   },
 });
