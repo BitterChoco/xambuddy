@@ -257,6 +257,25 @@ test("movement updates are role-bound, validated, and broadcast compactly", asyn
       }),
     );
     assert.equal((await nextMovement).x, 321);
+
+    const closelySpacedMovement = waitForMessage(
+      host,
+      (message) => message.type === "player-movement",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    guest.send(
+      JSON.stringify({
+        type: "player-movement",
+        playerId: "join",
+        x: 322,
+        y: 180,
+        velocityX: 0,
+        velocityY: 0,
+        direction: { x: 1, y: 0 },
+        moving: false,
+      }),
+    );
+    assert.equal((await closelySpacedMovement).x, 322);
   } finally {
     for (const client of clients) client.disconnect();
     await new Promise((resolve) => io.close(resolve));

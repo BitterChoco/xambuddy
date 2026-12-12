@@ -12,7 +12,7 @@ import type {
     PowerUpId,
 } from "@/game/modes/survival/survival-types";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
-import { View } from "react-native";
+import { Animated, View } from "react-native";
 
 export function SurvivalPowerUpOverlay({
   styles,
@@ -205,13 +205,13 @@ export function SurvivalWarpOverlay({
 }: {
   styles: SurvivalUiStyles;
   game: GameState;
-  opacity: number;
+  opacity: Animated.Value;
 }) {
   if (!(game.warpTransitionTimer > 0 && game.isRunning && !game.isPaused))
     return null;
   return (
     <>
-      <View
+      <Animated.View
         pointerEvents="none"
         style={[styles.warpTransitionOverlay, { opacity }]}
       />

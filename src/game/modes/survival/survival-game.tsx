@@ -1,4 +1,5 @@
 import EntityShadow from "@/components/ui/entity-shadow";
+import { Text } from "@/components/ui/pixel-font";
 import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { awardCoins } from "@/constants/coin-wallet";
@@ -49,6 +50,7 @@ import {
   getArenaBossForWave,
   getWaveEnemyCount as getBaseWaveEnemyCount,
   getBossEntryStart,
+  getEnemyFacing,
   getEnemyScoreReward,
   isInsideArenaFence,
   makeArenaBoss,
@@ -85,6 +87,7 @@ import {
 import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import { SurvivalArenaFrame } from "@/game/modes/survival/survival-arena-frame";
 import {
+  TOWER_EFFECT_TICK_INTERVAL,
   advanceEnemyStatusEffects,
   advanceGrenadeProjectiles,
   applyPowerUp,
@@ -95,7 +98,6 @@ import {
   getEffectiveFireCooldown,
   getEffectivePlayerSpeed,
   normalize,
-  TOWER_EFFECT_TICK_INTERVAL,
   type ActiveBuff,
 } from "@/game/modes/survival/survival-combat";
 import {
@@ -178,7 +180,6 @@ import type {
   TowerAction,
   TowerSlotState,
 } from "@/game/modes/survival/survival-types";
-import { Text } from "@/components/ui/pixel-font";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import { useSurvivalLoop } from "@/game/modes/survival/use-survival-loop";
 import { useSurvivalMultiplayer } from "@/game/modes/survival/use-survival-multiplayer";
@@ -189,7 +190,15 @@ import { createMultiplayerSocket } from "@/services/network";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import {
   Animated,
   BackHandler,
@@ -207,6 +216,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const MULTIPLAYER_SOCKET_OPEN = 1;
 const REMOTE_POSITION_SMOOTHING = 14;
+const REMOTE_PLAYER_POSITION_SMOOTHING = 40; // ms to reach 95% of target position
+const REMOTE_PLAYER_POSITION_PREDICTION_LEAD_MS = 40; // ms to predict ahead of last received position
 const REMOTE_MOVEMENT_EXTRAPOLATION_MS = 150;
 const LOCAL_POSITION_RECONCILIATION_THRESHOLD = 48;
 const MAX_LOCAL_POSITION_CORRECTION = 4;
@@ -214,6 +225,403 @@ const MOVEMENT_PACKET_INTERVAL_MS = 50;
 const TOWER_REMOVAL_RANGE = 30;
 const TOWER_ACTION_DURATION = 1;
 const TOWER_FREEZE_REAPPLY_COOLDOWN = 0.5;
+
+type EntityPositionValues = Map<
+  string,
+  {
+    value: Animated.ValueXY;
+    x: number;
+    y: number;
+    targetX: number;
+    targetY: number;
+  }
+>;
+
+function getEntityPosition(
+  positions: EntityPositionValues,
+  id: string,
+  x: number,
+  y: number,
+) {
+  let position = positions.get(id);
+  if (!position) {
+    position = {
+      value: new Animated.ValueXY({ x, y }),
+      x,
+      y,
+      targetX: x,
+      targetY: y,
+    };
+    positions.set(id, position);
+  }
+  return position.value;
+}
+
+function syncEntityPositions(
+  state: GameState,
+  positions: EntityPositionValues,
+  interpolateEnemies = false,
+) {
+  const activePositionIds = new Set<string>();
+  const update = (
+    id: string,
+    x: number,
+    y: number,
+    interpolate = false,
+  ) => {
+    activePositionIds.add(id);
+    const position = positions.get(id);
+    if (!position) {
+      getEntityPosition(positions, id, x, y);
+      return;
+    }
+    if (interpolate) {
+      position.targetX = x;
+      position.targetY = y;
+      return;
+    }
+    position.targetX = x;
+    position.targetY = y;
+    if (position.x !== x || position.y !== y) {
+      position.x = x;
+      position.y = y;
+      position.value.setValue({ x, y });
+    }
+  };
+
+  update("player:host", state.player.x, state.player.y);
+  if (state.joinPlayer) {
+    update("player:join", state.joinPlayer.x, state.joinPlayer.y);
+  }
+  state.enemies.forEach((enemy) =>
+    update(`enemy:${enemy.id}`, enemy.x, enemy.y, interpolateEnemies),
+  );
+  state.bullets.forEach((bullet) =>
+    update(`bullet:${bullet.id}`, bullet.x, bullet.y),
+  );
+  state.grenadeProjectiles.forEach((projectile) =>
+    update(`grenade:${projectile.id}`, projectile.x, projectile.y),
+  );
+  state.bossProjectiles.forEach((projectile) =>
+    update(`boss-projectile:${projectile.id}`, projectile.x, projectile.y),
+  );
+
+  for (const id of positions.keys()) {
+    if (!activePositionIds.has(id)) {
+      positions.delete(id);
+    }
+  }
+}
+
+function advanceEnemyPositionInterpolation(
+  positions: EntityPositionValues,
+  delta: number,
+) {
+  const amount = 1 - Math.exp(-REMOTE_POSITION_SMOOTHING * delta);
+  for (const [id, position] of positions) {
+    if (!id.startsWith("enemy:")) continue;
+    if (
+      Math.abs(position.targetX - position.x) < 0.01 &&
+      Math.abs(position.targetY - position.y) < 0.01
+    ) {
+      continue;
+    }
+    const x = position.x + (position.targetX - position.x) * amount;
+    const y = position.y + (position.targetY - position.y) * amount;
+    if (Math.abs(position.targetX - x) < 0.01) {
+      position.x = position.targetX;
+    } else {
+      position.x = x;
+    }
+    if (Math.abs(position.targetY - y) < 0.01) {
+      position.y = position.targetY;
+    } else {
+      position.y = y;
+    }
+    position.value.setValue({ x: position.x, y: position.y });
+  }
+}
+
+function samePlayerRenderState(
+  previous: PlayerState | null,
+  next: PlayerState | null,
+) {
+  if (!previous || !next) return previous === next;
+  return (
+    previous.id === next.id &&
+    previous.health === next.health &&
+    previous.maxHealth === next.maxHealth &&
+    previous.level === next.level &&
+    previous.experience === next.experience &&
+    previous.hero === next.hero &&
+    previous.skinId === next.skinId &&
+    previous.skinColor === next.skinColor &&
+    previous.radius === next.radius &&
+    previous.isDead === next.isDead &&
+    previous.isAiming === next.isAiming &&
+    previous.isManualAiming === next.isManualAiming &&
+    previous.equippedWeaponId === next.equippedWeaponId &&
+    previous.equippedTowerIds.length === next.equippedTowerIds.length &&
+    previous.equippedTowerIds.every(
+      (towerId, index) => towerId === next.equippedTowerIds[index],
+    ) &&
+    previous.grenades === next.grenades &&
+    previous.heals === next.heals &&
+    previous.orbEquipped === next.orbEquipped &&
+    previous.orbSkinId === next.orbSkinId &&
+    previous.buddyId === next.buddyId &&
+    previous.orbSide === next.orbSide &&
+    previous.orbFacing === next.orbFacing &&
+    previous.visualFacing === next.visualFacing &&
+    (previous.dashTimer > 0) === (next.dashTimer > 0) &&
+    (previous.speedBoostTimer > 0) === (next.speedBoostTimer > 0) &&
+    (previous.rapidFireTimer > 0) === (next.rapidFireTimer > 0) &&
+    (previous.highDamageTimer > 0) === (next.highDamageTimer > 0) &&
+    ((previous.hitFlashTimer > 0 &&
+      Math.floor(previous.hitFlashTimer * 24) % 2 === 0) ===
+      (next.hitFlashTimer > 0 &&
+        Math.floor(next.hitFlashTimer * 24) % 2 === 0)) &&
+    (Math.hypot(previous.movement?.x ?? 0, previous.movement?.y ?? 0) >
+      0.05) ===
+      (Math.hypot(next.movement?.x ?? 0, next.movement?.y ?? 0) > 0.05)
+  );
+}
+
+function getEnemyRenderFacing(game: GameState, enemy: Enemy) {
+  let target: { x: number; y: number } | null = null;
+  if (enemy.isTowerHunter && game.towers.length > 0) {
+    target = game.towers[0];
+    let nearestDistance = Infinity;
+    for (const candidate of game.towers) {
+      const dx = candidate.x - enemy.x;
+      const dy = candidate.y - enemy.y;
+      const distance = dx * dx + dy * dy;
+      if (distance < nearestDistance) {
+        target = candidate;
+        nearestDistance = distance;
+      }
+    }
+  } else {
+    target = game.player;
+    if (game.joinPlayer) {
+      const dx = game.joinPlayer.x - enemy.x;
+      const dy = game.joinPlayer.y - enemy.y;
+      const playerDx = game.player.x - enemy.x;
+      const playerDy = game.player.y - enemy.y;
+      if (dx * dx + dy * dy < playerDx * playerDx + playerDy * playerDy) {
+        target = game.joinPlayer;
+      }
+    }
+  }
+  return getEnemyFacing(enemy, target);
+}
+
+function sameEnemyRenderState(previous: GameState, next: GameState) {
+  if (previous.enemies.length !== next.enemies.length) return false;
+  for (let index = 0; index < previous.enemies.length; index += 1) {
+    const a = previous.enemies[index];
+    const b = next.enemies[index];
+    if (
+      a.id !== b.id ||
+      a.health !== b.health ||
+      a.maxHealth !== b.maxHealth ||
+      a.radius !== b.radius ||
+      a.imageAsset !== b.imageAsset ||
+      a.isBoss !== b.isBoss ||
+      a.isTowerHunter !== b.isTowerHunter ||
+      a.arenaBossId !== b.arenaBossId ||
+      a.bulletImpactWeaponId !== b.bulletImpactWeaponId ||
+      ((a.hitFlashTimer ?? 0) > 0 &&
+        Math.floor((a.hitFlashTimer ?? 0) * 24) % 2 === 0) !==
+        ((b.hitFlashTimer ?? 0) > 0 &&
+          Math.floor((b.hitFlashTimer ?? 0) * 24) % 2 === 0) ||
+      ((a.statusEffects?.burn?.remaining ?? 0) > 0) !==
+        ((b.statusEffects?.burn?.remaining ?? 0) > 0) ||
+      ((a.statusEffects?.poison?.remaining ?? 0) > 0) !==
+        ((b.statusEffects?.poison?.remaining ?? 0) > 0) ||
+      ((a.statusEffects?.freeze?.remaining ?? 0) > 0) !==
+        ((b.statusEffects?.freeze?.remaining ?? 0) > 0) ||
+      ((a.statusEffects?.slow?.remaining ?? 0) > 0) !==
+        ((b.statusEffects?.slow?.remaining ?? 0) > 0) ||
+      getEnemyRenderFacing(previous, a) !== getEnemyRenderFacing(next, b)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameEntityIds<T extends { id: string | number }>(
+  previous: T[],
+  next: T[],
+) {
+  return (
+    previous.length === next.length &&
+    previous.every((entity, index) => entity.id === next[index].id)
+  );
+}
+
+function samePowerUpChoices(
+  previous: PowerUpChoice[],
+  next: PowerUpChoice[],
+) {
+  return (
+    previous.length === next.length &&
+    previous.every(
+      (choice, index) =>
+        choice.id === next[index].id &&
+        choice.name === next[index].name &&
+        choice.description === next[index].description &&
+        choice.amount === next[index].amount,
+    )
+  );
+}
+
+function sameTowerActions(previous: TowerAction[], next: TowerAction[]) {
+  return (
+    previous.length === next.length &&
+    previous.every((action, index) => {
+      const current = next[index];
+      return (
+        action.playerId === current.playerId &&
+        action.slot === current.slot &&
+        action.towerId === current.towerId &&
+        action.kind === current.kind &&
+        action.placedTowerId === current.placedTowerId
+      );
+    })
+  );
+}
+
+function shouldPublishGameState(previous: GameState, next: GameState) {
+  if (
+    !samePlayerRenderState(previous.player, next.player) ||
+    !samePlayerRenderState(previous.joinPlayer, next.joinPlayer) ||
+    previous.score !== next.score ||
+    previous.wave !== next.wave ||
+    previous.arenaBackgroundWave !== next.arenaBackgroundWave ||
+    Math.ceil(previous.waveCountdown) !== Math.ceil(next.waveCountdown) ||
+    Math.ceil(previous.bossPhaseTimer) !== Math.ceil(next.bossPhaseTimer) ||
+    previous.isRunning !== next.isRunning ||
+    previous.isPaused !== next.isPaused ||
+    previous.message !== next.message ||
+    !samePowerUpChoices(previous.powerUpChoices, next.powerUpChoices) ||
+    previous.grenades !== next.grenades ||
+    previous.heals !== next.heals ||
+    previous.bossHealth !== next.bossHealth ||
+    previous.bossHealthMax !== next.bossHealthMax ||
+    previous.bossName !== next.bossName ||
+    previous.bossConfigId !== next.bossConfigId ||
+    previous.bossPhase !== next.bossPhase ||
+    previous.bossAttackPhase !== next.bossAttackPhase ||
+    previous.bossSpawnedAtWave !== next.bossSpawnedAtWave ||
+    previous.bossAddSpawnSide !== next.bossAddSpawnSide ||
+    previous.bossTelegraphTarget?.x !== next.bossTelegraphTarget?.x ||
+    previous.bossTelegraphTarget?.y !== next.bossTelegraphTarget?.y ||
+    previous.warpPending !== next.warpPending ||
+    previous.pendingPlayerDamage !== next.pendingPlayerDamage ||
+    previous.reviveState?.reviverId !== next.reviveState?.reviverId ||
+    previous.reviveState?.targetId !== next.reviveState?.targetId ||
+    Math.round((previous.reviveState?.progress ?? 0) * 10) !==
+      Math.round((next.reviveState?.progress ?? 0) * 10) ||
+    !sameEnemyRenderState(previous, next) ||
+    !sameEntityIds(previous.enemyDeathEffects, next.enemyDeathEffects) ||
+    !sameEntityIds(previous.bullets, next.bullets) ||
+    !sameEntityIds(previous.grenadeProjectiles, next.grenadeProjectiles) ||
+    !sameEntityIds(previous.bossProjectiles, next.bossProjectiles) ||
+    !sameEntityIds(previous.itemDrops, next.itemDrops) ||
+    !sameEntityIds(previous.grenadeExplosions, next.grenadeExplosions) ||
+    !sameEntityIds(previous.bossAreaEffects, next.bossAreaEffects) ||
+    !sameEntityIds(previous.orbBeams, next.orbBeams) ||
+    previous.towers.length !== next.towers.length ||
+    previous.towers.some(
+      (tower, index) =>
+        tower.id !== next.towers[index]?.id ||
+        tower.health !== next.towers[index]?.health ||
+        tower.towerId !== next.towers[index]?.towerId,
+    ) ||
+    !sameTowerActions(previous.towerActions, next.towerActions) ||
+    previous.towerSlotStates.some(
+      (slot, index) =>
+        slot.ownerId !== next.towerSlotStates[index]?.ownerId ||
+        slot.slot !== next.towerSlotStates[index]?.slot ||
+        slot.health !== next.towerSlotStates[index]?.health ||
+        (slot.cooldown > 0) !==
+          ((next.towerSlotStates[index]?.cooldown ?? 0) > 0),
+    ) ||
+    previous.towerSlotStates.length !== next.towerSlotStates.length ||
+    previous.damageNumbers.length !== next.damageNumbers.length ||
+    previous.damageNumbers.some(
+      (number, index) =>
+        number.id !== next.damageNumbers[index]?.id ||
+        number.amount !== next.damageNumbers[index]?.amount ||
+        number.target !== next.damageNumbers[index]?.target,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function freezeRenderedPositions(
+  next: GameState,
+  rendered: GameState,
+  preservePositions: boolean,
+): GameState {
+  if (!preservePositions) return next;
+
+  const previousEnemies = new Map(
+    rendered.enemies.map((enemy) => [enemy.id, enemy]),
+  );
+  const previousBullets = new Map(
+    rendered.bullets.map((bullet) => [bullet.id, bullet]),
+  );
+  const previousGrenades = new Map(
+    rendered.grenadeProjectiles.map((projectile) => [
+      projectile.id,
+      projectile,
+    ]),
+  );
+  const previousBossProjectiles = new Map(
+    rendered.bossProjectiles.map((projectile) => [
+      projectile.id,
+      projectile,
+    ]),
+  );
+
+  return {
+    ...next,
+    player: { ...next.player, x: rendered.player.x, y: rendered.player.y },
+    joinPlayer:
+      next.joinPlayer && rendered.joinPlayer
+        ? {
+            ...next.joinPlayer,
+            x: rendered.joinPlayer.x,
+            y: rendered.joinPlayer.y,
+          }
+        : next.joinPlayer,
+    enemies: next.enemies.map((enemy) => {
+      const previous = previousEnemies.get(enemy.id);
+      return previous ? { ...enemy, x: previous.x, y: previous.y } : enemy;
+    }),
+    bullets: next.bullets.map((bullet) => {
+      const previous = previousBullets.get(bullet.id);
+      return previous ? { ...bullet, x: previous.x, y: previous.y } : bullet;
+    }),
+    grenadeProjectiles: next.grenadeProjectiles.map((projectile) => {
+      const previous = previousGrenades.get(projectile.id);
+      return previous
+        ? { ...projectile, x: previous.x, y: previous.y }
+        : projectile;
+    }),
+    bossProjectiles: next.bossProjectiles.map((projectile) => {
+      const previous = previousBossProjectiles.get(projectile.id);
+      return previous
+        ? { ...projectile, x: previous.x, y: previous.y }
+        : projectile;
+    }),
+  };
+}
 const TOWER_RANGE_PREVIEW_COLORS = {
   burn: {
     backgroundColor: "rgba(249, 115, 22, 0.12)",
@@ -510,7 +918,13 @@ function PlayerHeldItem({
   );
 }
 
-function PlayerAfterimages({ player }: { player: PlayerState }) {
+function PlayerAfterimages({
+  player,
+  position,
+}: {
+  player: PlayerState;
+  position?: Animated.ValueXY;
+}) {
   const isDashing = player.dashTimer > 0;
   const isSpeedBoosted = player.speedBoostTimer > 0;
   if (player.isDead || (!isDashing && !isSpeedBoosted)) return null;
@@ -526,18 +940,33 @@ function PlayerAfterimages({ player }: { player: PlayerState }) {
   return (
     <>
       {trail.map((afterimage, index) => (
-        <View
+        <Animated.View
           key={`${player.id}-afterimage-${index}`}
           pointerEvents="none"
           style={[
             styles.player,
             {
-              left: afterimage.x - player.radius * 1.3,
-              top: afterimage.y - player.radius * 1.3,
+              left: position
+                ? Animated.add(
+                    position.x,
+                    afterimage.x -
+                      player.x -
+                      player.radius * 1.3,
+                  )
+                : afterimage.x - player.radius * 1.3,
+              top: position
+                ? Animated.add(
+                    position.y,
+                    afterimage.y -
+                      player.y -
+                      player.radius * 1.3,
+                  )
+                : afterimage.y - player.radius * 1.3,
               width: player.radius * 2.6,
               height: player.radius * 2.6,
               opacity: afterimage.opacity,
               zIndex: getEntityDepthIndex(afterimage.y, player.radius),
+              transform: [{ scale: ENTITY_VISUAL_SCALE }],
             },
           ]}
         >
@@ -549,7 +978,7 @@ function PlayerAfterimages({ player }: { player: PlayerState }) {
             fallbackScaleX={player.visualFacing > 0 ? -1 : 1}
             animationSpeed={getPlayerAnimationSpeed(player)}
           />
-        </View>
+        </Animated.View>
       ))}
     </>
   );
@@ -1552,10 +1981,13 @@ function interpolateRemotePlayer(
   delta: number,
 ): PlayerState {
   // Frame-rate-independent smoothing prevents 20 Hz snapshots from moving sprites in steps.
-  const amount = 1 - Math.exp(-REMOTE_POSITION_SMOOTHING * delta);
+  const amount = 1 - Math.exp(-REMOTE_PLAYER_POSITION_SMOOTHING * delta);
   const ageMs = Math.max(0, Date.now() - movement.receivedAt);
   const extrapolationSeconds =
-    Math.min(ageMs, REMOTE_MOVEMENT_EXTRAPOLATION_MS) / 1000;
+    Math.min(
+      ageMs + REMOTE_PLAYER_POSITION_PREDICTION_LEAD_MS,
+      REMOTE_MOVEMENT_EXTRAPOLATION_MS,
+    ) / 1000;
   const targetX = clamp(
     movement.x + movement.velocityX * extrapolationSeconds,
     ARENA_FENCE_PADDING + player.radius,
@@ -1928,6 +2360,9 @@ export function SurvivalGame({
   orbSkinId?: string;
   buddyId?: string;
 }) {
+  const isLocalMultiplayer =
+    multiplayerMode === "online-host" ||
+    multiplayerMode === "online-join";
   const [activeRoomCode, setActiveRoomCode] = useState(roomCode ?? "");
   const [multiplayerRoomMessage, setMultiplayerRoomMessage] = useState("");
   const localProfilePicture = isProfilePictureId(profilePicture)
@@ -1938,7 +2373,7 @@ export function SurvivalGame({
     useState(DEFAULT_WEAPON_ID);
   const [equippedTowerIds, setEquippedTowerIds] = useState<TowerId[]>([]);
   const equippedWeaponIdRef = useRef(equippedWeaponId);
-  const [game, setGame] = useState<GameState>(() => {
+  const [game, setGameState] = useState<GameState>(() => {
     const initial = createInitialGame(
       multiplayerRole === "join" ? DEFAULT_HERO_ID : selectedHero,
       multiplayerRole === "join" ? "#7dd3fc" : selectedSkinColor,
@@ -1978,6 +2413,63 @@ export function SurvivalGame({
     }
     return initial;
   });
+  const gameRef = useRef(game);
+  const renderedGameRef = useRef(game);
+  const [warpTransitionOpacity] = useState(
+    () => new Animated.Value(getWarpFadeOpacity(game.warpTransitionTimer)),
+  );
+  const entityPositions = useMemo<EntityPositionValues>(() => new Map(), []);
+  const setGame = useCallback<Dispatch<SetStateAction<GameState>>>((action) => {
+    const previous = gameRef.current;
+    const next = typeof action === "function" ? action(previous) : action;
+    if (next === previous) return;
+
+    gameRef.current = next;
+    warpTransitionOpacity.setValue(
+      getWarpFadeOpacity(next.warpTransitionTimer),
+    );
+    if (!isLocalMultiplayer) {
+      renderedGameRef.current = next;
+      setGameState(next);
+      return;
+    }
+
+    syncEntityPositions(
+      next,
+      entityPositions,
+      isLocalMultiplayer && multiplayerRole === "join",
+    );
+    if (shouldPublishGameState(previous, next)) {
+      const rendered = freezeRenderedPositions(
+        next,
+        renderedGameRef.current,
+        previous.isRunning && next.isRunning,
+      );
+      renderedGameRef.current = rendered;
+      setGameState(rendered);
+    }
+  }, [
+    entityPositions,
+    isLocalMultiplayer,
+    multiplayerRole,
+    warpTransitionOpacity,
+  ]);
+  const getEntityPositionValue = useCallback(
+    (id: string, x: number, y: number) =>
+      isLocalMultiplayer
+        ? getEntityPosition(entityPositions, id, x, y)
+        : undefined,
+    [entityPositions, isLocalMultiplayer],
+  );
+  useEffect(() => {
+    if (isLocalMultiplayer) {
+      syncEntityPositions(
+        gameRef.current,
+        entityPositions,
+        isLocalMultiplayer && multiplayerRole === "join",
+      );
+    }
+  }, [entityPositions, isLocalMultiplayer, multiplayerRole]);
   const applyEquippedWeapon = useCallback(
     (weaponId: WeaponId) => {
       equippedWeaponIdRef.current = weaponId;
@@ -2106,6 +2598,7 @@ export function SurvivalGame({
     game,
     multiplayerMode === "online-host" ||
       multiplayerMode === "online-join",
+    gameRef,
   );
   const {
     readiness: multiplayerReadiness,
@@ -2122,7 +2615,6 @@ export function SurvivalGame({
     players: lobbyPlayers,
     setPlayers: setLobbyPlayers,
     socketRef: multiplayerSocketRef,
-    gameRef,
   } = multiplayer;
   const { width, height } = useWindowDimensions();
   const [arenaViewport, setArenaViewport] = useState({ width: 0, height: 0 });
@@ -2174,9 +2666,6 @@ export function SurvivalGame({
       transform: [{ scale: control.size }],
     };
   };
-  const isLocalMultiplayer =
-    multiplayerMode === "online-host" ||
-    multiplayerMode === "online-join";
   const localPlayerId: PlayerState["id"] =
     multiplayerRole === "join" ? "join" : "host";
   const reviveTargetIsAlive =
@@ -2818,6 +3307,49 @@ export function SurvivalGame({
       ),
     };
   }, [arenaScale, localPlayer.x, localPlayer.y, viewportHeight, viewportWidth]);
+  const [arenaCameraPosition] = useState(
+    () => new Animated.ValueXY({ x: arenaCamera.x, y: arenaCamera.y }),
+  );
+  const arenaCameraCoordsRef = useRef(arenaCamera);
+  const updateArenaCameraPosition = useCallback((x: number, y: number) => {
+    if (
+      arenaCameraCoordsRef.current.x === x &&
+      arenaCameraCoordsRef.current.y === y
+    ) {
+      return;
+    }
+    arenaCameraCoordsRef.current = { x, y };
+    arenaCameraPosition.setValue({ x, y });
+  }, [arenaCameraPosition]);
+  useEffect(() => {
+    if (!isLocalMultiplayer) return;
+    const player =
+      (localPlayerId === "join"
+        ? gameRef.current.joinPlayer
+        : gameRef.current.player) ?? gameRef.current.player;
+    const scaledArenaWidth = ARENA_WIDTH * arenaScale;
+    const scaledArenaHeight = ARENA_HEIGHT * arenaScale;
+    updateArenaCameraPosition(
+      clamp(
+        viewportWidth / 2 - player.x * arenaScale,
+        viewportWidth - scaledArenaWidth - 2,
+        2,
+      ),
+      clamp(
+        viewportHeight / 2 - player.y * arenaScale,
+        viewportHeight - scaledArenaHeight - 2,
+        2,
+      ),
+    );
+  }, [
+    arenaScale,
+    gameRef,
+    isLocalMultiplayer,
+    localPlayerId,
+    updateArenaCameraPosition,
+    viewportHeight,
+    viewportWidth,
+  ]);
   const towerActionCancelControl =
     battleControlSettings.controls.towerActionCancel;
   const towerActionCancelSize = towerActionCancelControl.size;
@@ -2884,6 +3416,9 @@ export function SurvivalGame({
   });
   const remoteMovementRef = useRef<
     Partial<Record<PlayerState["id"], RemotePlayerMovement>>
+  >({});
+  const lastRemoteMovementPacketAtRef = useRef<
+    Partial<Record<PlayerState["id"], number>>
   >({});
   const lastSentMovementRef = useRef<{
     x: number;
@@ -3544,6 +4079,7 @@ export function SurvivalGame({
           ) {
             const localPlayerId = multiplayerRole === "join" ? "join" : "host";
             if (message.playerId !== localPlayerId) {
+              const receivedAt = Date.now();
               remoteMovementRef.current[message.playerId] = {
                 x: message.x,
                 y: message.y,
@@ -3551,8 +4087,10 @@ export function SurvivalGame({
                 velocityY: message.velocityY,
                 direction,
                 moving: message.moving,
-                receivedAt: Date.now(),
+                receivedAt,
               };
+              lastRemoteMovementPacketAtRef.current[message.playerId] =
+                receivedAt;
             }
           }
           return;
@@ -3561,7 +4099,13 @@ export function SurvivalGame({
         if (message.type === "remote-sync" && message.payload) {
           if (multiplayerRole === "join") {
             const authoritativeState = message.payload;
-            if (!remoteMovementRef.current.host) {
+            const lastMovementPacketAt =
+              lastRemoteMovementPacketAtRef.current.host ?? 0;
+            if (
+              Date.now() - lastMovementPacketAt >=
+              MOVEMENT_PACKET_INTERVAL_MS * 2
+            ) {
+              // Full snapshots are a fallback; fresh movement packets carry velocity for prediction.
               remoteMovementRef.current.host = getPlayerMovementSnapshot(
                 authoritativeState.player,
               );
@@ -3770,6 +4314,7 @@ export function SurvivalGame({
     setIsLobbyClosed,
     setLobbyPlayers,
     setMultiplayerReadiness,
+    setGame,
   ]);
 
   useEffect(() => {
@@ -3818,7 +4363,7 @@ export function SurvivalGame({
         Math.hypot(movement.x, movement.y) > 0.05;
       const direction = normalize(moving ? movement : player.facing);
 
-      socket.sendVolatile(
+      socket.send(
         JSON.stringify({
           type: "player-movement",
           playerId: localPlayerId,
@@ -4236,9 +4781,13 @@ export function SurvivalGame({
     setSelectedWeapon(weapon);
     setIsFireHeld(false);
     if (weapon === "gun" && autoFireEnabled && autoFireTargetRef.current) {
+      const state = gameRef.current;
+      const player =
+        (localPlayerId === "join" ? state.joinPlayer : state.player) ??
+        state.player;
       const direction = normalize({
-        x: autoFireTargetRef.current.x - localPlayer.x,
-        y: autoFireTargetRef.current.y - localPlayer.y,
+        x: autoFireTargetRef.current.x - player.x,
+        y: autoFireTargetRef.current.y - player.y,
       });
       aimRef.current = direction;
       setAimDirection(direction);
@@ -4257,14 +4806,18 @@ export function SurvivalGame({
       return;
     }
 
-    const placedTower = game.towers.find(
-      (tower) => tower.ownerId === localPlayer.id && tower.slot === slot,
+    const state = gameRef.current;
+    const player =
+      (localPlayerId === "join" ? state.joinPlayer : state.player) ??
+      state.player;
+    const placedTower = state.towers.find(
+      (tower) => tower.ownerId === player.id && tower.slot === slot,
     );
     if (placedTower) {
       if (
         Math.hypot(
-          localPlayer.x - placedTower.x,
-          localPlayer.y - placedTower.y,
+          player.x - placedTower.x,
+          player.y - placedTower.y,
         ) <= TOWER_REMOVAL_RANGE
       ) {
         sendPlayerAction("remove-tower", aimRef.current, undefined, slot);
@@ -4272,8 +4825,12 @@ export function SurvivalGame({
       return;
     }
 
-    if ((towerCooldowns[slot] ?? 0) > 0) return;
-    if (!getTowerById(localPlayer.equippedTowerIds[slot])) return;
+    const cooldown = state.towerSlotStates.find(
+      (towerSlot) =>
+        towerSlot.ownerId === player.id && towerSlot.slot === slot,
+    )?.cooldown;
+    if ((cooldown ?? 0) > 0) return;
+    if (!getTowerById(player.equippedTowerIds[slot])) return;
     selectedTowerSlotRef.current = slot;
     setSelectedTowerSlot(slot);
     selectedWeaponRef.current = "gun";
@@ -4297,7 +4854,11 @@ export function SurvivalGame({
   };
 
   const triggerDash = useCallback(() => {
-    if (localPlayer.isDead || localPlayer.dashCooldown > 0) {
+    const state = gameRef.current;
+    const player =
+      (localPlayerId === "join" ? state.joinPlayer : state.player) ??
+      state.player;
+    if (player.isDead || player.dashCooldown > 0) {
       return;
     }
     const movement = movementRef.current;
@@ -4306,13 +4867,17 @@ export function SurvivalGame({
         ? normalize(movement)
         : aimRef.current;
     sendPlayerAction("dash", direction);
-  }, [localPlayer.dashCooldown, localPlayer.isDead, sendPlayerAction]);
+  }, [gameRef, localPlayerId, sendPlayerAction]);
   const triggerHeal = useCallback(() => {
-    if (localPlayer.heals <= 0) {
+    const state = gameRef.current;
+    const player =
+      (localPlayerId === "join" ? state.joinPlayer : state.player) ??
+      state.player;
+    if (player.heals <= 0) {
       return;
     }
     sendPlayerAction("heal");
-  }, [localPlayer.heals, sendPlayerAction]);
+  }, [gameRef, localPlayerId, sendPlayerAction]);
 
   const toggleRevive = () => {
     if (isLocalPlayerReviving) {
@@ -4332,10 +4897,35 @@ export function SurvivalGame({
   };
 
   const lastSimulationFrameRef = useRef(0);
+  // Solo keeps its direct 60 FPS state/render path; multiplayer excludes position
+  // updates from React state and drives animated positions at 60 FPS.
   useSurvivalLoop((timestamp: number) => {
     const lastFrame = lastSimulationFrameRef.current;
     const delta = Math.min((timestamp - lastFrame) / 1000 || 0.016, 0.033);
     lastSimulationFrameRef.current = timestamp;
+    if (isLocalMultiplayer && multiplayerRole === "join") {
+      // The host simulates enemies; smooth its snapshots locally between packets.
+      advanceEnemyPositionInterpolation(entityPositions, delta);
+    }
+    const game = gameRef.current;
+    const localPlayer =
+      (localPlayerId === "join" ? game.joinPlayer : game.player) ?? game.player;
+    if (isLocalMultiplayer) {
+      const scaledArenaWidth = ARENA_WIDTH * arenaScale;
+      const scaledArenaHeight = ARENA_HEIGHT * arenaScale;
+      updateArenaCameraPosition(
+        clamp(
+          viewportWidth / 2 - localPlayer.x * arenaScale,
+          viewportWidth - scaledArenaWidth - 2,
+          2,
+        ),
+        clamp(
+          viewportHeight / 2 - localPlayer.y * arenaScale,
+          viewportHeight - scaledArenaHeight - 2,
+          2,
+        ),
+      );
+    }
 
     const canAutoFire =
       autoFireEnabled &&
@@ -4384,12 +4974,6 @@ export function SurvivalGame({
         y: autoAimTarget.y - localPlayer.y,
       });
       aimRef.current = direction;
-      setAimDirection((current) =>
-        Math.abs(current.x - direction.x) > 0.01 ||
-        Math.abs(current.y - direction.y) > 0.01
-          ? direction
-          : current,
-      );
     }
     const shouldAutoFire =
       autoFireEnabled &&
@@ -6257,7 +6841,7 @@ export function SurvivalGame({
 
       return nextState;
     });
-  }, isLocalMultiplayer && multiplayerRole === "join" ? 30 : 60);
+  }, 60);
 
   const updateJoystick = (x: number, y: number) => {
     const dx = x - 45;
@@ -6557,6 +7141,19 @@ export function SurvivalGame({
     );
   }
 
+  const hostPosition = getEntityPositionValue(
+    "player:host",
+    game.player.x,
+    game.player.y,
+  );
+  const joinPosition = game.joinPlayer
+    ? getEntityPositionValue(
+        "player:join",
+        game.joinPlayer.x,
+        game.joinPlayer.y,
+      )
+    : undefined;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={[]}>
       <View style={styles.container}>
@@ -6565,6 +7162,7 @@ export function SurvivalGame({
           scale={arenaScale}
           cameraX={arenaCamera.x}
           cameraY={arenaCamera.y}
+          cameraPosition={isLocalMultiplayer ? arenaCameraPosition : undefined}
           onViewportLayout={updateArenaViewport}
         >
           <Image
@@ -6584,9 +7182,21 @@ export function SurvivalGame({
               return (
                 <EntityShadow
                   key={`enemy-${enemy.id}`}
+                  position={getEntityPositionValue(
+                    `enemy:${enemy.id}`,
+                    enemy.x,
+                    enemy.y,
+                  )}
                   x={enemy.x}
                   y={
                     enemy.y +
+                    (enemy.radius * -0.2 +
+                      Math.max(0, enemy.radius - NORMAL_ENEMY_RADIUS)) *
+                      ENTITY_VISUAL_SCALE +
+                    (enemy.arenaBossId ? 7 : enemy.isBoss ? 2 : 0) -
+                    enemyVerticalOffset * ENTITY_VISUAL_SCALE
+                  }
+                  offsetY={
                     (enemy.radius * -0.2 +
                       Math.max(0, enemy.radius - NORMAL_ENEMY_RADIUS)) *
                       ENTITY_VISUAL_SCALE +
@@ -6609,6 +7219,16 @@ export function SurvivalGame({
                 width={20 * ENTITY_VISUAL_SCALE}
                 height={4 * ENTITY_VISUAL_SCALE}
                 opacity={0.18}
+                position={hostPosition}
+                offsetX={
+                  getOrbPosition(game.player, ghostAnimationTime).x -
+                  game.player.x
+                }
+                offsetY={
+                  getOrbPosition(game.player, ghostAnimationTime).y -
+                  game.player.y +
+                  20 * ENTITY_VISUAL_SCALE
+                }
               />
             )}
             {game.player.buddyId && !game.player.isDead && (
@@ -6621,12 +7241,34 @@ export function SurvivalGame({
                 width={16 * ENTITY_VISUAL_SCALE}
                 height={4 * ENTITY_VISUAL_SCALE}
                 opacity={0.18}
+                position={getEntityPositionValue(
+                  "player:host",
+                  game.player.x,
+                  game.player.y,
+                )}
+                offsetX={
+                  getBuddyPosition(game.player, ghostAnimationTime).x -
+                  game.player.x
+                }
+                offsetY={
+                  getBuddyPosition(game.player, ghostAnimationTime).y -
+                  game.player.y +
+                  10 * ENTITY_VISUAL_SCALE
+                }
               />
             )}
             <EntityShadow
+              position={getEntityPositionValue(
+                "player:host",
+                game.player.x,
+                game.player.y,
+              )}
               x={game.player.x}
               y={
                 game.player.y +
+                game.player.radius * 1.15 * ENTITY_VISUAL_SCALE
+              }
+              offsetY={
                 game.player.radius * 1.15 * ENTITY_VISUAL_SCALE
               }
               width={game.player.radius * 1.9 * ENTITY_VISUAL_SCALE}
@@ -6645,6 +7287,25 @@ export function SurvivalGame({
                     width={14 * ENTITY_VISUAL_SCALE}
                     height={4 * ENTITY_VISUAL_SCALE}
                     opacity={0.18}
+                    position={getEntityPositionValue(
+                      "player:join",
+                      game.joinPlayer.x,
+                      game.joinPlayer.y,
+                    )}
+                    offsetX={
+                      getOrbPosition(
+                        game.joinPlayer,
+                        ghostAnimationTime,
+                      ).x - game.joinPlayer.x
+                    }
+                    offsetY={
+                      getOrbPosition(
+                        game.joinPlayer,
+                        ghostAnimationTime,
+                      ).y -
+                      game.joinPlayer.y +
+                      10 * ENTITY_VISUAL_SCALE
+                    }
                   />
                 )}
                 {game.joinPlayer.buddyId && !game.joinPlayer.isDead && (
@@ -6660,12 +7321,39 @@ export function SurvivalGame({
                     width={16 * ENTITY_VISUAL_SCALE}
                     height={4 * ENTITY_VISUAL_SCALE}
                     opacity={0.18}
+                    position={getEntityPositionValue(
+                      "player:join",
+                      game.joinPlayer.x,
+                      game.joinPlayer.y,
+                    )}
+                    offsetX={
+                      getBuddyPosition(
+                        game.joinPlayer,
+                        ghostAnimationTime,
+                      ).x - game.joinPlayer.x
+                    }
+                    offsetY={
+                      getBuddyPosition(
+                        game.joinPlayer,
+                        ghostAnimationTime,
+                      ).y -
+                      game.joinPlayer.y +
+                      10 * ENTITY_VISUAL_SCALE
+                    }
                   />
                 )}
                 <EntityShadow
+                  position={getEntityPositionValue(
+                    "player:join",
+                    game.joinPlayer.x,
+                    game.joinPlayer.y,
+                  )}
                   x={game.joinPlayer.x}
                   y={
                     game.joinPlayer.y +
+                    game.joinPlayer.radius * 1.15 * ENTITY_VISUAL_SCALE
+                  }
+                  offsetY={
                     game.joinPlayer.radius * 1.15 * ENTITY_VISUAL_SCALE
                   }
                   width={game.joinPlayer.radius * 1.9 * ENTITY_VISUAL_SCALE}
@@ -6705,8 +7393,14 @@ export function SurvivalGame({
             {game.bullets.map((bullet) => (
               <EntityShadow
                 key={`bullet-${bullet.id}`}
+                position={getEntityPositionValue(
+                  `bullet:${bullet.id}`,
+                  bullet.x,
+                  bullet.y,
+                )}
                 x={bullet.x}
                 y={bullet.y + 20 * ENTITY_VISUAL_SCALE}
+                offsetY={20 * ENTITY_VISUAL_SCALE}
                 width={15 * ENTITY_VISUAL_SCALE}
                 height={4 * ENTITY_VISUAL_SCALE}
                 opacity={0.2}
@@ -6715,8 +7409,14 @@ export function SurvivalGame({
             {game.grenadeProjectiles.map((projectile) => (
               <EntityShadow
                 key={`grenade-${projectile.id}`}
+                position={getEntityPositionValue(
+                  `grenade:${projectile.id}`,
+                  projectile.x,
+                  projectile.y,
+                )}
                 x={projectile.x}
                 y={projectile.y + 10 * ENTITY_VISUAL_SCALE}
+                offsetY={10 * ENTITY_VISUAL_SCALE}
                 width={16 * ENTITY_VISUAL_SCALE}
                 height={5 * ENTITY_VISUAL_SCALE}
                 opacity={0.22}
@@ -6725,8 +7425,16 @@ export function SurvivalGame({
             {game.bossProjectiles.map((projectile) => (
               <EntityShadow
                 key={`boss-projectile-${projectile.id}`}
+                position={getEntityPositionValue(
+                  `boss-projectile:${projectile.id}`,
+                  projectile.x,
+                  projectile.y,
+                )}
                 x={projectile.x}
                 y={projectile.y + projectile.radius * 0.8 * ENTITY_VISUAL_SCALE}
+                offsetY={
+                  projectile.radius * 0.8 * ENTITY_VISUAL_SCALE
+                }
                 width={projectile.radius * 2.2 * ENTITY_VISUAL_SCALE}
                 height={projectile.radius * 0.55 * ENTITY_VISUAL_SCALE}
                 opacity={
@@ -6939,15 +7647,19 @@ export function SurvivalGame({
             );
 
             return (
-              <Image
+              <Animated.View
                 key={projectile.id}
                 pointerEvents="none"
-                source={fireballImage}
-                style={[
-                  styles.bossProjectileImage,
-                  {
-                    left: projectile.x - projectile.radius,
-                    top: projectile.y - projectile.radius,
+                style={(() => {
+                  const position = getEntityPositionValue(
+                    `boss-projectile:${projectile.id}`,
+                    projectile.x,
+                    projectile.y,
+                  );
+                  return {
+                    position: "absolute" as const,
+                    left: -projectile.radius,
+                    top: -projectile.radius,
                     width: projectile.radius * 2,
                     height: projectile.radius * 2,
                     zIndex: getEntityDepthIndex(
@@ -6955,15 +7667,33 @@ export function SurvivalGame({
                       projectile.radius,
                     ),
                     opacity: projectileOpacity,
-                    transform: [
-                      { rotate: `${projectileAngle}rad` },
-                      { scaleY: -1 },
-                      { scale: ENTITY_VISUAL_SCALE },
+                    transform: position?.getTranslateTransform() ?? [
+                      { translateX: projectile.x },
+                      { translateY: projectile.y },
                     ],
-                  },
-                ]}
-                contentFit="contain"
-              />
+                  };
+                })()}
+              >
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      {
+                        transform: [
+                          { rotate: `${projectileAngle}rad` },
+                          { scaleY: -1 },
+                          { scale: ENTITY_VISUAL_SCALE },
+                        ],
+                      },
+                    ]}
+                  >
+                    <Image
+                      source={fireballImage}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="contain"
+                    />
+                  </View>
+              </Animated.View>
             );
           })}
 
@@ -7172,28 +7902,48 @@ export function SurvivalGame({
             );
           })}
           {game.bullets.map((bullet) => (
-            <Image
+            <Animated.View
               key={bullet.id}
               pointerEvents="none"
-              source={
-                bullet.isHighDamage
-                  ? getWeaponAssets(bullet.weaponId).highDamageProjectileImage
-                  : getWeaponAssets(bullet.weaponId).projectileImage
-              }
-              contentFit="contain"
-              style={[
-                styles.bullet,
-                {
-                  left: bullet.x - 8,
-                  top: bullet.y - 6,
+              style={(() => {
+                const position = getEntityPositionValue(
+                  `bullet:${bullet.id}`,
+                  bullet.x,
+                  bullet.y,
+                );
+                return {
+                  position: "absolute" as const,
+                  left: -8,
+                  top: -6,
+                  width: 16,
+                  height: 12,
                   zIndex: getEntityDepthIndex(bullet.y),
-                  transform: [
-                    { rotate: `${Math.atan2(bullet.vy, bullet.vx)}rad` },
-                    { scale: ENTITY_VISUAL_SCALE },
+                  transform: position?.getTranslateTransform() ?? [
+                    { translateX: bullet.x },
+                    { translateY: bullet.y },
                   ],
-                },
-              ]}
-            />
+                };
+              })()}
+            >
+              <Image
+                source={
+                  bullet.isHighDamage
+                    ? getWeaponAssets(bullet.weaponId)
+                        .highDamageProjectileImage
+                    : getWeaponAssets(bullet.weaponId).projectileImage
+                }
+                contentFit="contain"
+                style={[
+                  styles.bullet,
+                  {
+                    transform: [
+                      { rotate: `${Math.atan2(bullet.vy, bullet.vx)}rad` },
+                      { scale: ENTITY_VISUAL_SCALE },
+                    ],
+                  },
+                ]}
+              />
+            </Animated.View>
           ))}
 
           {game.grenadeExplosions.map((explosion) => (
@@ -7232,24 +7982,43 @@ export function SurvivalGame({
           ))}
 
           {game.grenadeProjectiles.map((projectile) => (
-            <Image
+            <Animated.View
               key={projectile.id}
               pointerEvents="none"
-              source={bombImage}
-              contentFit="contain"
-              style={[
-                styles.grenadeProjectile,
-                {
-                  left: projectile.x - 12,
-                  top: projectile.y - 12,
+              style={(() => {
+                const position = getEntityPositionValue(
+                  `grenade:${projectile.id}`,
+                  projectile.x,
+                  projectile.y,
+                );
+                return {
+                  position: "absolute" as const,
+                  left: -12,
+                  top: -12,
+                  width: 24,
+                  height: 24,
                   zIndex: getEntityDepthIndex(projectile.y, 12),
-                  transform: [
-                    { rotate: `${projectile.elapsed * 2}rad` },
-                    { scale: ENTITY_VISUAL_SCALE },
+                  transform: position?.getTranslateTransform() ?? [
+                    { translateX: projectile.x },
+                    { translateY: projectile.y },
                   ],
-                },
-              ]}
-            />
+                };
+              })()}
+            >
+              <Image
+                source={bombImage}
+                contentFit="contain"
+                style={[
+                  styles.grenadeProjectile,
+                  {
+                    transform: [
+                      { rotate: `${projectile.elapsed * 2}rad` },
+                      { scale: ENTITY_VISUAL_SCALE },
+                    ],
+                  },
+                ]}
+              />
+            </Animated.View>
           ))}
 
           <DamageNumberLayer
@@ -7261,6 +8030,20 @@ export function SurvivalGame({
             styles={styles as unknown as SurvivalUiStyles}
             game={game}
             animationTime={ghostAnimationTime}
+            positions={
+              isLocalMultiplayer
+                ? Object.fromEntries(
+                    game.enemies.map((enemy) => [
+                      String(enemy.id),
+                      getEntityPositionValue(
+                        `enemy:${enemy.id}`,
+                        enemy.x,
+                        enemy.y,
+                      ),
+                    ]),
+                  )
+                : undefined
+            }
           />
 
           {autoAimCrosshairTarget && (
@@ -7445,69 +8228,108 @@ export function SurvivalGame({
           })}
 
           {game.player.orbEquipped && !game.player.isDead && (
-            <Image
-              pointerEvents="none"
-              source={getOrbSkin(game.player.orbSkinId).orbImage}
-              contentFit="contain"
-              style={[
-                styles.orbCompanion,
-                {
-                  left: getOrbPosition(game.player, ghostAnimationTime).x - 10,
-                  top: getOrbPosition(game.player, ghostAnimationTime).y - 10,
-                  zIndex: getEntityDepthIndex(
-                    getOrbPosition(game.player, ghostAnimationTime).y,
-                    10,
-                  ),
-                  transform: [
+            (() => {
+              const playerPosition = hostPosition;
+              const orbPosition = getOrbPosition(
+                game.player,
+                ghostAnimationTime,
+              );
+              return (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.orbCompanion,
                     {
-                      scaleX: getOrbScaleX(game.player),
+                      left: playerPosition
+                        ? Animated.add(
+                            playerPosition.x,
+                            orbPosition.x - game.player.x - 10,
+                          )
+                        : orbPosition.x - 10,
+                      top: playerPosition
+                        ? Animated.add(
+                            playerPosition.y,
+                            orbPosition.y - game.player.y - 10,
+                          )
+                        : orbPosition.y - 10,
+                      zIndex: getEntityDepthIndex(orbPosition.y, 10),
+                      transform: [
+                        { scaleX: getOrbScaleX(game.player) },
+                        { scale: ENTITY_VISUAL_SCALE },
+                      ],
                     },
-                    { scale: ENTITY_VISUAL_SCALE },
-                  ],
-                },
-              ]}
-            />
+                  ]}
+                >
+                  <Image
+                    source={getOrbSkin(game.player.orbSkinId).orbImage}
+                    contentFit="contain"
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
+              );
+            })()
           )}
 
           {game.player.buddyId && !game.player.isDead && (
-            <Image
-              pointerEvents="none"
-              source={getBuddy(game.player.buddyId)?.source}
-              contentFit="contain"
-              style={[
-                styles.buddyCompanion,
-                {
-                  left:
-                    getBuddyPosition(game.player, ghostAnimationTime)
-                      .x - 12,
-                  top:
-                    getBuddyPosition(game.player, ghostAnimationTime)
-                      .y - 12,
-                  zIndex: getEntityDepthIndex(
-                    getBuddyPosition(game.player, ghostAnimationTime).y,
-                    12,
-                  ),
-                  transform: [
+            (() => {
+              const playerPosition = hostPosition;
+              const buddyPosition = getBuddyPosition(
+                game.player,
+                ghostAnimationTime,
+              );
+              return (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.buddyCompanion,
                     {
-                      translateY:
-                        Math.sin(ghostAnimationTime * 8) *
-                        1.5 *
-                        ENTITY_VISUAL_SCALE,
+                      left: playerPosition
+                        ? Animated.add(
+                            playerPosition.x,
+                            buddyPosition.x - game.player.x - 12,
+                          )
+                        : buddyPosition.x - 12,
+                      top: playerPosition
+                        ? Animated.add(
+                            playerPosition.y,
+                            buddyPosition.y - game.player.y - 12,
+                          )
+                        : buddyPosition.y - 12,
+                      zIndex: getEntityDepthIndex(buddyPosition.y, 12),
+                      transform: [
+                        {
+                          translateY:
+                            Math.sin(ghostAnimationTime * 8) *
+                            1.5 *
+                            ENTITY_VISUAL_SCALE,
+                        },
+                        { scale: ENTITY_VISUAL_SCALE },
+                      ],
                     },
-                    { scale: ENTITY_VISUAL_SCALE },
-                  ],
-                },
-              ]}
-            />
+                  ]}
+                >
+                  <Image
+                    source={getBuddy(game.player.buddyId)?.source}
+                    contentFit="contain"
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
+              );
+            })()
           )}
 
-          <PlayerAfterimages player={game.player} />
-          <View
+          <PlayerAfterimages
+            player={game.player}
+            position={getEntityPositionValue(
+              "player:host",
+              game.player.x,
+              game.player.y,
+            )}
+          />
+          <Animated.View
             style={[
               styles.player,
               {
-                left: game.player.x - game.player.radius * 1.3,
-                top: game.player.y - game.player.radius * 1.3,
                 width: game.player.radius * 2.6,
                 height: game.player.radius * 2.6,
                 zIndex: getEntityDepthIndex(
@@ -7516,6 +8338,19 @@ export function SurvivalGame({
                 ),
                 shadowColor: game.player.skinColor,
                 opacity: game.player.isDead ? 0.45 : 1,
+                left: hostPosition
+                  ? Animated.add(
+                      hostPosition.x,
+                      -game.player.radius * 1.3,
+                    )
+                  : game.player.x - game.player.radius * 1.3,
+                top: hostPosition
+                  ? Animated.add(
+                      hostPosition.y,
+                      -game.player.radius * 1.3,
+                    )
+                  : game.player.y - game.player.radius * 1.3,
+                transform: [{ scale: ENTITY_VISUAL_SCALE }],
               },
             ]}
           >
@@ -7571,7 +8406,7 @@ export function SurvivalGame({
                 ]}
               />
             )}
-          </View>
+          </Animated.View>
 
           {game.player.isDead && (
             <Image
@@ -7635,72 +8470,102 @@ export function SurvivalGame({
           {game.joinPlayer && (
             <>
               {game.joinPlayer.orbEquipped && !game.joinPlayer.isDead && (
-                <Image
-                  pointerEvents="none"
-                  source={getOrbSkin(game.joinPlayer.orbSkinId).orbImage}
-                  contentFit="contain"
-                  style={[
-                    styles.orbCompanion,
-                    {
-                      left:
-                        getOrbPosition(game.joinPlayer, ghostAnimationTime).x -
-                        10,
-                      top:
-                        getOrbPosition(game.joinPlayer, ghostAnimationTime).y -
-                        10,
-                      zIndex: getEntityDepthIndex(
-                        getOrbPosition(game.joinPlayer, ghostAnimationTime).y,
-                        10,
-                      ),
-                      transform: [
+                (() => {
+                  const playerPosition = joinPosition;
+                  const orbPosition = getOrbPosition(
+                    game.joinPlayer,
+                    ghostAnimationTime,
+                  );
+                  return (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        styles.orbCompanion,
                         {
-                          scaleX: getOrbScaleX(game.joinPlayer),
+                          left: playerPosition
+                            ? Animated.add(
+                                playerPosition.x,
+                                orbPosition.x - game.joinPlayer.x - 10,
+                              )
+                            : orbPosition.x - 10,
+                          top: playerPosition
+                            ? Animated.add(
+                                playerPosition.y,
+                                orbPosition.y - game.joinPlayer.y - 10,
+                              )
+                            : orbPosition.y - 10,
+                          zIndex: getEntityDepthIndex(orbPosition.y, 10),
+                          transform: [
+                            { scaleX: getOrbScaleX(game.joinPlayer) },
+                            { scale: ENTITY_VISUAL_SCALE },
+                          ],
                         },
-                        { scale: ENTITY_VISUAL_SCALE },
-                      ],
-                    },
-                  ]}
-                />
+                      ]}
+                    >
+                      <Image
+                        source={getOrbSkin(game.joinPlayer.orbSkinId).orbImage}
+                        contentFit="contain"
+                        style={StyleSheet.absoluteFill}
+                      />
+                    </Animated.View>
+                  );
+                })()
               )}
               {game.joinPlayer.buddyId && !game.joinPlayer.isDead && (
-                <Image
-                  pointerEvents="none"
-                  source={getBuddy(game.joinPlayer.buddyId)?.source}
-                  contentFit="contain"
-                  style={[
-                    styles.buddyCompanion,
-                    {
-                      left:
-                        getBuddyPosition(game.joinPlayer, ghostAnimationTime)
-                          .x - 12,
-                      top:
-                        getBuddyPosition(game.joinPlayer, ghostAnimationTime)
-                          .y - 12,
-                      zIndex: getEntityDepthIndex(
-                        getBuddyPosition(game.joinPlayer, ghostAnimationTime)
-                          .y,
-                        12,
-                      ),
-                      transform: [
+                (() => {
+                  const playerPosition = joinPosition;
+                  const buddyPosition = getBuddyPosition(
+                    game.joinPlayer,
+                    ghostAnimationTime,
+                  );
+                  return (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        styles.buddyCompanion,
                         {
-                          translateY:
-                            Math.sin(ghostAnimationTime * 8 + 1) *
-                            1.5 *
-                            ENTITY_VISUAL_SCALE,
+                          left: playerPosition
+                            ? Animated.add(
+                                playerPosition.x,
+                                buddyPosition.x - game.joinPlayer.x - 12,
+                              )
+                            : buddyPosition.x - 12,
+                          top: playerPosition
+                            ? Animated.add(
+                                playerPosition.y,
+                                buddyPosition.y - game.joinPlayer.y - 12,
+                              )
+                            : buddyPosition.y - 12,
+                          zIndex: getEntityDepthIndex(buddyPosition.y, 12),
+                          transform: [
+                            {
+                              translateY:
+                                Math.sin(ghostAnimationTime * 8 + 1) *
+                                1.5 *
+                                ENTITY_VISUAL_SCALE,
+                            },
+                            { scale: ENTITY_VISUAL_SCALE },
+                          ],
                         },
-                        { scale: ENTITY_VISUAL_SCALE },
-                      ],
-                    },
-                  ]}
-                />
+                      ]}
+                    >
+                      <Image
+                        source={getBuddy(game.joinPlayer.buddyId)?.source}
+                        contentFit="contain"
+                        style={StyleSheet.absoluteFill}
+                      />
+                    </Animated.View>
+                  );
+                })()
               )}
-              <PlayerAfterimages player={game.joinPlayer} />
-              <View
+              <PlayerAfterimages
+                player={game.joinPlayer}
+                position={joinPosition}
+              />
+              <Animated.View
                 style={[
                   styles.player,
                   {
-                    left: game.joinPlayer.x - game.joinPlayer.radius * 1.3,
-                    top: game.joinPlayer.y - game.joinPlayer.radius * 1.3,
                     width: game.joinPlayer.radius * 2.6,
                     height: game.joinPlayer.radius * 2.6,
                     zIndex: getEntityDepthIndex(
@@ -7709,6 +8574,19 @@ export function SurvivalGame({
                     ),
                     shadowColor: game.joinPlayer.skinColor,
                     opacity: game.joinPlayer.isDead ? 0.45 : 1,
+                    left: joinPosition
+                      ? Animated.add(
+                          joinPosition.x,
+                          -game.joinPlayer.radius * 1.3,
+                        )
+                      : game.joinPlayer.x - game.joinPlayer.radius * 1.3,
+                    top: joinPosition
+                      ? Animated.add(
+                          joinPosition.y,
+                          -game.joinPlayer.radius * 1.3,
+                        )
+                      : game.joinPlayer.y - game.joinPlayer.radius * 1.3,
+                    transform: [{ scale: ENTITY_VISUAL_SCALE }],
                   },
                 ]}
               >
@@ -7766,7 +8644,7 @@ export function SurvivalGame({
                     ]}
                   />
                 )}
-              </View>
+              </Animated.View>
             </>
           )}
           {game.joinPlayer?.isDead && (
@@ -8196,7 +9074,7 @@ export function SurvivalGame({
         <SurvivalWarpOverlay
           styles={styles as unknown as SurvivalUiStyles}
           game={game}
-          opacity={getWarpFadeOpacity(game.warpTransitionTimer)}
+          opacity={warpTransitionOpacity}
         />
       </View>
     </SafeAreaView>

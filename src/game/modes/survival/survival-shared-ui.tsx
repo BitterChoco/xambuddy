@@ -15,8 +15,6 @@ import {
   type ProfilePictureId,
 } from "@/constants/player-profile";
 import {
-  ARENA_HEIGHT,
-  ARENA_WIDTH,
   BOSS_ENTRANCE_DURATION,
   ENEMY_DEATH_FADE_DURATION,
   getArenaBossById,
@@ -56,7 +54,7 @@ import {
 } from "@/services/assets";
 import { Image } from "expo-image";
 import { memo } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Animated, StyleSheet, View } from "react-native";
 import {
   GestureDetector,
   usePanGesture,
@@ -850,10 +848,12 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
   styles,
   game,
   animationTime,
+  positions,
 }: {
   styles: SurvivalUiStyles;
   game: GameState;
   animationTime: number;
+  positions?: Record<string, Animated.ValueXY | undefined>;
 }) {
   return (
     <>
@@ -899,19 +899,10 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
         const healthBarHeight = isArenaBoss ? 0 : 10;
         const healthBarLowerOffset = isArenaBoss ? 14 : isElite ? 8 : 0;
         const enemyVerticalOffset = isArenaBoss ? 21 : isElite ? 15 : 0;
-        const healthBarLeft = Math.min(
-          ARENA_WIDTH - healthBarWidth - 2,
-          Math.max(2, enemy.x - healthBarWidth / 2),
-        );
-        const healthBarTop = Math.min(
-          ARENA_HEIGHT - healthBarHeight - 2,
-          Math.max(
-            2,
-            enemy.y -
-              (enemy.radius + healthBarHeight + 8) * ENTITY_VISUAL_SCALE +
-              healthBarLowerOffset * ENTITY_VISUAL_SCALE,
-          ),
-        );
+        const healthBarLeft = -healthBarWidth / 2;
+        const healthBarTop =
+          -(enemy.radius + healthBarHeight + 8) * ENTITY_VISUAL_SCALE +
+          healthBarLowerOffset * ENTITY_VISUAL_SCALE;
         const healthBarVisualLeft =
           healthBarLeft +
           (healthBarWidth * (1 - ENTITY_VISUAL_SCALE)) / 2;
@@ -963,10 +954,16 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
           ? getAfterimageTrail(enemy, dashDirection, enemy.radius, "dash")
           : [];
         return (
-          <View
+          <Animated.View
             key={enemy.id}
             style={{
+              position: "absolute",
               zIndex: getEntityDepthIndex(enemy.y, enemy.radius),
+              transform:
+                positions?.[enemy.id]?.getTranslateTransform() ?? [
+                  { translateX: enemy.x },
+                  { translateY: enemy.y },
+                ],
             }}
           >
             {afterimages.map((afterimage, index) => (
@@ -976,9 +973,10 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
                 style={[
                   styles.enemy,
                   {
-                    left: afterimage.x - enemy.radius,
+                    left: afterimage.x - enemy.x - enemy.radius,
                     top:
                       afterimage.y -
+                      enemy.y -
                       enemy.radius -
                       enemyVerticalOffset * ENTITY_VISUAL_SCALE,
                     width: enemy.radius * 2,
@@ -1041,7 +1039,7 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
                 style={{
                   position: "absolute",
                   left: healthBarVisualLeft + index * 7,
-                  top: Math.max(0, healthBarVisualTop - 6),
+                  top: healthBarVisualTop - 6,
                   width: 6,
                   height: 6,
                   zIndex: 8,
@@ -1053,10 +1051,9 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
                 styles.enemy,
                 isArenaBoss && styles.arenaBossEnemy,
                 {
-                  left: enemy.x - enemy.radius,
+                  left: -enemy.radius,
                   top:
-                    enemy.y -
-                    enemy.radius -
+                    -enemy.radius -
                     enemyVerticalOffset * ENTITY_VISUAL_SCALE,
                   width: enemy.radius * 2,
                   height: enemy.radius * 2,
@@ -1103,7 +1100,7 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
                 />
               )}
             </View>
-          </View>
+          </Animated.View>
         );
       })}
       {game.enemyDeathEffects.map((effect) => (

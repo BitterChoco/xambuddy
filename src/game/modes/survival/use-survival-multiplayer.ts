@@ -1,6 +1,6 @@
 import type { GameState } from "@/game/modes/survival/survival-types";
 import type { MultiplayerSocket } from "@/services/network";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 
 export type MultiplayerReadiness = { host: boolean; join: boolean };
 export type MultiplayerConnectionStatus =
@@ -25,6 +25,7 @@ export type LobbyPlayer = {
 export function useSurvivalMultiplayer(
   game: GameState,
   startsInLobby: boolean,
+  simulationRef?: MutableRefObject<GameState>,
 ) {
   const [readiness, setReadiness] = useState<MultiplayerReadiness>({
     host: true,
@@ -40,15 +41,12 @@ export function useSurvivalMultiplayer(
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
   const readinessRef = useRef(readiness);
   const socketRef = useRef<MultiplayerSocket | null>(null);
-  const gameRef = useRef(game);
+  const fallbackGameRef = useRef(game);
+  const gameRef = simulationRef ?? fallbackGameRef;
 
   useEffect(() => {
     readinessRef.current = readiness;
   }, [readiness]);
-
-  useEffect(() => {
-    gameRef.current = game;
-  }, [game]);
 
   useEffect(
     () => () => {

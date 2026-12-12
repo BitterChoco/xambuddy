@@ -12,7 +12,7 @@ const ARENA_HEIGHT = 360;
 const ARENA_FENCE_PADDING = 48;
 const MAX_MOVEMENT_SPEED = 900;
 const MOVEMENT_STEP_GRACE = 24;
-const MIN_MOVEMENT_INTERVAL_MS = 40;
+const MIN_MOVEMENT_INTERVAL_MS = 20;
 const MOVEMENT_WARNING_INTERVAL_MS = 5000;
 
 function createRoomCode(rooms) {
@@ -270,7 +270,7 @@ export function createMultiplayerServer() {
 
         room.movementStates[playerId] = movement;
         const { receivedAt: _receivedAt, ...playerState } = movement;
-        socket.to(roomCode).volatile.emit(
+        socket.to(roomCode).emit(
           "message",
           JSON.stringify({ type: "player-movement", ...playerState }),
         );

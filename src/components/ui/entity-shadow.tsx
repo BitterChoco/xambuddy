@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Animated, StyleSheet } from "react-native";
 
 type EntityShadowProps = {
   x: number;
@@ -7,6 +7,9 @@ type EntityShadowProps = {
   width: number;
   height: number;
   opacity?: number;
+  position?: Animated.ValueXY;
+  offsetX?: number;
+  offsetY?: number;
 };
 
 function EntityShadow({
@@ -15,21 +18,31 @@ function EntityShadow({
   width,
   height,
   opacity = 0.24,
+  position,
+  offsetX = 0,
+  offsetY = 0,
 }: EntityShadowProps) {
+  const shadowStyle = position
+    ? {
+        left: offsetX - width / 2,
+        top: offsetY - height / 2,
+        width,
+        height,
+        opacity,
+        transform: position.getTranslateTransform(),
+      }
+    : {
+        left: x - width / 2,
+        top: y - height / 2,
+        width,
+        height,
+        opacity,
+      };
+
   return (
-    <View
+    <Animated.View
       pointerEvents="none"
-      style={[
-        styles.shadow,
-        {
-          left: x - height / 2,
-          top: y - height / 2,
-          width: height,
-          height,
-          opacity,
-          transform: [{ scaleX: width / height }],
-        },
-      ]}
+      style={[styles.shadow, shadowStyle]}
     />
   );
 }

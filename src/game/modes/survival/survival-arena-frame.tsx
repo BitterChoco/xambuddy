@@ -1,7 +1,7 @@
 import { ARENA_HEIGHT, ARENA_WIDTH } from "@/game/modes/survival/survival-config";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Animated, View } from "react-native";
 
 /** Shared bounded arena viewport, scaling the game world to the available screen. */
 export function SurvivalArenaFrame({
@@ -9,6 +9,7 @@ export function SurvivalArenaFrame({
   scale,
   cameraX,
   cameraY,
+  cameraPosition,
   onViewportLayout,
   children,
 }: {
@@ -16,6 +17,7 @@ export function SurvivalArenaFrame({
   scale: number;
   cameraX: number;
   cameraY: number;
+  cameraPosition?: Animated.ValueXY;
   onViewportLayout: (size: { width: number; height: number }) => void;
   children: ReactNode;
 }) {
@@ -24,18 +26,28 @@ export function SurvivalArenaFrame({
       style={styles.arenaStage}
       onLayout={({ nativeEvent }) => onViewportLayout(nativeEvent.layout)}
     >
-      <View
+      <Animated.View
         style={[
           styles.arena,
           {
-            left: cameraX + (ARENA_WIDTH * (scale - 1)) / 2,
-            top: cameraY + (ARENA_HEIGHT * (scale - 1)) / 2,
+            left: cameraPosition
+              ? Animated.add(
+                  cameraPosition.x,
+                  (ARENA_WIDTH * (scale - 1)) / 2,
+                )
+              : cameraX + (ARENA_WIDTH * (scale - 1)) / 2,
+            top: cameraPosition
+              ? Animated.add(
+                  cameraPosition.y,
+                  (ARENA_HEIGHT * (scale - 1)) / 2,
+                )
+              : cameraY + (ARENA_HEIGHT * (scale - 1)) / 2,
             transform: [{ scale }],
           },
         ]}
       >
         {children}
-      </View>
+      </Animated.View>
     </View>
   );
 }
