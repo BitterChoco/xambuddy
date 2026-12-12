@@ -171,6 +171,7 @@ import type {
   OrbBeam,
   PlacedTower,
   PlayerInput,
+  PlayerMovementUpdate,
   PlayerState,
   PowerUpChoice,
   PowerUpId,
@@ -205,7 +206,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const MULTIPLAYER_SOCKET_OPEN = 1;
-const JOINER_POSITION_SNAP_DISTANCE = 48;
+const REMOTE_POSITION_SMOOTHING = 14;
+const REMOTE_MOVEMENT_EXTRAPOLATION_MS = 150;
+const LOCAL_POSITION_RECONCILIATION_THRESHOLD = 48;
+const MAX_LOCAL_POSITION_CORRECTION = 4;
+const MOVEMENT_PACKET_INTERVAL_MS = 50;
 const TOWER_REMOVAL_RANGE = 30;
 const TOWER_ACTION_DURATION = 1;
 const TOWER_FREEZE_REAPPLY_COOLDOWN = 0.5;
@@ -416,6 +421,7 @@ function getPlayerVisualFacing(
 }
 
 function getPlayerSpriteRow(player: PlayerState) {
+  // Sprite rows and frame timing are derived locally from movement and aim state.
   const direction = player.isAiming
     ? player.facing
     : (player.movement ?? { x: 0, y: 0 });
@@ -425,6 +431,19 @@ function getPlayerSpriteRow(player: PlayerState) {
   if (Math.max(horizontal, vertical) < 0.1) return 4;
   if (horizontal >= vertical) return direction.x > 0 ? 0 : 1;
   return direction.y > 0 ? 3 : 2;
+}
+
+function getPlayerAnimationSpeed(player: PlayerState) {
+  // Idle, walk, and run cadence follows local movement state, never network frame data.
+  const movement = player.movement ?? { x: 0, y: 0 };
+  if (Math.hypot(movement.x, movement.y) < 0.1) return 450;
+  if (
+    player.dashTimer > 0 ||
+    getEffectivePlayerSpeed(player) > PLAYER_SPEED * 1.35
+  ) {
+    return 150;
+  }
+  return 250;
 }
 
 function getPlayerWeaponDirection(player: PlayerState) {
@@ -528,6 +547,7 @@ function PlayerAfterimages({ player }: { player: PlayerState }) {
             row={getPlayerSpriteRow(player)}
             displaySize={player.radius * 2.6}
             fallbackScaleX={player.visualFacing > 0 ? -1 : 1}
+            animationSpeed={getPlayerAnimationSpeed(player)}
           />
         </View>
       ))}
@@ -1505,6 +1525,71 @@ function advancePlayerDash(player: PlayerState, delta: number): PlayerState {
       player.visualFacing,
       player.dashDirection.x,
     ),
+  };
+}
+
+type RemotePlayerMovement = Omit<PlayerMovementUpdate, "playerId"> & {
+  receivedAt: number;
+};
+
+function getPlayerMovementSnapshot(player: PlayerState): RemotePlayerMovement {
+  const movement = player.movement ?? { x: 0, y: 0 };
+  const moving = Math.hypot(movement.x, movement.y) > 0.05;
+  return {
+    x: player.x,
+    y: player.y,
+    velocityX: 0,
+    velocityY: 0,
+    direction: normalize(moving ? movement : player.facing),
+    moving,
+    receivedAt: Date.now(),
+  };
+}
+
+function interpolateRemotePlayer(
+  player: PlayerState,
+  movement: RemotePlayerMovement,
+  delta: number,
+): PlayerState {
+  // Frame-rate-independent smoothing prevents 20 Hz snapshots from moving sprites in steps.
+  const amount = 1 - Math.exp(-REMOTE_POSITION_SMOOTHING * delta);
+  const ageMs = Math.max(0, Date.now() - movement.receivedAt);
+  const extrapolationSeconds =
+    Math.min(ageMs, REMOTE_MOVEMENT_EXTRAPOLATION_MS) / 1000;
+  const targetX = clamp(
+    movement.x + movement.velocityX * extrapolationSeconds,
+    ARENA_FENCE_PADDING + player.radius,
+    ARENA_WIDTH - ARENA_FENCE_PADDING - player.radius,
+  );
+  const targetY = clamp(
+    movement.y + movement.velocityY * extrapolationSeconds,
+    ARENA_FENCE_PADDING + player.radius,
+    ARENA_HEIGHT - ARENA_FENCE_PADDING - player.radius,
+  );
+  const isFresh = ageMs < REMOTE_MOVEMENT_EXTRAPOLATION_MS;
+  const isMoving = movement.moving && isFresh;
+  const movementVector = isMoving ? movement.direction : { x: 0, y: 0 };
+  const visualFacing = isMoving
+    ? getPlayerVisualFacing(player.visualFacing, movement.direction.x)
+    : player.visualFacing;
+  const x = player.x + (targetX - player.x) * amount;
+  const y = player.y + (targetY - player.y) * amount;
+  if (
+    Math.abs(targetX - x) < 0.01 &&
+    Math.abs(targetY - y) < 0.01 &&
+    player.movement?.x === movementVector.x &&
+    player.movement?.y === movementVector.y &&
+    player.visualFacing === visualFacing
+  ) {
+    return player;
+  }
+
+  return {
+    ...player,
+    x,
+    y,
+    movement: movementVector,
+    visualFacing,
   };
 }
 
@@ -2787,7 +2872,6 @@ export function SurvivalGame({
   });
   const grenadeAimOriginRef = useRef<Vector>({ x: 0, y: 0 });
   const remoteInputRef = useRef<PlayerInput>({
-    movement: { x: 0, y: 0 },
     aim: { x: 1, y: 0 },
     firing: false,
     manualAiming: false,
@@ -2798,6 +2882,14 @@ export function SurvivalGame({
     towerSlot: null,
     reviveTargetId: null,
   });
+  const remoteMovementRef = useRef<
+    Partial<Record<PlayerState["id"], RemotePlayerMovement>>
+  >({});
+  const lastSentMovementRef = useRef<{
+    x: number;
+    y: number;
+    timestamp: number;
+  } | null>(null);
   const [remoteTowerSlot, setRemoteTowerSlot] = useState<number | null>(null);
 
   useEffect(() => {
@@ -3199,7 +3291,13 @@ export function SurvivalGame({
           payload?: GameState;
           action?: string;
           powerUpId?: string;
+          playerId?: string;
+          x?: number;
+          y?: number;
+          velocityX?: number;
+          velocityY?: number;
           direction?: Vector;
+          moving?: boolean;
           grenadeRange?: number;
           towerSlot?: number;
           sourceRole?: string;
@@ -3237,6 +3335,11 @@ export function SurvivalGame({
           const roomGameState = message.room.gameState;
           if (multiplayerRole === "join" && roomGameState?.isRunning) {
             setIsMultiplayerLobby(false);
+            if (!remoteMovementRef.current.host) {
+              remoteMovementRef.current.host = getPlayerMovementSnapshot(
+                roomGameState.player,
+              );
+            }
           }
           const readyMap = {
             host: false,
@@ -3384,21 +3487,99 @@ export function SurvivalGame({
                 };
               }
 
-              return multiplayerRole === "join" && roomGameState
-                ? { ...nextState, ...roomGameState }
-                : nextState;
+              if (multiplayerRole !== "join" || !roomGameState) {
+                return nextState;
+              }
+
+              const preservePositions =
+                nextState.isRunning && roomGameState.isRunning;
+              return {
+                ...nextState,
+                ...roomGameState,
+                player: preservePositions
+                  ? {
+                      ...roomGameState.player,
+                      x: nextState.player.x,
+                      y: nextState.player.y,
+                      movement: nextState.player.movement,
+                      visualFacing: nextState.player.visualFacing,
+                    }
+                  : roomGameState.player,
+                joinPlayer:
+                  preservePositions &&
+                  nextState.joinPlayer &&
+                  roomGameState.joinPlayer
+                    ? {
+                        ...roomGameState.joinPlayer,
+                        x: nextState.joinPlayer.x,
+                        y: nextState.joinPlayer.y,
+                        movement: nextState.joinPlayer.movement,
+                        facing: nextState.joinPlayer.facing,
+                        visualFacing: nextState.joinPlayer.visualFacing,
+                      }
+                    : roomGameState.joinPlayer,
+              };
             });
           }
 
           return;
         }
 
+        if (message.type === "player-movement") {
+          const direction = message.direction;
+          if (
+            (message.playerId === "host" || message.playerId === "join") &&
+            typeof message.x === "number" &&
+            Number.isFinite(message.x) &&
+            typeof message.y === "number" &&
+            Number.isFinite(message.y) &&
+            typeof message.velocityX === "number" &&
+            Number.isFinite(message.velocityX) &&
+            typeof message.velocityY === "number" &&
+            Number.isFinite(message.velocityY) &&
+            direction &&
+            Number.isFinite(direction.x) &&
+            Number.isFinite(direction.y) &&
+            typeof message.moving === "boolean"
+          ) {
+            const localPlayerId = multiplayerRole === "join" ? "join" : "host";
+            if (message.playerId !== localPlayerId) {
+              remoteMovementRef.current[message.playerId] = {
+                x: message.x,
+                y: message.y,
+                velocityX: message.velocityX,
+                velocityY: message.velocityY,
+                direction,
+                moving: message.moving,
+                receivedAt: Date.now(),
+              };
+            }
+          }
+          return;
+        }
+
         if (message.type === "remote-sync" && message.payload) {
           if (multiplayerRole === "join") {
             const authoritativeState = message.payload;
+            if (!remoteMovementRef.current.host) {
+              remoteMovementRef.current.host = getPlayerMovementSnapshot(
+                authoritativeState.player,
+              );
+            }
             setGame((previous) => {
               const predictedPlayer = previous.joinPlayer;
               const authoritativePlayer = authoritativeState.joinPlayer;
+              const preserveRemoteHostPosition =
+                previous.isRunning && authoritativeState.isRunning;
+              const remoteHostPlayer = preserveRemoteHostPosition
+                ? {
+                    ...authoritativeState.player,
+                    x: previous.player.x,
+                    y: previous.player.y,
+                    movement: previous.player.movement,
+                    visualFacing: previous.player.visualFacing,
+                  }
+                : authoritativeState.player;
               if (
                 !authoritativeState.isRunning ||
                 authoritativeState.isPaused ||
@@ -3408,26 +3589,35 @@ export function SurvivalGame({
                 predictedPlayer.isDead ||
                 authoritativePlayer.isDead
               ) {
-                return authoritativeState;
+                return {
+                  ...authoritativeState,
+                  player: remoteHostPlayer,
+                };
               }
 
               const positionError = Math.hypot(
                 authoritativePlayer.x - predictedPlayer.x,
                 authoritativePlayer.y - predictedPlayer.y,
               );
-              const keepPredictedPosition =
-                positionError <= JOINER_POSITION_SNAP_DISTANCE;
+              // Keep normal prediction untouched and cap recovery after large drift.
+              const correctionAmount =
+                positionError > LOCAL_POSITION_RECONCILIATION_THRESHOLD
+                  ? Math.min(1, MAX_LOCAL_POSITION_CORRECTION / positionError)
+                  : 0;
 
               return {
                 ...authoritativeState,
+                player: remoteHostPlayer,
                 joinPlayer: {
                   ...authoritativePlayer,
-                  x: keepPredictedPosition
-                    ? predictedPlayer.x
-                    : authoritativePlayer.x,
-                  y: keepPredictedPosition
-                    ? predictedPlayer.y
-                    : authoritativePlayer.y,
+                  x:
+                    predictedPlayer.x +
+                    (authoritativePlayer.x - predictedPlayer.x) *
+                      correctionAmount,
+                  y:
+                    predictedPlayer.y +
+                    (authoritativePlayer.y - predictedPlayer.y) *
+                      correctionAmount,
                   movement: predictedPlayer.movement,
                   facing: predictedPlayer.facing,
                   visualFacing: predictedPlayer.visualFacing,
@@ -3601,6 +3791,70 @@ export function SurvivalGame({
     multiplayerSocketRef,
   ]);
 
+  // Local movement is predicted by the frame loop; only the latest compact state is sent at 20 Hz.
+  useEffect(() => {
+    if (!isLocalMultiplayer) return;
+
+    lastSentMovementRef.current = null;
+    const interval = setInterval(() => {
+      const socket = multiplayerSocketRef.current;
+      const state = gameRef.current;
+      const player =
+        multiplayerRole === "join" ? state.joinPlayer : state.player;
+      if (!socket || socket.readyState !== MULTIPLAYER_SOCKET_OPEN || !player) {
+        return;
+      }
+
+      const timestamp = Date.now();
+      const previous = lastSentMovementRef.current;
+      const elapsedSeconds = previous
+        ? Math.max((timestamp - previous.timestamp) / 1000, 0.001)
+        : 0;
+      const movement = player.movement ?? { x: 0, y: 0 };
+      const moving =
+        state.isRunning &&
+        !state.isPaused &&
+        !player.isDead &&
+        Math.hypot(movement.x, movement.y) > 0.05;
+      const direction = normalize(moving ? movement : player.facing);
+
+      socket.sendVolatile(
+        JSON.stringify({
+          type: "player-movement",
+          playerId: localPlayerId,
+          x: player.x,
+          y: player.y,
+          velocityX:
+            moving && previous
+              ? (player.x - previous.x) / elapsedSeconds
+              : 0,
+          velocityY:
+            moving && previous
+              ? (player.y - previous.y) / elapsedSeconds
+              : 0,
+          direction,
+          moving,
+        }),
+      );
+      lastSentMovementRef.current = {
+        x: player.x,
+        y: player.y,
+        timestamp,
+      };
+    }, MOVEMENT_PACKET_INTERVAL_MS);
+
+    return () => {
+      clearInterval(interval);
+      lastSentMovementRef.current = null;
+    };
+  }, [
+    gameRef,
+    isLocalMultiplayer,
+    localPlayerId,
+    multiplayerRole,
+    multiplayerSocketRef,
+  ]);
+
   useEffect(() => {
     if (!isLocalMultiplayer || multiplayerRole !== "host") {
       return;
@@ -3618,7 +3872,7 @@ export function SurvivalGame({
           payload: gameRef.current,
         }),
       );
-    }, 50);
+    }, MOVEMENT_PACKET_INTERVAL_MS);
 
     return () => {
       clearInterval(interval);
@@ -3640,9 +3894,6 @@ export function SurvivalGame({
         JSON.stringify({
           type: "input",
           input: {
-            movement: towerActionActive
-              ? { x: 0, y: 0 }
-              : movementRef.current,
             aim: aimRef.current,
             firing:
               !towerActionActive &&
@@ -3664,7 +3915,7 @@ export function SurvivalGame({
           } satisfies PlayerInput,
         }),
       );
-    }, 33);
+    }, MOVEMENT_PACKET_INTERVAL_MS);
 
     return () => clearInterval(interval);
   }, [
@@ -4161,6 +4412,15 @@ export function SurvivalGame({
     if (isLocalMultiplayer && multiplayerRole === "join") {
       setGame((previous) => {
         const player = previous.joinPlayer;
+        const remoteHostMovement = remoteMovementRef.current.host;
+        const remoteHostPlayer =
+          previous.isRunning && !previous.isPaused && remoteHostMovement
+            ? interpolateRemotePlayer(
+                previous.player,
+                remoteHostMovement,
+                delta,
+              )
+            : previous.player;
         if (
           !previous.isRunning ||
           previous.isPaused ||
@@ -4169,7 +4429,9 @@ export function SurvivalGame({
           player.isDead ||
           previous.reviveState?.reviverId === "join"
         ) {
-          return previous;
+          return remoteHostPlayer === previous.player
+            ? previous
+            : { ...previous, player: remoteHostPlayer };
         }
 
         const isPerformingTowerAction = (previous.towerActions ?? []).some(
@@ -4182,6 +4444,7 @@ export function SurvivalGame({
         const playerIsManualAiming =
           !isPerformingTowerAction && isManualAiming;
         const facing = normalize(aimRef.current);
+        // Predict local movement immediately; server snapshots only apply small drift corrections.
         const orbTarget = player.orbEquipped
           ? getOrbTarget(player, previous.enemies, timestamp / 1000)
           : undefined;
@@ -4209,7 +4472,8 @@ export function SurvivalGame({
           (player.isManualAiming ?? false) === playerIsManualAiming &&
           player.dashTimer <= 0 &&
           Math.hypot(knockbackX, knockbackY) < 1 &&
-          (player.hitFlashTimer ?? 0) <= 0
+          (player.hitFlashTimer ?? 0) <= 0 &&
+          remoteHostPlayer === previous.player
         ) {
           return previous;
         }
@@ -4250,6 +4514,7 @@ export function SurvivalGame({
               };
         return {
           ...previous,
+          player: remoteHostPlayer,
           joinPlayer: {
             ...movedPlayer,
             isAiming: playerIsAiming,
@@ -4393,9 +4658,13 @@ export function SurvivalGame({
       player.knockbackX = (player.knockbackX ?? 0) * knockbackDecay;
       player.knockbackY = (player.knockbackY ?? 0) * knockbackDecay;
       if (joinPlayer && !joinPlayer.isDead && !joinIsReviving) {
+        // The host simulates combat, while guest coordinates follow validated snapshots.
+        const remoteMovement = remoteMovementRef.current.join;
         const guestMove = joinIsPerformingTowerAction
           ? { x: 0, y: 0 }
-          : normalize(remoteInputRef.current.movement);
+          : remoteMovement?.moving
+            ? remoteMovement.direction
+            : { x: 0, y: 0 };
         joinPlayer.isAiming =
           !joinIsPerformingTowerAction &&
           remoteInputRef.current.towerSlot === null &&
@@ -4408,24 +4677,17 @@ export function SurvivalGame({
         if (joinIsPerformingTowerAction) {
           joinPlayer.dashTimer = 0;
           joinPlayer.movement = { x: 0, y: 0 };
-        } else if (joinPlayer.dashTimer > 0) {
-          joinPlayer = advancePlayerDash(joinPlayer, delta);
         } else {
-          const guestEffectiveSpeed = getEffectivePlayerSpeed(joinPlayer);
-          joinPlayer.x = clamp(
-            joinPlayer.x +
-              guestMove.x * guestEffectiveSpeed * delta +
-              (joinPlayer.knockbackX ?? 0) * delta,
-            ARENA_FENCE_PADDING + joinPlayer.radius,
-            ARENA_WIDTH - ARENA_FENCE_PADDING - joinPlayer.radius,
-          );
-          joinPlayer.y = clamp(
-            joinPlayer.y +
-              guestMove.y * guestEffectiveSpeed * delta +
-              (joinPlayer.knockbackY ?? 0) * delta,
-            ARENA_FENCE_PADDING + joinPlayer.radius,
-            ARENA_HEIGHT - ARENA_FENCE_PADDING - joinPlayer.radius,
-          );
+          if (joinPlayer.dashTimer > 0) {
+            joinPlayer.dashTimer = Math.max(0, joinPlayer.dashTimer - delta);
+          }
+          if (remoteMovement) {
+            joinPlayer = interpolateRemotePlayer(
+              joinPlayer,
+              remoteMovement,
+              delta,
+            );
+          }
           joinPlayer.movement = guestMove;
           joinPlayer.facing = normalize(remoteInputRef.current.aim);
           joinPlayer.visualFacing = getPlayerVisualFacing(
@@ -7272,6 +7534,7 @@ export function SurvivalGame({
               row={getPlayerSpriteRow(game.player)}
               displaySize={game.player.radius * 2.6}
               fallbackScaleX={game.player.visualFacing > 0 ? -1 : 1}
+              animationSpeed={getPlayerAnimationSpeed(game.player)}
               style={
                 game.player.hitFlashTimer > 0 &&
                 Math.floor(game.player.hitFlashTimer * 24) % 2 === 0
@@ -7466,6 +7729,7 @@ export function SurvivalGame({
                   fallbackScaleX={
                     game.joinPlayer.visualFacing > 0 ? -1 : 1
                   }
+                  animationSpeed={getPlayerAnimationSpeed(game.joinPlayer)}
                   style={
                     game.joinPlayer.hitFlashTimer > 0 &&
                     Math.floor(game.joinPlayer.hitFlashTimer * 24) % 2 === 0

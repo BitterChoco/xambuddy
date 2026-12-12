@@ -5,6 +5,15 @@ import { Server } from "socket.io";
 const ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const ROOM_CODE_LENGTH = 6;
 const MAX_PLAYERS_PER_ROOM = 2;
+// Keep these server-side bounds aligned with survival-config and enemy-system.
+const PLAYER_RADIUS = 18;
+const ARENA_WIDTH = 640;
+const ARENA_HEIGHT = 360;
+const ARENA_FENCE_PADDING = 48;
+const MAX_MOVEMENT_SPEED = 900;
+const MOVEMENT_STEP_GRACE = 24;
+const MIN_MOVEMENT_INTERVAL_MS = 40;
+const MOVEMENT_WARNING_INTERVAL_MS = 5000;
 
 function createRoomCode(rooms) {
   let roomCode = "";
@@ -27,6 +36,74 @@ function parseMessage(rawMessage) {
 
 function sendMessage(socket, message) {
   socket.emit("message", JSON.stringify(message));
+}
+
+// Keep accepted positions bounded and role-owned before relaying them as the remote target.
+function validateMovement(message, playerId, previousState, receivedAt) {
+  const { x, y, velocityX, velocityY, direction, moving } = message;
+  if (
+    message.playerId !== playerId ||
+    ![x, y, velocityX, velocityY].every(Number.isFinite) ||
+    !direction ||
+    typeof direction !== "object" ||
+    !Number.isFinite(direction.x) ||
+    !Number.isFinite(direction.y) ||
+    typeof moving !== "boolean"
+  ) {
+    return null;
+  }
+
+  const minX = ARENA_FENCE_PADDING + PLAYER_RADIUS;
+  const maxX = ARENA_WIDTH - minX;
+  const minY = ARENA_FENCE_PADDING + PLAYER_RADIUS;
+  const maxY = ARENA_HEIGHT - minY;
+  if (x < minX || x > maxX || y < minY || y > maxY) return null;
+  if (Math.hypot(velocityX, velocityY) > MAX_MOVEMENT_SPEED) return null;
+
+  const directionLength = Math.hypot(direction.x, direction.y);
+  if (
+    directionLength > 1.1 ||
+    (moving && (directionLength < 0.9 || directionLength > 1.1))
+  ) {
+    return null;
+  }
+
+  if (previousState) {
+    const elapsedMilliseconds = receivedAt - previousState.receivedAt;
+    if (elapsedMilliseconds < MIN_MOVEMENT_INTERVAL_MS) return null;
+    const elapsedSeconds = Math.max(
+      0,
+      Math.min(1, elapsedMilliseconds / 1000),
+    );
+    const allowedDistance =
+      MAX_MOVEMENT_SPEED * elapsedSeconds + MOVEMENT_STEP_GRACE;
+    if (Math.hypot(x - previousState.x, y - previousState.y) > allowedDistance) {
+      return null;
+    }
+  }
+
+  return {
+    playerId,
+    x,
+    y,
+    velocityX,
+    velocityY,
+    direction: { x: direction.x, y: direction.y },
+    moving,
+    receivedAt,
+  };
+}
+
+function warnRejectedMovement(socket) {
+  const now = Date.now();
+  if (
+    now - (socket.data.lastMovementWarningAt ?? 0) <
+    MOVEMENT_WARNING_INTERVAL_MS
+  ) {
+    return;
+  }
+  socket.data.lastMovementWarningAt = now;
+  console.warn(`Rejected invalid movement update from ${socket.id}.`);
 }
 
 function makePlayer(message, role, socketId) {
@@ -122,6 +199,7 @@ export function createMultiplayerServer() {
             host,
             players: [host],
             gameState: null,
+            movementStates: { host: null, join: null },
           };
           rooms.set(roomCode, room);
           socket.data.roomCode = roomCode;
@@ -175,6 +253,29 @@ export function createMultiplayerServer() {
       const role = socket.data.role;
       const room = roomCode ? rooms.get(roomCode) : undefined;
       if (!room || !role) return;
+
+      if (message.type === "player-movement") {
+        const playerId = role === "host" ? "host" : "join";
+        const receivedAt = Date.now();
+        const movement = validateMovement(
+          message,
+          playerId,
+          room.movementStates[playerId],
+          receivedAt,
+        );
+        if (!movement) {
+          warnRejectedMovement(socket);
+          return;
+        }
+
+        room.movementStates[playerId] = movement;
+        const { receivedAt: _receivedAt, ...playerState } = movement;
+        socket.to(roomCode).volatile.emit(
+          "message",
+          JSON.stringify({ type: "player-movement", ...playerState }),
+        );
+        return;
+      }
 
       if (message.type === "profile-update") {
         const player = room.players.find((entry) => entry.id === socket.id);
@@ -279,6 +380,7 @@ export function createMultiplayerServer() {
       }
 
       room.players = room.players.filter((player) => player.id !== socket.id);
+      room.movementStates.join = null;
       io.to(roomCode).emit("message", JSON.stringify(getRoomState(room)));
     });
   });

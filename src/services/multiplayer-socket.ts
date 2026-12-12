@@ -22,6 +22,9 @@ export function createMultiplayerSocket(): MultiplayerSocket {
     send(data: string) {
       if (readyState === 1) socket.send(data);
     },
+    sendVolatile(data: string) {
+      if (readyState === 1) socket.volatile.emit("message", data);
+    },
     close() {
       isClosed = true;
       readyState = 3;

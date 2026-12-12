@@ -11,6 +11,7 @@ type PlayerSpriteProps = {
   row: number;
   displaySize: number;
   fallbackScaleX: number;
+  animationSpeed?: number;
   accessibilityLabel?: string;
   style?: StyleProp<ImageStyle>;
 };
@@ -21,6 +22,7 @@ export default function PlayerSprite({
   row,
   displaySize,
   fallbackScaleX,
+  animationSpeed = 250,
   accessibilityLabel,
   style,
 }: PlayerSpriteProps) {
@@ -70,7 +72,7 @@ export default function PlayerSprite({
       frameSize={64}
       animationRow={row}
       isAnimating
-      animationSpeed={250}
+      animationSpeed={animationSpeed}
       displaySize={(displaySize * 100) / 64}
       style={style}
       onError={() => setFailedSpritePath(spritePath)}

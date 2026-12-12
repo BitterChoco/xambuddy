@@ -9,5 +9,6 @@ export interface MultiplayerSocket {
   onerror: ((event: { message?: string }) => void) | null;
   onclose: (() => void) | null;
   send(data: string): void;
+  sendVolatile(data: string): void;
   close(): void;
 }

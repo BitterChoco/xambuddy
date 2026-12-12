@@ -110,3 +110,155 @@ test("host codes admit one guest and close the lobby when the host leaves", asyn
     await new Promise((resolve) => io.close(resolve));
   }
 });
+
+test("movement updates are role-bound, validated, and broadcast compactly", async () => {
+  const { httpServer, io, rooms } = createMultiplayerServer();
+  httpServer.listen(0, "127.0.0.1");
+  await once(httpServer, "listening");
+  const address = httpServer.address();
+  assert.ok(address && typeof address === "object");
+  const url = `http://127.0.0.1:${address.port}`;
+  const clients = [];
+
+  const connectClient = async () => {
+    const socket = createClient(url, {
+      transports: ["websocket"],
+      reconnection: false,
+    });
+    clients.push(socket);
+    await once(socket, "connect");
+    return socket;
+  };
+
+  try {
+    const host = await connectClient();
+    const hostAccepted = waitForMessage(
+      host,
+      (message) => message.type === "host-accepted",
+    );
+    host.send(JSON.stringify({ type: "register", role: "host" }));
+    const { roomCode } = await hostAccepted;
+
+    const guest = await connectClient();
+    const joinAccepted = waitForMessage(
+      guest,
+      (message) => message.type === "join-accepted",
+    );
+    guest.send(
+      JSON.stringify({ type: "register", role: "join", roomCode }),
+    );
+    await joinAccepted;
+
+    const receivedMovement = waitForMessage(
+      host,
+      (message) => message.type === "player-movement",
+    );
+    guest.send(
+      JSON.stringify({
+        type: "player-movement",
+        playerId: "host",
+        x: 320,
+        y: 180,
+        velocityX: 0,
+        velocityY: 0,
+        direction: { x: 1, y: 0 },
+        moving: false,
+      }),
+    );
+    guest.send(
+      JSON.stringify({
+        type: "player-movement",
+        playerId: "join",
+        x: 700,
+        y: 180,
+        velocityX: 0,
+        velocityY: 0,
+        direction: { x: 1, y: 0 },
+        moving: false,
+      }),
+    );
+    guest.send(
+      JSON.stringify({
+        type: "player-movement",
+        playerId: "join",
+        x: 320,
+        y: 180,
+        velocityX: 1001,
+        velocityY: 0,
+        direction: { x: 1, y: 0 },
+        moving: true,
+      }),
+    );
+    guest.send(
+      JSON.stringify({
+        type: "player-movement",
+        playerId: "join",
+        x: 320,
+        y: 180,
+        velocityX: 0,
+        velocityY: 0,
+        direction: { x: 1, y: 0 },
+        moving: false,
+      }),
+    );
+
+    const movement = await receivedMovement;
+    assert.deepEqual(movement, {
+      type: "player-movement",
+      playerId: "join",
+      x: 320,
+      y: 180,
+      velocityX: 0,
+      velocityY: 0,
+      direction: { x: 1, y: 0 },
+      moving: false,
+    });
+    assert.deepEqual(
+      Object.keys(rooms.get(roomCode).movementStates.join).sort(),
+      [
+        "direction",
+        "moving",
+        "playerId",
+        "receivedAt",
+        "velocityX",
+        "velocityY",
+        "x",
+        "y",
+      ].sort(),
+    );
+
+    const nextMovement = waitForMessage(
+      host,
+      (message) => message.type === "player-movement",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    guest.send(
+      JSON.stringify({
+        type: "player-movement",
+        playerId: "join",
+        x: 500,
+        y: 180,
+        velocityX: 0,
+        velocityY: 0,
+        direction: { x: 1, y: 0 },
+        moving: false,
+      }),
+    );
+    guest.send(
+      JSON.stringify({
+        type: "player-movement",
+        playerId: "join",
+        x: 321,
+        y: 180,
+        velocityX: 0,
+        velocityY: 0,
+        direction: { x: 1, y: 0 },
+        moving: false,
+      }),
+    );
+    assert.equal((await nextMovement).x, 321);
+  } finally {
+    for (const client of clients) client.disconnect();
+    await new Promise((resolve) => io.close(resolve));
+  }
+});

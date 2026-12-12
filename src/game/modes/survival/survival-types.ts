@@ -228,6 +228,16 @@ export type PlayerState = {
   isDead: boolean;
 };
 
+export type PlayerMovementUpdate = {
+  playerId: PlayerState["id"];
+  x: number;
+  y: number;
+  velocityX: number;
+  velocityY: number;
+  direction: Vector;
+  moving: boolean;
+};
+
 export type PowerUpId = keyof PlayerUpgradeStats | "maxHealth";
 export type PowerUpChoice = {
   id: PowerUpId;
@@ -280,7 +290,6 @@ export type TowerSlotState = {
 };
 
 export type PlayerInput = {
-  movement: Vector;
   aim: Vector;
   firing: boolean;
   manualAiming: boolean;
