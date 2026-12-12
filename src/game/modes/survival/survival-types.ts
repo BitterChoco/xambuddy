@@ -291,6 +291,7 @@ export type TowerSlotState = {
 
 export type PlayerInput = {
   aim: Vector;
+  movement?: Vector;
   firing: boolean;
   manualAiming: boolean;
   weapon: "gun" | "grenade";

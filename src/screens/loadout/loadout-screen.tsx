@@ -12,6 +12,7 @@ import {
 } from "@/constants/game-catalog";
 import type { ItemKind } from "@/constants/new-items";
 import type { PlayerInventory } from "@/constants/player-inventory";
+import type { NearbyHostRoom } from "@/screens/loadout/loadout-controller";
 import { getBuddy } from "@/game/character/buddy/buddy-catalog";
 import { getOrbSkin } from "@/game/character/orb/orb-catalog";
 import type { TowerId } from "@/game/character/tower/tower-catalog";
@@ -76,6 +77,10 @@ type LoadoutScreenProps = {
   isStartingHost: boolean;
   isConnecting: boolean;
   statusMessage: string;
+  nearbyRooms: NearbyHostRoom[];
+  isDiscoveringRooms: boolean;
+  roomDiscoveryMessage: string;
+  onRefreshNearbyRooms: () => void;
   roomCode: string;
   onRoomCodeChange: (roomCode: string) => void;
   onPlayerNameChange: (name: string) => void;
@@ -214,6 +219,10 @@ export function LoadoutScreen({
   isStartingHost,
   isConnecting,
   statusMessage,
+  nearbyRooms,
+  isDiscoveringRooms,
+  roomDiscoveryMessage,
+  onRefreshNearbyRooms,
   roomCode,
   onRoomCodeChange,
   onPlayerNameChange,
@@ -301,6 +310,10 @@ export function LoadoutScreen({
           isStartingHost={isStartingHost}
           isConnecting={isConnecting}
           statusMessage={statusMessage}
+          nearbyRooms={nearbyRooms}
+          isDiscoveringRooms={isDiscoveringRooms}
+          roomDiscoveryMessage={roomDiscoveryMessage}
+          onRefreshNearbyRooms={onRefreshNearbyRooms}
           roomCode={roomCode}
           onRoomCodeChange={onRoomCodeChange}
           playerName={playerName}

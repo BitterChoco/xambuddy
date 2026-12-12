@@ -216,12 +216,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const MULTIPLAYER_SOCKET_OPEN = 1;
 const REMOTE_POSITION_SMOOTHING = 14;
-const REMOTE_PLAYER_POSITION_SMOOTHING = 40; // ms to reach 95% of target position
-const REMOTE_PLAYER_POSITION_PREDICTION_LEAD_MS = 40; // ms to predict ahead of last received position
+const REMOTE_PLAYER_POSITION_SMOOTHING = 60; // About 50 ms to reach 95% of target.
+const REMOTE_GUEST_POSITION_SMOOTHING = 80; // About 37 ms to reach 95% of target.
+const REMOTE_PLAYER_POSITION_PREDICTION_LEAD_MS = 60;
 const REMOTE_MOVEMENT_EXTRAPOLATION_MS = 150;
+const REMOTE_MOVEMENT_STALE_MS = 150;
+const MULTIPLAYER_STATE_INTERVAL_MS = 50;
 const LOCAL_POSITION_RECONCILIATION_THRESHOLD = 48;
 const MAX_LOCAL_POSITION_CORRECTION = 4;
-const MOVEMENT_PACKET_INTERVAL_MS = 50;
+const MOVEMENT_PACKET_INTERVAL_MS = 33;
 const TOWER_REMOVAL_RANGE = 30;
 const TOWER_ACTION_DURATION = 1;
 const TOWER_FREEZE_REAPPLY_COOLDOWN = 0.5;
@@ -1979,9 +1982,10 @@ function interpolateRemotePlayer(
   player: PlayerState,
   movement: RemotePlayerMovement,
   delta: number,
+  smoothing = REMOTE_PLAYER_POSITION_SMOOTHING,
 ): PlayerState {
-  // Frame-rate-independent smoothing prevents 20 Hz snapshots from moving sprites in steps.
-  const amount = 1 - Math.exp(-REMOTE_PLAYER_POSITION_SMOOTHING * delta);
+  // Frame-rate-independent smoothing prevents packet updates from stepping between frames.
+  const amount = 1 - Math.exp(-smoothing * delta);
   const ageMs = Math.max(0, Date.now() - movement.receivedAt);
   const extrapolationSeconds =
     Math.min(
@@ -3405,6 +3409,7 @@ export function SurvivalGame({
   const grenadeAimOriginRef = useRef<Vector>({ x: 0, y: 0 });
   const remoteInputRef = useRef<PlayerInput>({
     aim: { x: 1, y: 0 },
+    movement: { x: 0, y: 0 },
     firing: false,
     manualAiming: false,
     weapon: "gun",
@@ -3414,6 +3419,7 @@ export function SurvivalGame({
     towerSlot: null,
     reviveTargetId: null,
   });
+  const remoteInputReceivedAtRef = useRef(0);
   const remoteMovementRef = useRef<
     Partial<Record<PlayerState["id"], RemotePlayerMovement>>
   >({});
@@ -4080,7 +4086,16 @@ export function SurvivalGame({
             const localPlayerId = multiplayerRole === "join" ? "join" : "host";
             if (message.playerId !== localPlayerId) {
               const receivedAt = Date.now();
-              remoteMovementRef.current[message.playerId] = {
+              const previousMovement =
+                remoteMovementRef.current[message.playerId];
+              const movementDelta = previousMovement
+                ? clamp(
+                    (receivedAt - previousMovement.receivedAt) / 1000,
+                    1 / 60,
+                    0.1,
+                  )
+                : MOVEMENT_PACKET_INTERVAL_MS / 1000;
+              const movementUpdate: RemotePlayerMovement = {
                 x: message.x,
                 y: message.y,
                 velocityX: message.velocityX,
@@ -4089,8 +4104,31 @@ export function SurvivalGame({
                 moving: message.moving,
                 receivedAt,
               };
+              remoteMovementRef.current[message.playerId] = movementUpdate;
               lastRemoteMovementPacketAtRef.current[message.playerId] =
                 receivedAt;
+              if (multiplayerRole === "host" && message.playerId === "join") {
+                setGame((previous) => {
+                  const joinPlayer = previous.joinPlayer;
+                  if (
+                    !previous.isRunning ||
+                    previous.isPaused ||
+                    !joinPlayer ||
+                    joinPlayer.isDead
+                  ) {
+                    return previous;
+                  }
+                  const updatedJoinPlayer = interpolateRemotePlayer(
+                    joinPlayer,
+                    movementUpdate,
+                    movementDelta,
+                    REMOTE_GUEST_POSITION_SMOOTHING,
+                  );
+                  return updatedJoinPlayer === joinPlayer
+                    ? previous
+                    : { ...previous, joinPlayer: updatedJoinPlayer };
+                });
+              }
             }
           }
           return;
@@ -4103,7 +4141,7 @@ export function SurvivalGame({
               lastRemoteMovementPacketAtRef.current.host ?? 0;
             if (
               Date.now() - lastMovementPacketAt >=
-              MOVEMENT_PACKET_INTERVAL_MS * 2
+              REMOTE_MOVEMENT_STALE_MS
             ) {
               // Full snapshots are a fallback; fresh movement packets carry velocity for prediction.
               remoteMovementRef.current.host = getPlayerMovementSnapshot(
@@ -4180,12 +4218,26 @@ export function SurvivalGame({
         }
 
         if (message.type === "remote-input" && multiplayerRole === "host") {
+          const input = message.input ?? {};
           remoteInputRef.current = {
             ...remoteInputRef.current,
-            ...(message.input ?? {}),
+            ...input,
           };
-          if (message.input && "towerSlot" in message.input) {
-            setRemoteTowerSlot(message.input.towerSlot ?? null);
+          if ("movement" in input) {
+            const movement = input.movement;
+            remoteInputRef.current.movement =
+              movement &&
+              Number.isFinite(movement.x) &&
+              Number.isFinite(movement.y)
+                ? normalize({
+                    x: clamp(movement.x, -1, 1),
+                    y: clamp(movement.y, -1, 1),
+                  })
+                : { x: 0, y: 0 };
+          }
+          remoteInputReceivedAtRef.current = Date.now();
+          if ("towerSlot" in input) {
+            setRemoteTowerSlot(input.towerSlot ?? null);
           }
           return;
         }
@@ -4336,7 +4388,7 @@ export function SurvivalGame({
     multiplayerSocketRef,
   ]);
 
-  // Local movement is predicted by the frame loop; only the latest compact state is sent at 20 Hz.
+  // Local movement is predicted by the frame loop; only the latest compact state is sent at 30 Hz.
   useEffect(() => {
     if (!isLocalMultiplayer) return;
 
@@ -4417,7 +4469,7 @@ export function SurvivalGame({
           payload: gameRef.current,
         }),
       );
-    }, MOVEMENT_PACKET_INTERVAL_MS);
+    }, MULTIPLAYER_STATE_INTERVAL_MS);
 
     return () => {
       clearInterval(interval);
@@ -4435,11 +4487,22 @@ export function SurvivalGame({
         return;
       }
 
+      const state = gameRef.current;
+      const player = state.joinPlayer;
+      const movement =
+        !towerActionActive &&
+        state.isRunning &&
+        !state.isPaused &&
+        player &&
+        !player.isDead
+          ? normalize(movementRef.current)
+          : { x: 0, y: 0 };
       socket.send(
         JSON.stringify({
           type: "input",
           input: {
             aim: aimRef.current,
+            movement,
             firing:
               !towerActionActive &&
               selectedWeaponRef.current === "gun" &&
@@ -4460,7 +4523,7 @@ export function SurvivalGame({
           } satisfies PlayerInput,
         }),
       );
-    }, MOVEMENT_PACKET_INTERVAL_MS);
+    }, MULTIPLAYER_STATE_INTERVAL_MS);
 
     return () => clearInterval(interval);
   }, [
@@ -5242,13 +5305,25 @@ export function SurvivalGame({
       player.knockbackX = (player.knockbackX ?? 0) * knockbackDecay;
       player.knockbackY = (player.knockbackY ?? 0) * knockbackDecay;
       if (joinPlayer && !joinPlayer.isDead && !joinIsReviving) {
-        // The host simulates combat, while guest coordinates follow validated snapshots.
+        // Prefer validated positions; guest input keeps movement flowing if packets go stale.
         const remoteMovement = remoteMovementRef.current.join;
+        const now = Date.now();
+        const hasFreshPosition =
+          !!remoteMovement &&
+          now - remoteMovement.receivedAt < REMOTE_MOVEMENT_STALE_MS;
+        const hasFreshInput =
+          now - remoteInputReceivedAtRef.current <
+          MULTIPLAYER_STATE_INTERVAL_MS * 2;
+        const inputMovement = hasFreshInput
+          ? normalize(remoteInputRef.current.movement ?? { x: 0, y: 0 })
+          : { x: 0, y: 0 };
         const guestMove = joinIsPerformingTowerAction
           ? { x: 0, y: 0 }
-          : remoteMovement?.moving
-            ? remoteMovement.direction
-            : { x: 0, y: 0 };
+          : hasFreshPosition && remoteMovement
+            ? remoteMovement.moving
+              ? remoteMovement.direction
+              : { x: 0, y: 0 }
+            : inputMovement;
         joinPlayer.isAiming =
           !joinIsPerformingTowerAction &&
           remoteInputRef.current.towerSlot === null &&
@@ -5265,11 +5340,28 @@ export function SurvivalGame({
           if (joinPlayer.dashTimer > 0) {
             joinPlayer.dashTimer = Math.max(0, joinPlayer.dashTimer - delta);
           }
-          if (remoteMovement) {
+          if (hasFreshPosition && remoteMovement) {
             joinPlayer = interpolateRemotePlayer(
               joinPlayer,
               remoteMovement,
               delta,
+              REMOTE_GUEST_POSITION_SMOOTHING,
+            );
+          } else if (hasFreshInput) {
+            const effectiveSpeed = getEffectivePlayerSpeed(joinPlayer);
+            joinPlayer.x = clamp(
+              joinPlayer.x +
+                inputMovement.x * effectiveSpeed * delta +
+                (joinPlayer.knockbackX ?? 0) * delta,
+              ARENA_FENCE_PADDING + joinPlayer.radius,
+              ARENA_WIDTH - ARENA_FENCE_PADDING - joinPlayer.radius,
+            );
+            joinPlayer.y = clamp(
+              joinPlayer.y +
+                inputMovement.y * effectiveSpeed * delta +
+                (joinPlayer.knockbackY ?? 0) * delta,
+              ARENA_FENCE_PADDING + joinPlayer.radius,
+              ARENA_HEIGHT - ARENA_FENCE_PADDING - joinPlayer.radius,
             );
           }
           joinPlayer.movement = guestMove;
@@ -7883,22 +7975,31 @@ export function SurvivalGame({
           })}
           {towerCarryPreviews.map(({ player, tower }) => {
             const rangeColors = getTowerRangePreviewColors(tower);
+            const position = getEntityPositionValue(
+              `player:${player.id}`,
+              player.x,
+              player.y,
+            );
             return (
-              <View key={`tower-preview-${player.id}`} pointerEvents="none">
-                <View
-                  style={[
-                    styles.towerRangePreview,
-                    rangeColors,
-                    {
-                      left: player.x - tower.range,
-                      top: player.y - tower.range,
-                      width: tower.range * 2,
-                      height: tower.range * 2,
-                      borderRadius: tower.range,
-                    },
-                  ]}
-                />
-              </View>
+              <Animated.View
+                key={`tower-preview-${player.id}`}
+                pointerEvents="none"
+                style={[
+                  styles.towerRangePreview,
+                  rangeColors,
+                  {
+                    left: -tower.range,
+                    top: -tower.range,
+                    width: tower.range * 2,
+                    height: tower.range * 2,
+                    borderRadius: tower.range,
+                    transform: position?.getTranslateTransform() ?? [
+                      { translateX: player.x },
+                      { translateY: player.y },
+                    ],
+                  },
+                ]}
+              />
             );
           })}
           {game.bullets.map((bullet) => (
@@ -8033,14 +8134,23 @@ export function SurvivalGame({
             positions={
               isLocalMultiplayer
                 ? Object.fromEntries(
-                    game.enemies.map((enemy) => [
-                      String(enemy.id),
-                      getEntityPositionValue(
-                        `enemy:${enemy.id}`,
+                    game.enemies.map((enemy) => {
+                      const id = `enemy:${enemy.id}`;
+                      const value = getEntityPositionValue(
+                        id,
                         enemy.x,
                         enemy.y,
-                      ),
-                    ]),
+                      );
+                      const position = entityPositions.get(id);
+                      return [
+                        String(enemy.id),
+                        {
+                          value,
+                          x: position?.x ?? enemy.x,
+                          y: position?.y ?? enemy.y,
+                        },
+                      ];
+                    }),
                   )
                 : undefined
             }

@@ -84,10 +84,12 @@ test("host codes admit one guest and close the lobby when the host leaves", asyn
     guest.send(
       JSON.stringify({
         type: "input",
-        input: { moveX: 1 },
+        input: { movement: { x: 1, y: 0 } },
       }),
     );
-    assert.deepEqual((await remoteInput).input, { moveX: 1 });
+    assert.deepEqual((await remoteInput).input, {
+      movement: { x: 1, y: 0 },
+    });
 
     const rejectedGuest = await connectClient();
     const rejection = waitForMessage(
@@ -276,6 +278,88 @@ test("movement updates are role-bound, validated, and broadcast compactly", asyn
       }),
     );
     assert.equal((await closelySpacedMovement).x, 322);
+
+    const movingUpdate = waitForMessage(
+      host,
+      (message) => message.type === "player-movement",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    guest.send(
+      JSON.stringify({
+        type: "player-movement",
+        playerId: "join",
+        x: 328,
+        y: 180,
+        velocityX: 200,
+        velocityY: 0,
+        direction: { x: 1, y: 0 },
+        moving: true,
+      }),
+    );
+    assert.equal((await movingUpdate).moving, true);
+  } finally {
+    for (const client of clients) client.disconnect();
+    await new Promise((resolve) => io.close(resolve));
+  }
+});
+
+test("room discovery lists only available hosts on the same network", async () => {
+  const { httpServer, io } = createMultiplayerServer();
+  httpServer.listen(0, "127.0.0.1");
+  await once(httpServer, "listening");
+  const address = httpServer.address();
+  assert.ok(address && typeof address === "object");
+  const url = `http://127.0.0.1:${address.port}`;
+  const clients = [];
+
+  const connectClient = async (networkAddress) => {
+    const socket = createClient(url, {
+      transports: ["websocket"],
+      reconnection: false,
+      extraHeaders: { "x-forwarded-for": networkAddress },
+    });
+    clients.push(socket);
+    await once(socket, "connect");
+    return socket;
+  };
+
+  try {
+    const host = await connectClient("192.0.2.10, 203.0.113.8");
+    const hostAccepted = waitForMessage(
+      host,
+      (message) => message.type === "host-accepted",
+    );
+    host.send(
+      JSON.stringify({
+        type: "register",
+        role: "host",
+        name: "Nearby Host",
+      }),
+    );
+    const { roomCode } = await hostAccepted;
+
+    const nearbyClient = await connectClient("203.0.113.8");
+    const nearbyRooms = waitForMessage(
+      nearbyClient,
+      (message) => message.type === "discovered-rooms",
+    );
+    nearbyClient.send(JSON.stringify({ type: "discover-rooms" }));
+    assert.deepEqual((await nearbyRooms).rooms, [
+      {
+        roomCode,
+        hostName: "Nearby Host",
+        playerCount: 1,
+        isRunning: false,
+      },
+    ]);
+
+    const otherNetworkClient = await connectClient("203.0.113.9");
+    const otherNetworkRooms = waitForMessage(
+      otherNetworkClient,
+      (message) => message.type === "discovered-rooms",
+    );
+    otherNetworkClient.send(JSON.stringify({ type: "discover-rooms" }));
+    assert.deepEqual((await otherNetworkRooms).rooms, []);
   } finally {
     for (const client of clients) client.disconnect();
     await new Promise((resolve) => io.close(resolve));

@@ -106,8 +106,10 @@ service restarts.
 4. Restart Expo with `npx expo start -c`, then build and install an Android
    or iOS app so the configured URL is included. EAS uses the profile's `env`
    values when building remotely.
-5. In **Play → Room Code Multiplayer**, one player creates a room and shares
-   the displayed code. The other player enters that code and joins.
+5. In **Play → Room Code Multiplayer**, one player creates a room. Players on
+   the same public network can find open rooms in the join screen; this is a
+   network-address approximation of same-Wi-Fi discovery. Room codes remain
+   available for players on other networks.
 
 Install the backend's test dependencies with `npm --prefix server install`,
 then run `npm run multiplayer:test`. The deployed endpoint can be checked at

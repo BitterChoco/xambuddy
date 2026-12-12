@@ -149,6 +149,13 @@ export type MultiplayerLobbyParams = {
   playerLevel: number;
 };
 
+export type NearbyHostRoom = {
+  roomCode: string;
+  hostName: string;
+  playerCount: number;
+  isRunning: boolean;
+};
+
 export async function connectToMultiplayerLobby(
   roomCode: string,
   role: "host" | "join",

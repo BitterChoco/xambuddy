@@ -152,6 +152,19 @@ function getRoomState(room) {
   };
 }
 
+function getClientNetworkAddress(socket) {
+  const forwardedFor = socket.handshake.headers["x-forwarded-for"];
+  const forwardedAddress =
+    typeof forwardedFor === "string"
+      ? forwardedFor.split(",").pop()
+      : Array.isArray(forwardedFor)
+        ? forwardedFor.join(",").split(",").pop()
+        : "";
+  const address =
+    (forwardedAddress || "").trim() || socket.handshake.address || "";
+  return address.trim().replace(/^::ffff:/i, "").toLowerCase();
+}
+
 export function createMultiplayerServer() {
   const rooms = new Map();
   const httpServer = createServer((request, response) => {
@@ -172,6 +185,7 @@ export function createMultiplayerServer() {
   });
 
   io.on("connection", (socket) => {
+    const networkAddress = getClientNetworkAddress(socket);
     const rejectRoomAction = (message) => {
       sendMessage(socket, { type: "room-error", message });
     };
@@ -182,6 +196,31 @@ export function createMultiplayerServer() {
         message = parseMessage(rawMessage);
       } catch {
         rejectRoomAction("The server received an invalid message.");
+        return;
+      }
+
+      if (message.type === "discover-rooms") {
+        const now = Date.now();
+        if (now - (socket.data.lastRoomDiscoveryAt ?? 0) < 1000) return;
+        socket.data.lastRoomDiscoveryAt = now;
+        const discoveredRooms = networkAddress
+          ? Array.from(rooms.values())
+              .filter(
+                (room) =>
+                  room.networkAddress === networkAddress &&
+                  room.players.length < MAX_PLAYERS_PER_ROOM,
+              )
+              .map((room) => ({
+                roomCode: room.code,
+                hostName: room.host.name,
+                playerCount: room.players.length,
+                isRunning: room.gameState?.isRunning === true,
+              }))
+          : [];
+        sendMessage(socket, {
+          type: "discovered-rooms",
+          rooms: discoveredRooms,
+        });
         return;
       }
 
@@ -200,6 +239,7 @@ export function createMultiplayerServer() {
             players: [host],
             gameState: null,
             movementStates: { host: null, join: null },
+            networkAddress,
           };
           rooms.set(roomCode, room);
           socket.data.roomCode = roomCode;

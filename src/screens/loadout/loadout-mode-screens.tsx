@@ -4,7 +4,8 @@ import { pixelScreenStyles } from "@/components/ui/pixel-screen-styles";
 import { PixelScreenTitle } from "@/components/ui/pixel-screen-title";
 import { PixelArtImage, PixelTitleBox } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
-import { StyleSheet, View } from "react-native";
+import type { NearbyHostRoom } from "@/screens/loadout/loadout-controller";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 export type LoadoutModeScreen = "play" | "multiplayer";
 export type MultiplayerView = "choice" | "host" | "join";
@@ -21,6 +22,10 @@ type LoadoutModeScreensProps = {
   isStartingHost: boolean;
   isConnecting: boolean;
   statusMessage: string;
+  nearbyRooms: NearbyHostRoom[];
+  isDiscoveringRooms: boolean;
+  roomDiscoveryMessage: string;
+  onRefreshNearbyRooms: () => void;
   roomCode: string;
   onRoomCodeChange: (roomCode: string) => void;
   playerName: string;
@@ -121,6 +126,10 @@ export function LoadoutModeScreens({
   isStartingHost,
   isConnecting,
   statusMessage,
+  nearbyRooms,
+  isDiscoveringRooms,
+  roomDiscoveryMessage,
+  onRefreshNearbyRooms,
   roomCode,
   onRoomCodeChange,
   playerName,
@@ -351,6 +360,67 @@ export function LoadoutModeScreens({
                         {isConnecting ? "JOINING ROOM…" : "JOIN ROOM"}
                       </Text>
                     </Pressable>
+                    <View style={styles.roomDiscoveryHeader}>
+                      <Text style={styles.inputLabel}>HOSTS ON THIS NETWORK</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Refresh nearby hosts"
+                        disabled={isDiscoveringRooms || isConnecting}
+                        onPress={onRefreshNearbyRooms}
+                        style={styles.roomRefreshButton}
+                      >
+                        <Text style={styles.roomRefreshText}>
+                          {isDiscoveringRooms ? "SEARCHING…" : "REFRESH"}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <Text style={styles.helperText}>
+                      Hosts sharing your public network address appear here.
+                    </Text>
+                    <ScrollView
+                      style={styles.nearbyRoomList}
+                      contentContainerStyle={styles.nearbyRoomListContent}
+                      keyboardShouldPersistTaps="handled"
+                    >
+                      {nearbyRooms.length > 0 ? (
+                        nearbyRooms.map((room) => (
+                          <Pressable
+                            key={room.roomCode}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Join ${room.hostName}'s room`}
+                            accessibilityState={{ disabled: isConnecting }}
+                            disabled={isConnecting}
+                            onPress={() => onJoinMatch(room.roomCode)}
+                            style={({ pressed }) => [
+                              styles.nearbyRoomButton,
+                              isConnecting && styles.nearbyRoomButtonDisabled,
+                              pressed &&
+                                !isConnecting &&
+                                styles.formButtonPressed,
+                            ]}
+                          >
+                            <View style={styles.nearbyRoomDetails}>
+                              <Text style={styles.nearbyRoomName}>
+                                {room.hostName}
+                              </Text>
+                              <Text style={styles.nearbyRoomCode}>
+                                ROOM {room.roomCode}
+                              </Text>
+                            </View>
+                            <Text style={styles.nearbyRoomStatus}>
+                              {room.isRunning ? "IN GAME" : "WAITING"}
+                            </Text>
+                          </Pressable>
+                        ))
+                      ) : (
+                        <Text style={styles.nearbyRoomEmpty}>
+                          {isDiscoveringRooms
+                            ? "SEARCHING FOR HOSTS…"
+                            : roomDiscoveryMessage ||
+                              "No open hosts found. You can still enter a room code."}
+                        </Text>
+                      )}
+                    </ScrollView>
                     {!!statusMessage && (
                       <Text style={styles.feedbackText}>{statusMessage}</Text>
                     )}
@@ -590,6 +660,49 @@ const styles = StyleSheet.create({
   },
   helperText: { color: "#cbd5e1", fontSize: 11, lineHeight: 16 },
   feedbackText: { color: "#bef264", fontSize: 10 },
+  roomDiscoveryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  roomRefreshButton: {
+    minHeight: 26,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: "rgba(190, 242, 100, 0.12)",
+  },
+  roomRefreshText: { color: "#bef264", fontSize: 8 },
+  nearbyRoomList: { maxHeight: 130, flexGrow: 0 },
+  nearbyRoomListContent: { gap: 6 },
+  nearbyRoomButton: {
+    minHeight: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: "rgba(190, 242, 100, 0.28)",
+    borderRadius: 9,
+    backgroundColor: "rgba(15, 35, 29, 0.92)",
+  },
+  nearbyRoomButtonDisabled: { opacity: 0.55 },
+  nearbyRoomDetails: { flex: 1, gap: 3 },
+  nearbyRoomName: { color: "#f0fdf4", fontSize: 10 },
+  nearbyRoomCode: { color: "#94a3b8", fontSize: 8 },
+  nearbyRoomStatus: {
+    color: "#bef264",
+    fontSize: 8,
+    marginLeft: 8,
+  },
+  nearbyRoomEmpty: {
+    paddingVertical: 12,
+    color: "#cbd5e1",
+    fontSize: 9,
+    textAlign: "center",
+  },
   formPrimaryButton: {
     position: "relative",
     overflow: "hidden",

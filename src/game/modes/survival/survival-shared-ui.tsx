@@ -70,6 +70,11 @@ type HudPlayer = {
   profilePicture: ProfilePictureId;
   profileBorder: string;
 };
+type EnemyRenderPosition = {
+  value: Animated.ValueXY | undefined;
+  x: number;
+  y: number;
+};
 
 const bossBackground = getRemoteAssetSource("game/arena/arena_1.png");
 const playerHudBoxImage = getRemoteAssetSource("game/functions/box_3.png");
@@ -853,7 +858,7 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
   styles: SurvivalUiStyles;
   game: GameState;
   animationTime: number;
-  positions?: Record<string, Animated.ValueXY | undefined>;
+  positions?: Record<string, EnemyRenderPosition>;
 }) {
   return (
     <>
@@ -889,8 +894,15 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
               null,
             );
         const enemyFacing = getEnemyFacing(enemy, target);
-        const isFenceInvulnerable =
-          !isInsideArenaFence(enemy, enemy.radius);
+        const renderedPosition = positions?.[String(enemy.id)] ?? {
+          value: undefined,
+          x: enemy.x,
+          y: enemy.y,
+        };
+        const isFenceInvulnerable = !isInsideArenaFence(
+          renderedPosition,
+          enemy.radius,
+        );
         const isFenceFlickering =
           isFenceInvulnerable && Math.floor(animationTime * 24) % 2 === 0;
         const isTowerHunter = !!enemy.isTowerHunter;
@@ -960,7 +972,7 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
               position: "absolute",
               zIndex: getEntityDepthIndex(enemy.y, enemy.radius),
               transform:
-                positions?.[enemy.id]?.getTranslateTransform() ?? [
+                renderedPosition.value?.getTranslateTransform() ?? [
                   { translateX: enemy.x },
                   { translateY: enemy.y },
                 ],
