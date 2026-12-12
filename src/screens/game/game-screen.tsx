@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 
 import { DEFAULT_HERO_ID } from "@/constants/game-catalog";
+import { AdventureGame } from "@/game/modes/adventure/adventure-game";
 import { SurvivalGame } from "@/game/modes/survival/survival-game";
 
 /**
@@ -21,6 +22,7 @@ export default function GameScreen() {
     orbEquipped,
     orbSkinId,
     buddyId,
+    adventureLevel,
   } = useLocalSearchParams<{
     hero?: string;
     skinId?: string;
@@ -34,7 +36,30 @@ export default function GameScreen() {
     orbEquipped?: string;
     orbSkinId?: string;
     buddyId?: string;
+    adventureLevel?: string;
   }>();
+  const gameProps = {
+    selectedHero: hero ?? DEFAULT_HERO_ID,
+    selectedSkinId: skinId,
+    selectedSkinColor: skinColor,
+    multiplayerMode: mode,
+    multiplayerRole,
+    roomCode,
+    playerName,
+    profilePicture,
+    profileBorder,
+    orbEquipped: orbEquipped === "true",
+    orbSkinId,
+    buddyId,
+  };
+  const parsedAdventureLevel = Number(adventureLevel);
+  const validAdventureLevel =
+    Number.isInteger(parsedAdventureLevel) &&
+    parsedAdventureLevel >= 1 &&
+    parsedAdventureLevel <= 50;
+  const resolvedAdventureLevel = validAdventureLevel
+    ? parsedAdventureLevel
+    : 1;
 
   return (
     <>
@@ -44,20 +69,11 @@ export default function GameScreen() {
           fullScreenGestureEnabled: false,
         }}
       />
-      <SurvivalGame
-        selectedHero={hero ?? DEFAULT_HERO_ID}
-        selectedSkinId={skinId}
-        selectedSkinColor={skinColor}
-        multiplayerMode={mode}
-        multiplayerRole={multiplayerRole}
-        roomCode={roomCode}
-        playerName={playerName}
-        profilePicture={profilePicture}
-        profileBorder={profileBorder}
-        orbEquipped={orbEquipped === "true"}
-        orbSkinId={orbSkinId}
-        buddyId={buddyId}
-      />
+      {mode === "adventure" ? (
+        <AdventureGame {...gameProps} level={resolvedAdventureLevel} />
+      ) : (
+        <SurvivalGame {...gameProps} />
+      )}
     </>
   );
 }

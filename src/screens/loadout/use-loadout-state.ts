@@ -23,15 +23,18 @@ import {
     LoadoutScreen,
     type LoadoutScreenName,
 } from "@/screens/loadout/loadout-screen";
+import type { MainMenuMode } from "@/screens/menu/main-menu-screen";
 import { useLoadoutEquipment } from "@/screens/loadout/use-loadout-equipment";
 import { useMultiplayerLobby } from "@/screens/loadout/use-multiplayer-lobby";
 import { usePlayerProfile } from "@/screens/loadout/use-player-profile";
 import { useMailbox } from "@/services/mailbox";
-import { router } from "expo-router";
+import { storage } from "@/services/storage";
+import { router, type Href } from "expo-router";
 import type { ComponentProps } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type LoadoutScreenProps = ComponentProps<typeof LoadoutScreen>;
+const MAIN_MENU_MODE_KEY = "wild-paw.main-menu-mode";
 const heroes = HEROES;
 
 /** Owns loadout screen state and composes equipment, profile, and lobby hooks. */
@@ -41,11 +44,47 @@ export function useLoadoutState(): LoadoutScreenProps {
   const [coinBalance, setCoinBalance] = useState(0);
   const [diamondBalance, setDiamondBalance] = useState(0);
   const [playerXp, setPlayerXp] = useState(0);
+  const [selectedMainMenuMode, setSelectedMainMenuMode] =
+    useState<MainMenuMode>("Adventure");
+  const menuModeWriteVersion = useRef(0);
+  const menuModeWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const equipment = useLoadoutEquipment();
   const profile = usePlayerProfile();
   const { unreadCount: unreadMailCount } = useMailbox();
   const newItems = useNewItems(equipment.inventory, equipment.inventoryLoaded);
   const playerLevel = getPlayerLevelProgress(playerXp);
+
+  useEffect(() => {
+    let mounted = true;
+    const readVersion = menuModeWriteVersion.current;
+    void storage
+      .getItem(MAIN_MENU_MODE_KEY)
+      .then((storedMode) => {
+        if (!mounted || menuModeWriteVersion.current !== readVersion) return;
+        if (storedMode === "Adventure" || storedMode === "Survival") {
+          setSelectedMainMenuMode(storedMode);
+        } else if (storedMode !== null) {
+          console.error("Saved main menu mode is invalid.", storedMode);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load the saved main menu mode.", error);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const onMainMenuModeChange = useCallback((mode: MainMenuMode) => {
+    menuModeWriteVersion.current += 1;
+    setSelectedMainMenuMode(mode);
+    menuModeWriteQueue.current = menuModeWriteQueue.current
+      .then(() => storage.setItem(MAIN_MENU_MODE_KEY, mode))
+      .catch((error: unknown) => {
+        console.error("Could not save the selected main menu mode.", error);
+      });
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -153,6 +192,38 @@ export function useLoadoutState(): LoadoutScreenProps {
     profile.profilePicture,
     selectedSkin,
   ]);
+  const openAdventure = useCallback(() => {
+    router.push({
+      pathname: "/adventure",
+      params: {
+        hero: hero.id,
+        skinId: selectedSkin.id,
+        skinColor: selectedSkin.color,
+        playerName: profile.profileName.trim() || "Player 1",
+        profilePicture: profile.profilePicture,
+        profileBorder: profile.profileBorder,
+        orbEquipped: String(
+          equipment.inventory.equippedOrb && playerLevel.level >= 5,
+        ),
+        orbSkinId: equipment.inventory.equippedOrbSkin,
+        buddyId:
+          playerLevel.level >= 10 &&
+          equipment.inventory.buddies.includes(
+            equipment.inventory.equippedBuddy,
+          )
+            ? equipment.inventory.equippedBuddy
+            : "",
+      },
+    } as Href);
+  }, [
+    equipment.inventory,
+    hero.id,
+    playerLevel.level,
+    profile.profileBorder,
+    profile.profileName,
+    profile.profilePicture,
+    selectedSkin,
+  ]);
 
   const getLobbyParams = useCallback(
     (): MultiplayerLobbyParams => ({
@@ -208,6 +279,8 @@ export function useLoadoutState(): LoadoutScreenProps {
     onItemSeen: newItems.markSeen,
     coinBalance,
     diamondBalance,
+    selectedMainMenuMode,
+    onMainMenuModeChange,
     playerName: profile.profileName,
     profilePicture: profile.profilePicture,
     profileBorder: profile.profileBorder,
@@ -215,6 +288,7 @@ export function useLoadoutState(): LoadoutScreenProps {
     multiplayerView: lobby.multiplayerView,
     onMultiplayerViewChange: lobby.setMultiplayerView,
     onStartBattle: startBattle,
+    onOpenAdventure: openAdventure,
     onHostMatch: lobby.hostMultiplayerMatch,
     onJoinMatch: lobby.joinMultiplayerMatch,
     isStartingHost: lobby.isStartingHost,

@@ -21,6 +21,7 @@ import {
   HeroSelectionScreen,
   type HeroSelectionTab,
 } from "@/screens/loadout/hero-selection-screen";
+import type { MainMenuMode } from "@/screens/menu/main-menu-screen";
 import {
   LoadoutModeScreens,
   type LoadoutModeScreen,
@@ -63,6 +64,8 @@ type LoadoutScreenProps = {
   isNew: (kind: ItemKind, id: string) => boolean;
   hasNewItems: Record<ItemKind, boolean>;
   onItemSeen: (kind: ItemKind, id: string) => void;
+  selectedMainMenuMode: MainMenuMode;
+  onMainMenuModeChange: (mode: MainMenuMode) => void;
   coinBalance: number;
   diamondBalance: number;
   playerName: string;
@@ -72,6 +75,7 @@ type LoadoutScreenProps = {
   multiplayerView: MultiplayerView;
   onMultiplayerViewChange: (view: MultiplayerView) => void;
   onStartBattle: () => void;
+  onOpenAdventure: () => void;
   onHostMatch: () => void;
   onJoinMatch: (roomCode: string) => void;
   isStartingHost: boolean;
@@ -205,6 +209,8 @@ export function LoadoutScreen({
   isNew,
   hasNewItems,
   onItemSeen,
+  selectedMainMenuMode,
+  onMainMenuModeChange,
   coinBalance,
   diamondBalance,
   playerName,
@@ -214,6 +220,7 @@ export function LoadoutScreen({
   multiplayerView,
   onMultiplayerViewChange,
   onStartBattle,
+  onOpenAdventure,
   onHostMatch,
   onJoinMatch,
   isStartingHost,
@@ -262,7 +269,12 @@ export function LoadoutScreen({
               : undefined
           }
           onHeroPress={() => onScreenChange("hero")}
-          onPlayPress={() => onScreenChange("play")}
+          selectedMode={selectedMainMenuMode}
+          onSelectedModeChange={onMainMenuModeChange}
+          onPlayPress={(mode) => {
+            if (mode === "Adventure") onOpenAdventure();
+            else onScreenChange("play");
+          }}
         />
       ) : screen === "hero" ? (
         <HeroSelectionScreen

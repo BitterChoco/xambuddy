@@ -11,6 +11,17 @@ export type ArenaBossPattern = "artillery" | "charger";
 export type BossPhase = "idle" | "warning" | "entrance" | "active";
 export type BossAttackPhase = "cooldown" | "telegraph" | "dash";
 
+export type SurvivalMissionAdapter = {
+  level: number;
+  waveCount: number;
+  enemiesPerWave: number[];
+  arenaAsset: string;
+  bossName?: string;
+  enemyHealthMultiplier: number;
+  enemyDamageMultiplier: number;
+  bossHealthMultiplier: number;
+};
+
 export type TimedEnemyEffect = { remaining: number };
 export type DamageOverTimeEnemyEffect = TimedEnemyEffect & {
   damagePerSecond: number;
@@ -364,4 +375,6 @@ export type GameState = {
   bossAddSpawnSide: BossAddSpawnSide;
   bossEntrySide: ArenaSide;
   bossHitId: number;
+  missionStatus?: "waves" | "extraction" | "complete";
+  extractionPosition?: Vector;
 };

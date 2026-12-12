@@ -139,7 +139,7 @@ export function LoadoutModeScreens({
   const modes = [
     {
       id: "solo",
-      label: "Solo",
+      label: "Survival",
       description: "Face the garden alone in Survival mode.",
       status: "SINGLE PLAYER",
       available: true,

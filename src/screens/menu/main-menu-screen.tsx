@@ -1,7 +1,7 @@
 import EntityShadow from "@/components/ui/entity-shadow";
 import { NewBadge } from "@/components/ui/new-badge";
-import { PixelArtImage } from "@/components/ui/pixel-ui";
 import { Text } from "@/components/ui/pixel-font";
+import { PixelArtImage } from "@/components/ui/pixel-ui";
 import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { getWeaponAssets, type WeaponId } from "@/game/character/weapon/weapon-catalog";
@@ -16,14 +16,18 @@ import {
 
 import type { BundledImage } from "@/constants/game-catalog";
 
+export type MainMenuMode = "Adventure" | "Survival";
+
 type MainMenuScreenProps = {
   hasNewItems?: boolean;
   heroId: string;
   equippedWeaponId: WeaponId;
   orbImage?: BundledImage;
   buddyImage?: BundledImage;
+  selectedMode: MainMenuMode;
+  onSelectedModeChange: (mode: MainMenuMode) => void;
   onHeroPress: () => void;
-  onPlayPress: () => void;
+  onPlayPress: (mode: MainMenuMode) => void;
 };
 
 /**
@@ -35,12 +39,13 @@ export function MainMenuScreen({
   equippedWeaponId,
   orbImage,
   buddyImage,
+  selectedMode,
+  onSelectedModeChange,
   onHeroPress,
   onPlayPress,
 }: MainMenuScreenProps) {
   const { width, height } = useWindowDimensions();
   const [isModePickerOpen, setIsModePickerOpen] = useState(false);
-  const [selectedMode, setSelectedMode] = useState("Survival");
   const [orbX] = useState(() => new Animated.Value(0));
   const [orbY] = useState(() => new Animated.Value(0));
   const [buddyX] = useState(() => new Animated.Value(0));
@@ -289,51 +294,9 @@ export function MainMenuScreen({
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: true }}
-              disabled
-              style={[styles.modeOption, styles.modeOptionDisabled]}
-            >
-              <PixelArtImage
-                asset="blueButton"
-                style={StyleSheet.absoluteFill}
-              />
-              <Text style={styles.modeOptionText}>Explore</Text>
-              <Text style={styles.lockIcon}>🔒</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: selectedMode === "Survival" }}
-              onPress={() => {
-                setSelectedMode("Survival");
-                setIsModePickerOpen(false);
-              }}
-              style={[
-                styles.modeOption,
-                selectedMode === "Survival" && styles.modeOptionSelected,
-              ]}
-            >
-              <PixelArtImage
-                asset={selectedMode === "Survival" ? "yellowButton" : "blueButton"}
-                style={StyleSheet.absoluteFill}
-              />
-              <Text
-                style={[
-                  styles.modeOptionText,
-                  selectedMode === "Survival" &&
-                    styles.modeOptionSelectedText,
-                ]}
-              >
-                Survival
-              </Text>
-              {selectedMode === "Survival" && (
-                <Text style={styles.selectedCheck}>✓</Text>
-              )}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
               accessibilityState={{ selected: selectedMode === "Adventure" }}
               onPress={() => {
-                setSelectedMode("Adventure");
+                onSelectedModeChange("Adventure");
                 setIsModePickerOpen(false);
               }}
               style={[
@@ -358,6 +321,37 @@ export function MainMenuScreen({
                 <Text style={styles.selectedCheck}>✓</Text>
               )}
             </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: selectedMode === "Survival" }}
+              onPress={() => {
+                onSelectedModeChange("Survival");
+                setIsModePickerOpen(false);
+              }}
+              style={[
+                styles.modeOption,
+                selectedMode === "Survival" && styles.modeOptionSelected,
+              ]}
+            >
+              <PixelArtImage
+                asset={
+                  selectedMode === "Survival" ? "yellowButton" : "blueButton"
+                }
+                style={StyleSheet.absoluteFill}
+              />
+              <Text
+                style={[
+                  styles.modeOptionText,
+                  selectedMode === "Survival" &&
+                    styles.modeOptionSelectedText,
+                ]}
+              >
+                Survival
+              </Text>
+              {selectedMode === "Survival" && (
+                <Text style={styles.selectedCheck}>✓</Text>
+              )}
+            </Pressable>
           </View>
         )}
         <Pressable
@@ -371,7 +365,7 @@ export function MainMenuScreen({
           ]}
         >
           <PixelArtImage
-            asset="blueButton"
+            asset="purpleButton"
             style={StyleSheet.absoluteFill}
           />
           <Text style={styles.modeButtonText}>
@@ -381,7 +375,7 @@ export function MainMenuScreen({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Play ${selectedMode}`}
-          onPress={onPlayPress}
+          onPress={() => onPlayPress(selectedMode)}
           style={({ pressed }) => [
             styles.playButton,
             pressed && styles.buttonPressed,
@@ -500,7 +494,6 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
     backgroundColor: "transparent",
   },
-  modeOptionDisabled: { opacity: 0.58 },
   modeOptionSelected: {
     borderColor: "transparent",
     backgroundColor: "transparent",
@@ -510,7 +503,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   modeOptionSelectedText: { color: "#241b05" },
-  lockIcon: { fontSize: 11 },
   selectedCheck: { color: "#bef264", fontSize: 13 },
   modeButton: {
     position: "relative",

@@ -21,6 +21,7 @@ const pixelAssets = {
   tab: getRemoteAssetSource("game/icons/tab_button_1.png"),
   selectedTab: getRemoteAssetSource("game/icons/tab_button_selected_1.png"),
   blueButton: getRemoteAssetSource("game/icons/button_blue_1.png"),
+  purpleButton: getRemoteAssetSource("game/icons/button_purple_1.png"),
 };
 
 export type PixelAssetName = keyof typeof pixelAssets;

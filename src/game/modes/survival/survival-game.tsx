@@ -179,6 +179,7 @@ import type {
   PowerUpId,
   TowerAction,
   TowerSlotState,
+  SurvivalMissionAdapter,
 } from "@/game/modes/survival/survival-types";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import { useSurvivalLoop } from "@/game/modes/survival/use-survival-loop";
@@ -740,8 +741,36 @@ function getTowerEffectParticles(
   });
 }
 
-function getWaveEnemyCount(wave: number) {
+function getWaveEnemyCount(
+  wave: number,
+  mission?: SurvivalMissionAdapter,
+) {
+  if (mission) {
+    return mission.enemiesPerWave[wave - 1] ?? 0;
+  }
   return getNormalWave(wave)?.enemyCount ?? getBaseWaveEnemyCount(wave);
+}
+
+function scaleEnemyForMission(
+  enemy: Enemy,
+  mission?: SurvivalMissionAdapter,
+) {
+  if (!mission) return enemy;
+  return {
+    ...enemy,
+    health: enemy.health * mission.enemyHealthMultiplier,
+    maxHealth: enemy.maxHealth * mission.enemyHealthMultiplier,
+    damage: enemy.damage * mission.enemyDamageMultiplier,
+  };
+}
+
+function getEncounterBossHealth(
+  baseHealth: number,
+  wave: number,
+  mission?: SurvivalMissionAdapter,
+) {
+  if (mission) return baseHealth * mission.bossHealthMultiplier;
+  return baseHealth + (Math.floor(wave / WAVES_PER_ARENA) - 1) * 250;
 }
 
 function getEnemiesRemainingInWave(game: GameState) {
@@ -1765,6 +1794,7 @@ function fireOrbAtNearestEnemy(
   damageNumbers: DamageNumber[],
   itemDrops: ConsumableDrop[],
   animationTime = 0,
+  allowItemDrops = true,
 ) {
   if (!player.orbEquipped || player.isDead) {
     return {
@@ -1823,7 +1853,7 @@ function fireOrbAtNearestEnemy(
   });
 
   const defeated = hitTarget.health <= 0;
-  if (defeated) {
+  if (defeated && allowItemDrops) {
     itemDrops.push(...makeEnemyDrops(hitTarget, itemDrops));
   }
 
@@ -2337,6 +2367,23 @@ function applyPlayerAction(
   return state;
 }
 
+export type SurvivalGameProps = {
+  selectedHero?: string;
+  selectedSkinColor?: string;
+  selectedSkinId?: string;
+  multiplayerMode?: string;
+  multiplayerRole?: string;
+  roomCode?: string;
+  playerName?: string;
+  profilePicture?: string;
+  profileBorder?: string;
+  orbEquipped?: boolean;
+  orbSkinId?: string;
+  buddyId?: string;
+  mission?: SurvivalMissionAdapter;
+  onMissionComplete?: () => void;
+};
+
 export function SurvivalGame({
   selectedHero = DEFAULT_HERO_ID,
   selectedSkinColor = "#7dd3fc",
@@ -2350,20 +2397,13 @@ export function SurvivalGame({
   orbEquipped = false,
   orbSkinId = DEFAULT_ORB_SKIN_ID,
   buddyId = "",
-}: {
-  selectedHero?: string;
-  selectedSkinColor?: string;
-  selectedSkinId?: string;
-  multiplayerMode?: string;
-  multiplayerRole?: string;
-  roomCode?: string;
-  playerName?: string;
-  profilePicture?: string;
-  profileBorder?: string;
-  orbEquipped?: boolean;
-  orbSkinId?: string;
-  buddyId?: string;
-}) {
+  mission,
+  onMissionComplete,
+}: SurvivalGameProps) {
+  const missionRef = useRef(mission);
+  useEffect(() => {
+    missionRef.current = mission;
+  }, [mission]);
   const isLocalMultiplayer =
     multiplayerMode === "online-host" ||
     multiplayerMode === "online-join";
@@ -2388,6 +2428,15 @@ export function SurvivalGame({
       equippedWeaponId,
       equippedTowerIds,
     );
+    if (mission) {
+      initial.enemiesToSpawn = getWaveEnemyCount(1, mission);
+      initial.itemDrops = [];
+      initial.missionStatus = "waves";
+      initial.extractionPosition = {
+        x: ARENA_WIDTH / 2,
+        y: ARENA_HEIGHT - 95,
+      };
+    }
     if (multiplayerRole !== "join") {
       initial.player.name = playerName ?? initial.player.name;
     }
@@ -3606,7 +3655,10 @@ export function SurvivalGame({
           wave: previous.wave + 1,
           waveCountdown: getWaveCountdownDuration(previous.wave + 1),
           warpTransitionTimer: WARP_TRANSITION_DURATION,
-          enemiesToSpawn: getWaveEnemyCount(previous.wave + 1),
+          enemiesToSpawn: getWaveEnemyCount(
+            previous.wave + 1,
+            missionRef.current,
+          ),
           spawnCooldown: 0,
           bullets: [],
           bossPhase: "idle",
@@ -3696,6 +3748,15 @@ export function SurvivalGame({
         equippedWeaponId,
         equippedTowerIds,
       );
+      if (mission) {
+        restarted.enemiesToSpawn = getWaveEnemyCount(1, mission);
+        restarted.itemDrops = [];
+        restarted.missionStatus = "waves";
+        restarted.extractionPosition = {
+          x: ARENA_WIDTH / 2,
+          y: ARENA_HEIGHT - 95,
+        };
+      }
       restarted.player.name = playerName ?? restarted.player.name;
       if (isLocalMultiplayer && previous.joinPlayer) {
         restarted.joinPlayer = createPlayer(
@@ -3740,6 +3801,7 @@ export function SurvivalGame({
     buddyId,
     equippedWeaponId,
     equippedTowerIds,
+    mission,
     setEarnedCoins,
     setEarnedXp,
     setIsDoublingRewards,
@@ -4581,6 +4643,7 @@ export function SurvivalGame({
   ]);
 
   useEffect(() => {
+    if (mission) return;
     if (
       game.isRunning ||
       game.isPaused ||
@@ -4603,9 +4666,11 @@ export function SurvivalGame({
     isMultiplayerLobby,
     localPlayer.name,
     multiplayerRole,
+    mission,
   ]);
 
   useEffect(() => {
+    if (mission) return;
     if (
       game.isRunning ||
       game.isPaused ||
@@ -4635,9 +4700,11 @@ export function SurvivalGame({
     isLocalMultiplayer,
     multiplayerRole,
     localPlayer.buddyId,
+    mission,
   ]);
 
   useEffect(() => {
+    if (mission) return;
     if (
       isMultiplayerLobby ||
       game.isRunning ||
@@ -4667,7 +4734,14 @@ export function SurvivalGame({
     game.score,
     isMultiplayerLobby,
     localPlayer.buddyId,
+    mission,
   ]);
+
+  useEffect(() => {
+    if (game.missionStatus === "complete") {
+      onMissionComplete?.();
+    }
+  }, [game.missionStatus, onMissionComplete]);
 
   const doubleGameOverRewards = async () => {
     if (
@@ -5641,10 +5715,12 @@ export function SurvivalGame({
         if (bossPhaseTimer === 0) {
           const config = getArenaBossForWave(previous.wave);
           bossConfigId = config.id;
-          bossName = config.name;
-          bossHealth =
-            config.health +
-            (Math.floor(previous.wave / WAVES_PER_ARENA) - 1) * 250;
+          bossName = missionRef.current?.bossName ?? config.name;
+          bossHealth = getEncounterBossHealth(
+            config.health,
+            previous.wave,
+            missionRef.current,
+          );
           bossHealthMax = bossHealth;
           bossPhase = "entrance";
           bossPhaseTimer = BOSS_ENTRANCE_DURATION;
@@ -5770,7 +5846,10 @@ export function SurvivalGame({
           bossAddWarningTimer = Math.max(0, bossAddWarningTimer - delta);
           if (bossAddWarningTimer === 0) {
             bossAddEnemies = Array.from({ length: BOSS_ADD_COUNT }, () =>
-              makeBossAddEnemy(warningSide, previous.wave),
+              scaleEnemyForMission(
+                makeBossAddEnemy(warningSide, previous.wave),
+                missionRef.current,
+              ),
             );
             bossAddSpawnSide = null;
             bossAddSpawnTimer = BOSS_ADD_FIRST_WARNING_DELAY;
@@ -5963,9 +6042,21 @@ export function SurvivalGame({
       if (previous.bossPhase === "warning" && bossPhase === "entrance") {
         const config = getArenaBossById(bossConfigId);
         if (config) {
-          enemies.push(
-            makeArenaBoss(config, previous.wave, previous.bossEntrySide),
+          const boss = makeArenaBoss(
+            config,
+            previous.wave,
+            previous.bossEntrySide,
           );
+          if (missionRef.current) {
+            boss.health = getEncounterBossHealth(
+              config.health,
+              previous.wave,
+              missionRef.current,
+            );
+            boss.maxHealth = boss.health;
+            boss.damage *= missionRef.current.enemyDamageMultiplier;
+          }
+          enemies.push(boss);
         }
       }
 
@@ -6107,6 +6198,8 @@ export function SurvivalGame({
       );
       let powerUpChoices = previous.powerUpChoices;
       let warpPending = previous.warpPending;
+      let missionStatus = previous.missionStatus;
+      let extractionPosition = previous.extractionPosition;
       let enemiesToSpawn = previous.enemiesToSpawn;
       let bossSpawnedAtWave = previous.bossSpawnedAtWave;
       let damageNumbers = previous.damageNumbers
@@ -6134,7 +6227,9 @@ export function SurvivalGame({
       for (const enemy of statusDefeatedEnemies) {
         score += getEnemyScoreReward(enemy);
         enemyDeathEffects.push(makeEnemyDeathEffect(enemy));
-        itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+        if (!missionRef.current) {
+          itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+        }
         if (enemy.arenaBossId) {
           const config = getArenaBossById(enemy.arenaBossId);
           message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
@@ -6290,7 +6385,9 @@ export function SurvivalGame({
                     ? "Boss defeated!"
                     : "Plant down!";
               }
-              itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+              if (!missionRef.current) {
+                itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+              }
             }
             break;
           }
@@ -6338,7 +6435,9 @@ export function SurvivalGame({
         if (enemy.health <= 0) {
           score += getEnemyScoreReward(enemy);
           enemyDeathEffects.push(makeEnemyDeathEffect(enemy));
-          itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+          if (!missionRef.current) {
+            itemDrops.push(...makeEnemyDrops(enemy, itemDrops));
+          }
           if (enemy.arenaBossId) {
             const config = getArenaBossById(enemy.arenaBossId);
             message = `${config?.name ?? "Boss"} defeated! +${getEnemyScoreReward(enemy)} points`;
@@ -6367,7 +6466,9 @@ export function SurvivalGame({
       );
       enemies = grenadeUpdate.enemies;
       for (const defeatedEnemy of grenadeUpdate.defeatedEnemies) {
-        itemDrops.push(...makeEnemyDrops(defeatedEnemy, itemDrops));
+        if (!missionRef.current) {
+          itemDrops.push(...makeEnemyDrops(defeatedEnemy, itemDrops));
+        }
       }
       enemyDeathEffects.push(...grenadeUpdate.enemyDeathEffects);
       grenadeExplosions = [...grenadeExplosions, ...grenadeUpdate.explosions];
@@ -6380,6 +6481,7 @@ export function SurvivalGame({
         damageNumbers,
         itemDrops,
         timestamp / 1000,
+        !missionRef.current,
       );
       player = hostOrbAttack.player;
       enemies = hostOrbAttack.enemies;
@@ -6397,6 +6499,7 @@ export function SurvivalGame({
           damageNumbers,
           itemDrops,
           timestamp / 1000,
+          !missionRef.current,
         );
         joinPlayer = guestOrbAttack.player;
         enemies = guestOrbAttack.enemies;
@@ -6421,7 +6524,12 @@ export function SurvivalGame({
         bossAddSpawnSide = null;
       }
 
-      if (wave > 1 && wave % 3 === 0 && bossSpawnedAtWave !== wave) {
+      if (
+        !missionRef.current &&
+        wave > 1 &&
+        wave % 3 === 0 &&
+        bossSpawnedAtWave !== wave
+      ) {
         const bossEnemy = makeEnemy(wave, Date.now() + Math.random());
         const bossBoost = bossEnemy.isBoss ? 1.5 : 1;
         bossEnemy.health *= bossBoost;
@@ -6443,7 +6551,9 @@ export function SurvivalGame({
         bossHealthMax = currentBoss.maxHealth;
         if (currentBoss.arenaBossId) {
           bossName =
-            getArenaBossById(currentBoss.arenaBossId)?.name ?? bossName;
+            missionRef.current?.bossName ??
+            getArenaBossById(currentBoss.arenaBossId)?.name ??
+            bossName;
         }
       } else {
         bossHealth = 0;
@@ -6455,9 +6565,12 @@ export function SurvivalGame({
         enemiesToSpawn > 0 &&
         enemies.length < MAX_ACTIVE_ENEMIES
       ) {
-        const nextEnemy = makeEnemy(wave, Date.now() + Math.random(), {
-          towerHunter: Math.random() < TOWER_HUNTER_SPAWN_CHANCE,
-        });
+        const nextEnemy = scaleEnemyForMission(
+          makeEnemy(wave, Date.now() + Math.random(), {
+            towerHunter: Math.random() < TOWER_HUNTER_SPAWN_CHANCE,
+          }),
+          missionRef.current,
+        );
         enemies.push(nextEnemy);
         enemiesToSpawn -= 1;
         spawnCooldown = Math.max(0.75, 1.4 - wave * 0.08);
@@ -6747,7 +6860,7 @@ export function SurvivalGame({
         warpTransitionTimer = 0;
         powerUpChoices = [];
         warpPending = false;
-        enemiesToSpawn = getWaveEnemyCount(wave);
+        enemiesToSpawn = getWaveEnemyCount(wave, missionRef.current);
         bullets = [];
         spawnCooldown = 0;
         bossHealth = 0;
@@ -6771,14 +6884,19 @@ export function SurvivalGame({
       if (
         enemies.length === 0 &&
         enemiesToSpawn === 0 &&
-        !previous.warpPending
+        !previous.warpPending &&
+        (!missionRef.current || missionStatus === "waves")
       ) {
+        const mission = missionRef.current;
+        const isMissionBossWave =
+          mission !== undefined && previous.wave === mission.waveCount;
         const majorBossAlive = enemies.some((enemy) => enemy.arenaBossId);
         const majorBossWasDefeated =
           previous.bossPhase === "active" &&
           (!majorBossAlive || bossDefeatedThisTick);
         if (
-          previous.wave % WAVES_PER_ARENA === 0 &&
+          (isMissionBossWave ||
+            (!mission && previous.wave % WAVES_PER_ARENA === 0)) &&
           previous.bossPhase === "idle" &&
           bossSpawnedAtWave !== previous.wave
         ) {
@@ -6789,12 +6907,14 @@ export function SurvivalGame({
           ];
           bossPhaseTimer = BOSS_WARNING_DURATION;
           bossConfigId = config.id;
-          bossName = config.name;
+          bossName = mission?.bossName ?? config.name;
           bossSpawnedAtWave = previous.wave;
           bossHealth = 0;
-          bossHealthMax =
-            config.health +
-            (Math.floor(previous.wave / WAVES_PER_ARENA) - 1) * 250;
+          bossHealthMax = getEncounterBossHealth(
+            config.health,
+            previous.wave,
+            mission,
+          );
           bossAttackPhase = "cooldown";
           bossAttackTimer = 0;
           bossProjectiles = [];
@@ -6802,7 +6922,30 @@ export function SurvivalGame({
           bossAddSpawnTimer = 0;
           bossAddWarningTimer = 0;
           bossAddSpawnSide = null;
-          message = `WARNING! ${config.name} is coming!`;
+          message = `WARNING! ${mission?.bossName ?? config.name} is coming!`;
+        } else if (majorBossWasDefeated && isMissionBossWave) {
+          missionStatus = "extraction";
+          extractionPosition = {
+            x: ARENA_WIDTH / 2,
+            y: ARENA_HEIGHT - 95,
+          };
+          waveCountdown = 0;
+          bossPhase = "idle";
+          bossPhaseTimer = 0;
+          bossConfigId = null;
+          bossHealth = 0;
+          bossHealthMax = 0;
+          bossAttackPhase = "cooldown";
+          bossAttackTimer = 0;
+          bossTelegraphTarget = null;
+          bossDashDirection = null;
+          bossDashHasHit = false;
+          bossProjectiles = [];
+          bossAreaEffects = [];
+          bossAddSpawnTimer = 0;
+          bossAddWarningTimer = 0;
+          bossAddSpawnSide = null;
+          message = "Boss defeated! Reach the extraction zone";
         } else if (
           majorBossWasDefeated &&
           previous.wave % WAVES_PER_ARENA === 0
@@ -6874,6 +7017,23 @@ export function SurvivalGame({
         return nextEnemy;
       });
 
+      if (
+        missionStatus === "extraction" &&
+        extractionPosition &&
+        [player, joinPlayer].some(
+          (candidate) =>
+            !!candidate &&
+            !candidate.isDead &&
+            Math.hypot(
+              candidate.x - extractionPosition.x,
+              candidate.y - extractionPosition.y,
+            ) <= 52,
+        )
+      ) {
+        missionStatus = "complete";
+        message = "Mission complete!";
+      }
+
       const nextState: GameState = {
         ...previous,
         grenadeAimPreview,
@@ -6902,9 +7062,13 @@ export function SurvivalGame({
         powerUpChoices,
         warpPending,
         enemiesToSpawn,
-        isRunning: !player.isDead || (!!joinPlayer && !joinPlayer.isDead),
+        isRunning:
+          missionStatus !== "complete" &&
+          (!player.isDead || (!!joinPlayer && !joinPlayer.isDead)),
         message:
-          player.isDead && (!joinPlayer || joinPlayer.isDead)
+          missionStatus === "complete"
+            ? "Mission complete!"
+            : player.isDead && (!joinPlayer || joinPlayer.isDead)
             ? "The garden wins this round"
             : message,
         dashCooldown,
@@ -6929,6 +7093,8 @@ export function SurvivalGame({
         bossAddSpawnSide,
         bossEntrySide,
         bossHitId: previous.bossHitId + (bossHit ? 1 : 0),
+        missionStatus,
+        extractionPosition,
       };
 
       return nextState;
@@ -7258,11 +7424,31 @@ export function SurvivalGame({
           onViewportLayout={updateArenaViewport}
         >
           <Image
-            source={getArenaBackground(game.arenaBackgroundWave)}
+            source={
+              mission
+                ? getRemoteAssetSource(mission.arenaAsset)
+                : getArenaBackground(game.arenaBackgroundWave)
+            }
             style={styles.arenaBackground}
             contentFit="fill"
             pointerEvents="none"
           />
+          {mission &&
+            game.missionStatus === "extraction" &&
+            game.extractionPosition && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.extractionZone,
+                  {
+                    left: game.extractionPosition.x - 42,
+                    top: game.extractionPosition.y - 42,
+                  },
+                ]}
+              >
+                <Text style={styles.extractionZoneLabel}>EXTRACT</Text>
+              </View>
+            )}
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             {game.enemies.map((enemy) => {
               const isArenaBoss = !!enemy.arenaBossId;
@@ -9345,6 +9531,23 @@ const styles = StyleSheet.create({
     width: ARENA_WIDTH,
     height: ARENA_HEIGHT,
     zIndex: 0,
+  },
+  extractionZone: {
+    position: "absolute",
+    width: 84,
+    height: 84,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3,
+    borderStyle: "dashed",
+    borderColor: "#bef264",
+    borderRadius: 42,
+    backgroundColor: "rgba(77, 124, 15, 0.3)",
+    zIndex: 2,
+  },
+  extractionZoneLabel: {
+    color: "#ecfccb",
+    fontSize: 8,
   },
   arenaFenceEdge: {
     position: "absolute",
