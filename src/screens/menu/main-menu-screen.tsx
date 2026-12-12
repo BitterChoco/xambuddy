@@ -307,31 +307,56 @@ export function MainMenuScreen({
                 setSelectedMode("Survival");
                 setIsModePickerOpen(false);
               }}
-              style={[styles.modeOption, styles.modeOptionSelected]}
+              style={[
+                styles.modeOption,
+                selectedMode === "Survival" && styles.modeOptionSelected,
+              ]}
             >
               <PixelArtImage
-                asset="yellowButton"
+                asset={selectedMode === "Survival" ? "yellowButton" : "blueButton"}
                 style={StyleSheet.absoluteFill}
               />
               <Text
-                style={[styles.modeOptionText, styles.modeOptionSelectedText]}
+                style={[
+                  styles.modeOptionText,
+                  selectedMode === "Survival" &&
+                    styles.modeOptionSelectedText,
+                ]}
               >
                 Survival
               </Text>
-              <Text style={styles.selectedCheck}>✓</Text>
+              {selectedMode === "Survival" && (
+                <Text style={styles.selectedCheck}>✓</Text>
+              )}
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: true }}
-              disabled
-              style={[styles.modeOption, styles.modeOptionDisabled]}
+              accessibilityState={{ selected: selectedMode === "Adventure" }}
+              onPress={() => {
+                setSelectedMode("Adventure");
+                setIsModePickerOpen(false);
+              }}
+              style={[
+                styles.modeOption,
+                selectedMode === "Adventure" && styles.modeOptionSelected,
+              ]}
             >
               <PixelArtImage
-                asset="blueButton"
+                asset={selectedMode === "Adventure" ? "yellowButton" : "blueButton"}
                 style={StyleSheet.absoluteFill}
               />
-              <Text style={styles.modeOptionText}>Adventure</Text>
-              <Text style={styles.lockIcon}>🔒</Text>
+              <Text
+                style={[
+                  styles.modeOptionText,
+                  selectedMode === "Adventure" &&
+                    styles.modeOptionSelectedText,
+                ]}
+              >
+                Adventure
+              </Text>
+              {selectedMode === "Adventure" && (
+                <Text style={styles.selectedCheck}>✓</Text>
+              )}
             </Pressable>
           </View>
         )}

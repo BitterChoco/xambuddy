@@ -1992,11 +1992,7 @@ export function SurvivalGame({
     "loading" | "success" | "error" | null
   >(null);
   const [isFireHeld, setIsFireHeld] = useState(false);
-  const [fireAimJoystick, setFireAimJoystick] = useState({
-    x: 0,
-    y: 0,
-    active: false,
-  });
+  const [fireAimJoystick, setFireAimJoystick] = useState({ x: 0, y: 0 });
   const [autoFireEnabled, setAutoFireEnabled] = useState(true);
   const [ghostAnimationTime, setGhostAnimationTime] = useState(0);
   const [autoAimTargetId, setAutoAimTargetId] = useState<number | null>(null);
@@ -2188,11 +2184,6 @@ export function SurvivalGame({
     selectedTowerSlot === null || towerActionActive
       ? undefined
       : getTowerById(localPlayer.equippedTowerIds[selectedTowerSlot]);
-  const localWeaponAssets = getWeaponAssets(localPlayer.equippedWeaponId);
-  const currentBulletImage =
-    localPlayer.highDamageTimer > 0
-      ? localWeaponAssets.highDamageProjectileImage
-      : localWeaponAssets.projectileImage;
   const bossChest = game.itemDrops.find((drop) => drop.kind === "chest");
   const showBossChestConversation =
     game.isRunning &&
@@ -6033,12 +6024,10 @@ export function SurvivalGame({
       if (now - lastFireAimVisualUpdateRef.current >= 1000 / 30) {
         lastFireAimVisualUpdateRef.current = now;
         const scale = Math.min(15 / distance, 1);
-        setFireAimJoystick((current) => ({
-          ...current,
+        setFireAimJoystick({
           x: deltaX * scale,
           y: deltaY * scale,
-          active: true,
-        }));
+        });
       }
     }
     if (distance > 2) {
@@ -6133,7 +6122,7 @@ export function SurvivalGame({
         setIsFireHeld(false);
         return;
       }
-      setFireAimJoystick({ x: 0, y: 0, active: true });
+      setFireAimJoystick({ x: 0, y: 0 });
       if (selectedWeaponRef.current === "grenade") {
         setIsFireHeld(false);
         grenadeAimOriginRef.current = {
@@ -6160,14 +6149,13 @@ export function SurvivalGame({
       isOverGrenadeCancel,
       setIsFireHeld,
       setGrenadeAim,
-      setFireAimJoystick,
       towerActionActive,
     ],
   );
 
   const finishFireAim = useCallback(
     (event: { absoluteX: number; absoluteY: number }) => {
-      setFireAimJoystick({ x: 0, y: 0, active: false });
+      setFireAimJoystick({ x: 0, y: 0 });
       if (towerActionActive) {
         setIsFireHeld(false);
         return;
@@ -7910,7 +7898,6 @@ export function SurvivalGame({
           towerActionActive={towerActionActive}
           selectedTowerSlot={selectedTowerSlot}
           carriedTower={carriedTower}
-          currentBulletImage={currentBulletImage}
           gestures={{
             joystick: joystickGesture,
             fire: fireHoldGesture,
@@ -9682,50 +9669,17 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 999,
-    backgroundColor: "rgba(15, 23, 42, 0.72)",
+    backgroundColor: "transparent",
     borderWidth: 2,
-    borderColor: "#fca5a5",
+    borderColor: "#7dd3fc",
     justifyContent: "center",
     alignItems: "center",
   },
-  fireAimJoystickStick: {
+  fireAimDraggableButton: {
     position: "absolute",
-    width: 54,
-    height: 54,
-    borderRadius: 999,
-    backgroundColor: "#fecaca",
-  },
-  fireAimJoystickActive: {
-    backgroundColor: "rgba(127, 29, 29, 0.82)",
-    borderColor: "#fecaca",
-  },
-  fireAimJoystickIcon: {
-    position: "absolute",
-    width: 34,
-    height: 34,
+    width: 84,
+    height: 84,
     zIndex: 1,
-  },
-  fireAimJoystickLabel: {
-    zIndex: 2,
-    position: "absolute",
-    bottom: 3,
-    fontSize: 9,
-    lineHeight: 10,
-    textShadowColor: "rgba(0, 0, 0, 0.8)",
-    textShadowRadius: 3,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 14,
-    textAlign: "center",
-  },
-  grenadeFireButtonText: {
-    fontSize: 10,
-    lineHeight: 12,
-  },
-  towerFireButtonText: {
-    fontSize: 12,
-    lineHeight: 14,
   },
   secondaryRow: {
     ...StyleSheet.absoluteFill,
@@ -9733,10 +9687,10 @@ const styles = StyleSheet.create({
   secondaryButton: {
     position: "relative",
     borderRadius: 999,
-    paddingHorizontal: 3,
-    paddingVertical: 3,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 0,
+    backgroundColor: "transparent",
   },
   secondaryButtonText: {
     color: "#dcfce7",
@@ -9755,23 +9709,9 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-  gunButtonIcon: {
-    position: "absolute",
-    width: "60%",
-    height: "60%",
-    alignSelf: "center",
-    zIndex: 1,
-  },
   actionCircleButton: {
     width: 60,
     height: 60,
-  },
-  grenadeButtonIcon: {
-    position: "absolute",
-    width: "65%",
-    height: "65%",
-    alignSelf: "center",
-    zIndex: 1,
   },
   towerButtonIcon: {
     position: "absolute",
@@ -9899,13 +9839,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     zIndex: 1,
   },
-  healButtonIcon: {
-    position: "absolute",
-    width: "65%",
-    height: "65%",
-    alignSelf: "center",
-    zIndex: 1,
-  },
   itemCountBadge: {
     position: "absolute",
     top: -2,
@@ -9936,39 +9869,24 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     justifyContent: "center",
-    overflow: "hidden",
   },
   autoFireButton: {
     position: "relative",
     width: 56,
     height: 56,
     justifyContent: "center",
-    overflow: "hidden",
   },
-  autoFireButtonEnabled: {
+  autoAimActiveIndicator: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    width: 12,
+    height: 12,
+    borderRadius: 999,
     borderWidth: 2,
-    borderColor: "#bef264",
-    backgroundColor: "rgba(54, 83, 20, 0.72)",
-  },
-  autoFireTargetIcon: {
-    position: "absolute",
-    top: 5,
-    color: "#ecfccb",
-    fontSize: 24,
-    lineHeight: 26,
-    textAlign: "center",
+    borderColor: "#fff",
+    backgroundColor: "#4ade80",
     zIndex: 2,
-  },
-  autoFireLabel: {
-    position: "absolute",
-    bottom: 7,
-    color: "#fff",
-    fontSize: 7,
-    textAlign: "center",
-    zIndex: 2,
-  },
-  dashButtonDisabled: {
-    opacity: 0.2,
   },
   dashCooldownText: {
     color: "#fff",
@@ -9983,20 +9901,5 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignSelf: "center",
     zIndex: 1,
-  },
-  dashReadyIcon: {
-    position: "absolute",
-    width: "65%",
-    height: "65%",
-    alignSelf: "center",
-    zIndex: 1,
-  },
-  dashCooldownFillTrack: {
-    ...StyleSheet.absoluteFill,
-    overflow: "hidden",
-  },
-  dashCooldownFill: {
-    height: "100%",
-    backgroundColor: "rgba(148, 163, 184, 0.4)",
   },
 });

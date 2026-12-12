@@ -83,6 +83,12 @@ const xpImage = getRemoteAssetSource("game/icons/xp_1.png");
 const playIcon = getRemoteAssetSource("game/icons/play_1.png");
 const homeIcon = getRemoteAssetSource("game/icons/home_1.png");
 const watchAdsImage = getRemoteAssetSource("game/icons/watch_ads_1.png");
+const aimButtonImage = getRemoteAssetSource("game/icons/button_aim_1.png");
+const autoAimButtonImage = getRemoteAssetSource("game/icons/button_auto_1.png");
+const bombButtonImage = getRemoteAssetSource("game/icons/button_bomb_1.png");
+const dashButtonImage = getRemoteAssetSource("game/icons/button_dash_1.png");
+const fireButtonImage = getRemoteAssetSource("game/icons/button_fire_1.png");
+const healButtonImage = getRemoteAssetSource("game/icons/button_heal_1.png");
 const burnStatusImage = getRemoteAssetSource("game/effects/burn_1.png");
 const poisonStatusImage = getRemoteAssetSource("game/effects/poison_1.png");
 const freezeStatusImage = getRemoteAssetSource("game/effects/freeze_1.png");
@@ -1175,7 +1181,6 @@ export function SurvivalControlPanel({
   towerActionActive,
   selectedTowerSlot,
   carriedTower,
-  currentBulletImage,
   gestures,
   controlPositionStyle,
   onSelectWeapon,
@@ -1191,7 +1196,7 @@ export function SurvivalControlPanel({
   revivePanel: boolean;
   player: PlayerState;
   joystick: { x: number; y: number };
-  fireAimJoystick: { x: number; y: number; active: boolean };
+  fireAimJoystick: { x: number; y: number };
   selectedWeapon: "gun" | "grenade";
   equippedTowerIds: string[];
   placedTowerSlots: number[];
@@ -1205,7 +1210,6 @@ export function SurvivalControlPanel({
   towerActionActive: boolean;
   selectedTowerSlot: number | null;
   carriedTower?: TowerRecord;
-  currentBulletImage: number | { uri: string };
   gestures: {
     joystick: ReturnType<typeof usePanGesture>;
     fire: ReturnType<typeof usePanGesture>;
@@ -1275,16 +1279,14 @@ export function SurvivalControlPanel({
                           ? "Aim and fire"
                           : "Aim and throw grenade"
                     }
-                    style={[
-                      styles.fireAimJoystickPad,
-                      fireAimJoystick.active && styles.fireAimJoystickActive,
-                    ]}
+                    style={styles.fireAimJoystickPad}
                   >
                     <Image
-                      source={getRemoteAssetSource("game/icons/joystick_1.png")}
+                      pointerEvents="none"
+                      source={aimButtonImage}
                       contentFit="fill"
                       style={[
-                        styles.fireAimJoystickStick,
+                        styles.fireAimDraggableButton,
                         {
                           transform: [
                             { translateX: fireAimJoystick.x },
@@ -1293,35 +1295,6 @@ export function SurvivalControlPanel({
                         },
                       ]}
                     />
-                    <Image
-                      pointerEvents="none"
-                      source={
-                        carriedTower
-                          ? carriedTower.towerImage
-                          : selectedWeapon === "gun"
-                            ? currentBulletImage
-                            : getRemoteAssetSource("game/icons/bomb_1.png")
-                      }
-                      contentFit="contain"
-                      style={styles.fireAimJoystickIcon}
-                    />
-                    <Text
-                      pointerEvents="none"
-                      style={[
-                        styles.buttonText,
-                        styles.fireAimJoystickLabel,
-                        !carriedTower &&
-                          selectedWeapon === "grenade" &&
-                          styles.grenadeFireButtonText,
-                        carriedTower && styles.towerFireButtonText,
-                      ]}
-                    >
-                      {carriedTower
-                        ? "PLACE"
-                        : selectedWeapon === "gun"
-                          ? "FIRE"
-                          : "HOLD\nTHROW"}
-                    </Text>
                   </View>
                 </View>
               </GestureDetector>
@@ -1342,22 +1315,13 @@ export function SurvivalControlPanel({
                     style={[
                       styles.secondaryButton,
                       styles.actionCircleButton,
-                      selectedWeapon === "gun" && styles.weaponButtonSelected,
                     ]}
                   >
-                    <View style={styles.imageBorder}>
-                      <Image
-                        source={getRemoteAssetSource(
-                          "game/icons/action_button_1.png",
-                        )}
-                        contentFit="fill"
-                        style={styles.weaponBackground}
-                      />
-                    </View>
                     <Image
-                      source={currentBulletImage}
-                      contentFit="contain"
-                      style={styles.gunButtonIcon}
+                      pointerEvents="none"
+                      source={fireButtonImage}
+                      contentFit="fill"
+                      style={StyleSheet.absoluteFill}
                     />
                   </Pressable>
                 </View>
@@ -1381,24 +1345,14 @@ export function SurvivalControlPanel({
                     style={[
                       styles.secondaryButton,
                       styles.actionCircleButton,
-                      selectedWeapon === "grenade" &&
-                        styles.weaponButtonSelected,
                       player.grenades <= 0 && styles.weaponButtonDisabled,
                     ]}
                   >
-                    <View style={styles.imageBorder}>
-                      <Image
-                        source={getRemoteAssetSource(
-                          "game/icons/action_button_1.png",
-                        )}
-                        contentFit="fill"
-                        style={styles.weaponBackground}
-                      />
-                    </View>
                     <Image
-                      source={getRemoteAssetSource("game/icons/bomb_1.png")}
-                      contentFit="contain"
-                      style={styles.grenadeButtonIcon}
+                      pointerEvents="none"
+                      source={bombButtonImage}
+                      contentFit="fill"
+                      style={StyleSheet.absoluteFill}
                     />
                     <View pointerEvents="none" style={styles.itemCountBadge}>
                       <Text style={styles.itemCountBadgeText}>
@@ -1610,19 +1564,11 @@ export function SurvivalControlPanel({
                       player.heals <= 0 && styles.weaponButtonDisabled,
                     ]}
                   >
-                    <View style={styles.imageBorder}>
-                      <Image
-                        source={getRemoteAssetSource(
-                          "game/icons/action_button_1.png",
-                        )}
-                        contentFit="fill"
-                        style={styles.weaponBackground}
-                      />
-                    </View>
                     <Image
-                      source={getRemoteAssetSource("game/icons/medkit_1.png")}
-                      contentFit="contain"
-                      style={styles.healButtonIcon}
+                      pointerEvents="none"
+                      source={healButtonImage}
+                      contentFit="fill"
+                      style={StyleSheet.absoluteFill}
                     />
                     <View pointerEvents="none" style={styles.itemCountBadge}>
                       <Text style={styles.itemCountBadgeText}>
@@ -1654,27 +1600,11 @@ export function SurvivalControlPanel({
                       styles.dashButton,
                     ]}
                   >
-                    <View
-                      pointerEvents="none"
-                      style={styles.dashCooldownFillTrack}
-                    >
-                      <View
-                        style={[
-                          styles.dashCooldownFill,
-                          {
-                            width: `${Math.min(100, Math.max(0, (player.dashCooldown / 2.2) * 100))}%`,
-                          },
-                        ]}
-                      />
-                    </View>
                     <Image
                       pointerEvents="none"
-                      source={getRemoteAssetSource("game/icons/dash_1.png")}
-                      contentFit="contain"
-                      style={[
-                        styles.dashReadyIcon,
-                        player.dashCooldown > 0 && styles.dashButtonDisabled,
-                      ]}
+                      source={dashButtonImage}
+                      contentFit="fill"
+                      style={StyleSheet.absoluteFill}
                     />
                     {player.dashCooldown > 0 && (
                       <Text
@@ -1682,15 +1612,6 @@ export function SurvivalControlPanel({
                         style={styles.dashCooldownText}
                       >{`${player.dashCooldown.toFixed(1)}s`}</Text>
                     )}
-                    <View style={styles.imageBorder}>
-                      <Image
-                        source={getRemoteAssetSource(
-                          "game/icons/action_button_1.png",
-                        )}
-                        contentFit="fill"
-                        style={styles.weaponBackground}
-                      />
-                    </View>
                   </View>
                 </View>
               </GestureDetector>
@@ -1710,27 +1631,20 @@ export function SurvivalControlPanel({
                       styles.secondaryButton,
                       styles.actionCircleButton,
                       styles.autoFireButton,
-                      autoFireEnabled && styles.autoFireButtonEnabled,
                     ]}
                   >
-                    <View style={styles.imageBorder}>
-                      <Image
-                        source={getRemoteAssetSource(
-                          "game/icons/action_button_1.png",
-                        )}
-                        contentFit="fill"
-                        style={styles.weaponBackground}
-                      />
-                    </View>
-                    <Text
+                    <Image
                       pointerEvents="none"
-                      style={styles.autoFireTargetIcon}
-                    >
-                      ◎
-                    </Text>
-                    <Text pointerEvents="none" style={styles.autoFireLabel}>
-                      AUTO
-                    </Text>
+                      source={autoAimButtonImage}
+                      contentFit="fill"
+                      style={StyleSheet.absoluteFill}
+                    />
+                    {autoFireEnabled && (
+                      <View
+                        pointerEvents="none"
+                        style={styles.autoAimActiveIndicator}
+                      />
+                    )}
                   </View>
                 </View>
               </GestureDetector>
