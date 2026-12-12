@@ -1,5 +1,9 @@
 import { ARENA_HEIGHT, ARENA_WIDTH } from "@/game/modes/survival/survival-config";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
+import {
+  GestureDetector,
+  type PanGesture,
+} from "react-native-gesture-handler";
 import type { ReactNode } from "react";
 import { Animated, View } from "react-native";
 
@@ -10,6 +14,7 @@ export function SurvivalArenaFrame({
   cameraX,
   cameraY,
   cameraPosition,
+  cameraGesture,
   onViewportLayout,
   children,
 }: {
@@ -18,10 +23,11 @@ export function SurvivalArenaFrame({
   cameraX: number;
   cameraY: number;
   cameraPosition?: Animated.ValueXY;
+  cameraGesture?: PanGesture;
   onViewportLayout: (size: { width: number; height: number }) => void;
   children: ReactNode;
 }) {
-  return (
+  const arenaStage = (
     <View
       style={styles.arenaStage}
       onLayout={({ nativeEvent }) => onViewportLayout(nativeEvent.layout)}
@@ -49,5 +55,11 @@ export function SurvivalArenaFrame({
         {children}
       </Animated.View>
     </View>
+  );
+
+  return cameraGesture ? (
+    <GestureDetector gesture={cameraGesture}>{arenaStage}</GestureDetector>
+  ) : (
+    arenaStage
   );
 }

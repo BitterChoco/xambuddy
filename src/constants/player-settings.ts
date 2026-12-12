@@ -1,5 +1,5 @@
-import { storage } from "@/services/storage";
 import { DEFAULT_HERO_ID, HEROES } from "@/constants/game-catalog";
+import { storage } from "@/services/storage";
 
 const VIBRATION_ENABLED_KEY = "wild-paw.settings.vibration-enabled";
 const SOUND_EFFECTS_ENABLED_KEY = "wild-paw.settings.sound-effects-enabled";
@@ -44,13 +44,13 @@ export type BattleControlSettings = {
 const RIGHTY_CONTROL_POSITIONS: Record<BattleControlId, ControlSide> = {
   joystick: { x: 0.134, y: 0.707, size: 1, opacity: 0.7 },
   fire: { x: 0.85, y: 0.631, size: 1, opacity: 0.7 },
-  gun: { x: 0.77, y: 0.798, size: 1, opacity: 0.7 },
-  grenade: { x: 0.83, y: 0.863, size: 1, opacity: 0.7 },
+  gun: { x: 0.76, y: 0.798, size: 0.90, opacity: 0.7 },
+  grenade: { x: 0.83, y: 0.863, size: 0.90, opacity: 0.7 },
   tower1: { x: 0.59, y: 0.863, size: 0.75, opacity: 0.7 },
   tower2: { x: 0.645, y: 0.863, size: 0.75, opacity: 0.7 },
-  heal: { x: 0.91, y: 0.84, size: 1, opacity: 0.7 },
-  autoFire: { x: 0.94, y: 0.3, size: 1, opacity: 0.7 },
-  dash: { x: 0.94, y: 0.462, size: 1, opacity: 0.7 },
+  heal: { x: 0.91, y: 0.84, size: 0.90, opacity: 0.7 },
+  autoFire: { x: 0.94, y: 0.3, size: 0.75, opacity: 0.7 },
+  dash: { x: 0.94, y: 0.462, size: 0.75, opacity: 0.7 },
   towerActionCancel: { x: 0.72, y: 0.45, size: 1, opacity: 0.9 },
 };
 

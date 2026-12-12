@@ -43,6 +43,7 @@ export type Enemy = {
   imageAsset: string;
   x: number;
   y: number;
+  renderFacing?: 1 | -1;
   radius: number;
   health: number;
   maxHealth: number;

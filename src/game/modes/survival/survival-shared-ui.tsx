@@ -26,7 +26,6 @@ import {
   type TowerRecord,
 } from "@/game/character/tower/tower-catalog";
 import { getWeaponAssets } from "@/game/character/weapon/weapon-catalog";
-import { getAfterimageTrail } from "@/game/modes/survival/survival-afterimages";
 import {
   getActiveBuffs,
   type ActiveBuff,
@@ -54,7 +53,13 @@ import {
 } from "@/services/assets";
 import { Image } from "expo-image";
 import { memo } from "react";
-import { ActivityIndicator, Animated, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   GestureDetector,
   usePanGesture,
@@ -92,6 +97,7 @@ const bombButtonImage = getRemoteAssetSource("game/icons/button_bomb_1.png");
 const dashButtonImage = getRemoteAssetSource("game/icons/button_dash_1.png");
 const fireButtonImage = getRemoteAssetSource("game/icons/button_fire_1.png");
 const healButtonImage = getRemoteAssetSource("game/icons/button_heal_1.png");
+const joystickImage = getRemoteAssetSource("game/icons/joystick_1.png");
 const burnStatusImage = getRemoteAssetSource("game/effects/burn_1.png");
 const poisonStatusImage = getRemoteAssetSource("game/effects/poison_1.png");
 const freezeStatusImage = getRemoteAssetSource("game/effects/freeze_1.png");
@@ -142,8 +148,7 @@ export function SurvivalLobbyScreen({
   const guestIsReady = players.some(
     (player) => player.role !== "host" && player.ready,
   );
-  const canStart =
-    connected && !isLobbyClosed && hasGuest && guestIsReady;
+  const canStart = connected && !isLobbyClosed && (!hasGuest || guestIsReady);
   let lobbyStatus: string;
   if (isLobbyClosed) {
     lobbyStatus = "Lobby was closed by the host. Press Exit Lobby to confirm.";
@@ -158,7 +163,7 @@ export function SurvivalLobbyScreen({
       ? guestIsReady
         ? "Player 2 is ready. You can start the game."
         : "Player 2 connected. Waiting for them to get ready."
-      : "Lobby open. Waiting for Player 2.";
+      : "No Player 2 connected. You can start a solo match.";
   } else {
     lobbyStatus = hasHost
       ? isReady
@@ -258,7 +263,21 @@ export function SurvivalLobbyScreen({
             <Pressable
               accessibilityRole="button"
               disabled={!canStart}
-              onPress={onStart}
+              onPress={() => {
+                if (hasGuest) {
+                  onStart();
+                  return;
+                }
+
+                Alert.alert(
+                  "Start without Player 2?",
+                  "Start the match now without a second player?",
+                  [
+                    { text: "CANCEL", style: "cancel" },
+                    { text: "START MATCH", onPress: onStart },
+                  ],
+                );
+              }}
               style={({ pressed }) => [
                 styles.lobbyStartButton,
                 !canStart && styles.lobbyStartButtonDisabled,
@@ -267,14 +286,18 @@ export function SurvivalLobbyScreen({
             >
               <Text style={styles.lobbyStartButtonText}>
                 {canStart
-                  ? "START GAME"
+                  ? hasGuest
+                    ? "START GAME"
+                    : "START SOLO"
                   : connectionStatus === "disconnected"
                     ? "CONNECTION LOST"
                     : !connected
                       ? "CONNECTING..."
+                      : isLobbyClosed
+                        ? "LOBBY CLOSED"
                       : hasGuest
                         ? "WAITING FOR READY"
-                        : "WAITING FOR PLAYER"}
+                        : "START SOLO"}
               </Text>
             </Pressable>
             <Pressable
@@ -893,7 +916,8 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
               },
               null,
             );
-        const enemyFacing = getEnemyFacing(enemy, target);
+        const enemyFacing =
+          enemy.renderFacing ?? getEnemyFacing(enemy, target);
         const renderedPosition = positions?.[String(enemy.id)] ?? {
           value: undefined,
           x: enemy.x,
@@ -956,15 +980,6 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
           { id: "freeze", active: isFrozen, source: freezeStatusImage },
           { id: "slow", active: isSlowed, source: slowStatusImage },
         ].filter((badge) => badge.active);
-        const dashDirection =
-          isArenaBoss &&
-          game.bossAttackPhase === "dash" &&
-          game.bossDashDirection
-            ? game.bossDashDirection
-            : null;
-        const afterimages = dashDirection
-          ? getAfterimageTrail(enemy, dashDirection, enemy.radius, "dash")
-          : [];
         return (
           <Animated.View
             key={enemy.id}
@@ -978,43 +993,6 @@ export const SurvivalEnemyLayer = memo(function SurvivalEnemyLayer({
                 ],
             }}
           >
-            {afterimages.map((afterimage, index) => (
-              <View
-                key={`${enemy.id}-afterimage-${index}`}
-                pointerEvents="none"
-                style={[
-                  styles.enemy,
-                  {
-                    left: afterimage.x - enemy.x - enemy.radius,
-                    top:
-                      afterimage.y -
-                      enemy.y -
-                      enemy.radius -
-                      enemyVerticalOffset * ENTITY_VISUAL_SCALE,
-                    width: enemy.radius * 2,
-                    height: enemy.radius * 2,
-                    opacity: afterimage.opacity,
-                    transform: [
-                      { rotate: `${entranceRotation}rad` },
-                      { scale: ENTITY_VISUAL_SCALE },
-                    ],
-                  },
-                ]}
-              >
-                <AnimatedSprite
-                  source={getEnemySpriteAssetSource(enemy.imageAsset)}
-                  totalFrames={8}
-                  totalRows={3}
-                  frameSize={64}
-                  facing={enemyFacing}
-                  animationSpeed={120}
-                  displaySize={enemy.radius * 2}
-                  overlayStyles={
-                    isTowerHunter ? [styles.towerHunterPurpleMask] : undefined
-                  }
-                />
-              </View>
-            ))}
             <View
               style={[
                 styles.enemyHealthBarOuter,
@@ -1254,10 +1232,11 @@ export function SurvivalControlPanel({
             <GestureDetector gesture={gestures.joystick}>
               <View style={styles.joystickPad}>
                 <Image
-                  source={getRemoteAssetSource("game/icons/joystick_1.png")}
+                  pointerEvents="none"
+                  source={joystickImage}
                   contentFit="fill"
                   style={[
-                    styles.joystickStick,
+                    styles.joystickDraggableButton,
                     {
                       transform: [
                         { translateX: joystick.x * 20 },
@@ -1648,6 +1627,12 @@ export function SurvivalControlPanel({
                       contentFit="fill"
                       style={StyleSheet.absoluteFill}
                     />
+                    {!autoFireEnabled && (
+                      <View
+                        pointerEvents="none"
+                        style={styles.autoAimDisabledOverlay}
+                      />
+                    )}
                     {autoFireEnabled && (
                       <View
                         pointerEvents="none"

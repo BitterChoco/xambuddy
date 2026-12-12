@@ -1,4 +1,3 @@
-import EntityShadow from "@/components/ui/entity-shadow";
 import { NewBadge } from "@/components/ui/new-badge";
 import { Text } from "@/components/ui/pixel-font";
 import { PixelArtImage } from "@/components/ui/pixel-ui";
@@ -188,12 +187,6 @@ export function MainMenuScreen({
               },
             ]}
           >
-            <EntityShadow
-              x={spriteWidth / 2}
-              y={spriteWidth + -8}
-              width={spriteWidth * 0.72}
-              height={spriteWidth * 0.16}
-            />
             <PlayerSprite
               hero={heroId}
               row={4}
@@ -239,12 +232,6 @@ export function MainMenuScreen({
               },
             ]}
           >
-            <EntityShadow
-              x={buddyWidth / 2}
-              y={buddyHeight + 2}
-              width={buddyWidth * 0.8}
-              height={buddyHeight * 0.18}
-            />
             <Image
               source={buddyImage}
               contentFit="contain"
