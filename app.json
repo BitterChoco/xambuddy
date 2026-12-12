@@ -2,7 +2,7 @@
   "expo": {
     "name": "Wild Paw: Bloom Wars",
     "slug": "wild-paw",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "orientation": "landscape",
     "icon": "./assets/images/icon_1.png",
     "scheme": "wild-paw-bloom-wars",
