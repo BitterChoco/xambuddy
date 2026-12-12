@@ -272,7 +272,7 @@ export function HeroSelectionScreen({
                       setShowingHeroSkins(true);
                     }}
                     accessibilityLabel={`${entry.name}, ${selected ? "selected" : "select hero"}`}
-                    statusLabel={selected ? "SELECTED" : "SELECT"}
+                    showOwnedLabel={false}
                     badge={
                       isNew("hero", entry.id) || hasNewSkin ? (
                         <NewBadge />
@@ -319,7 +319,7 @@ export function HeroSelectionScreen({
               selected={!selectedSkin.id}
               onPress={() => onSelectSkin("")}
               accessibilityLabel={`Default skin for ${hero.name}, ${selectedSkin.id ? "select" : "selected"}`}
-              statusLabel={selectedSkin.id ? "EQUIP" : "EQUIPPED"}
+              showOwnedLabel={false}
             />
             {ownedSkins.map((skin) => {
               const selected = selectedSkin.id === skin.id;
@@ -340,7 +340,7 @@ export function HeroSelectionScreen({
                     onSelectSkin(skin.id);
                   }}
                   accessibilityLabel={`${selected ? "Unequip" : "Equip"} ${skin.name} skin`}
-                  statusLabel={selected ? "EQUIPPED" : "EQUIP"}
+                  showOwnedLabel={false}
                   eagerImage
                   badge={
                     isNew("skin", `${hero.id}:${skin.id}`) ? (
@@ -385,9 +385,7 @@ export function HeroSelectionScreen({
                       onToggleOrbSkin(orb.id);
                     }}
                     accessibilityLabel={`${selected ? "Unequip" : "Equip"} ${orb.name}`}
-                    statusLabel={
-                      disabled ? "LOCKED" : selected ? "UNEQUIP" : "EQUIP"
-                    }
+                    showOwnedLabel={false}
                     badge={
                       isNew("orb", orb.id) ? <NewBadge /> : undefined
                     }
@@ -431,7 +429,7 @@ export function HeroSelectionScreen({
                   selected={selected}
                   onPress={() => onEquipWeapon(weapon.id)}
                   accessibilityLabel={`${weapon.name}, ${selected ? "equipped" : "equip"}; ${weapon.baseDamage} base damage`}
-                  statusLabel={selected ? "EQUIPPED" : "EQUIP"}
+                  showOwnedLabel={false}
                 />
               );
             })}
@@ -476,7 +474,7 @@ export function HeroSelectionScreen({
                     onEquipTower(tower.id);
                   }}
                   accessibilityLabel={`${tower.name}, ${tower.health} health, ${tower.cooldown} second cooldown, ${equippedCount} equipped`}
-                  statusLabel={label}
+                  showOwnedLabel={false}
                   accessory={
                     <View
                       pointerEvents="none"
@@ -547,7 +545,7 @@ export function HeroSelectionScreen({
                   onEquipBuddy(buddy.id);
                 }}
                 accessibilityLabel={`${selected ? "Unequip" : "Equip"} ${buddy.name}; ${getBuddyBonusSummary(buddy)}`}
-                statusLabel={selected ? "EQUIPPED" : "EQUIP"}
+                showOwnedLabel={false}
                 badge={
                   isNew("buddy", buddy.id) ? <NewBadge /> : undefined
                 }
@@ -951,4 +949,7 @@ const styles = StyleSheet.create({
   },
   towerEffectImage: { width: 18, height: 18 },
   weaponContent: { alignItems: "center", gap: 10, paddingBottom: 10 },
+  cardAccessory: {
+    fontSize: 8,
+  }
 });

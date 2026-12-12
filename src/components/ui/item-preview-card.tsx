@@ -10,13 +10,13 @@ import {
 } from "@/game/character/orb/orb-catalog";
 import { getRemoteAssetSource } from "@/services/assets";
 import { Image } from "expo-image";
+import type { ReactNode } from "react";
 import {
   StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import type { ReactNode } from "react";
 
 const coinIcon = getRemoteAssetSource("game/icons/coin_1.png");
 const diamondIcon = getRemoteAssetSource("game/icons/diamond_1.png");

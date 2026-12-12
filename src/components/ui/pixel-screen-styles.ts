@@ -12,7 +12,8 @@ export const pixelScreenStyles = StyleSheet.create({
   page: {
     flex: 1,
     alignSelf: "center",
-    paddingHorizontal: 6,
+    marginTop: -6,
+    marginHorizontal: 12,
     paddingBottom: 6,
     justifyContent: "center",
   },

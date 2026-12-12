@@ -217,7 +217,7 @@ export default function StoreScreen() {
         id: `${hero.id}:${skin.id}`,
         kind: "skin" as const,
         name: skin.name,
-        subtitle: `${hero.name} · ${hero.type}`,
+        subtitle: `${hero.name} skin`,
         rarity: skin.rarity ?? "common",
         image: getSkinImage(hero.id, skin.id),
         price: getSkinPricing(hero.id, skin.id),
@@ -244,7 +244,7 @@ export default function StoreScreen() {
       id: buddy.id,
       kind: "buddy" as const,
       name: buddy.name,
-      subtitle: `${buddy.rarity} buddy`,
+      subtitle: ``,
       rarity: buddy.rarity,
       image: buddy.source,
       price: getBuddyPricing(buddy.id, buddy.rarity),
@@ -416,13 +416,13 @@ export default function StoreScreen() {
   };
 
   const tabLabels: { id: StoreTab; label: string }[] = [
-    { id: "hero", label: "HERO" },
+    { id: "hero", label: "HEROES" },
     { id: "skin", label: "SKINS" },
-    { id: "orb", label: "ORB" },
-    { id: "buddy", label: "BUDDY" },
-    { id: "weapon", label: "WEAPON" },
-    { id: "border", label: "BORDER" },
-    { id: "picture", label: "PICTURE" },
+    { id: "orb", label: "ORBS" },
+    { id: "buddy", label: "BUDDIES" },
+    { id: "weapon", label: "WEAPONS" },
+    { id: "border", label: "BORDERS" },
+    { id: "picture", label: "PICTURES" },
   ];
 
   return (
@@ -592,6 +592,19 @@ export default function StoreScreen() {
               <ItemPreviewCard
                 item={selectedItem}
                 compact={isCompact}
+                extraInfo={
+                  selectedItem?.kind === "buddy" &&
+                  selectedItem.description ? (
+                    <View style={styles.buddyPreviewBonuses}>
+                      <Text style={styles.buddyPreviewLabel}>
+                        PASSIVE BUFFS
+                      </Text>
+                      <Text style={styles.buddyPreviewText}>
+                        {selectedItem.description}
+                      </Text>
+                    </View>
+                  ) : undefined
+                }
                 canAfford={!cannotAffordSelected}
                 isBusy={!!purchasingItem}
                 isPurchasing={purchasingItem === selectedItem?.id}
@@ -674,4 +687,15 @@ const styles = StyleSheet.create({
   emptyArea: { flex: 1, alignItems: "center", justifyContent: "center" },
   loadingArea: { flex: 1, alignItems: "center", justifyContent: "center" },
   emptyText: { color: "#cbd5e1", fontSize: 12, textAlign: "center" },
+  buddyPreviewBonuses: { marginTop: 6, alignItems: "center", gap: 4 },
+  buddyPreviewLabel: {
+    color: "#bef264",
+    fontSize: 8,
+    textAlign: "center",
+  },
+  buddyPreviewText: {
+    color: "#cbd5e1",
+    fontSize: 7,
+    textAlign: "center",
+  },
 });

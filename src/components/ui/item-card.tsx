@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     width: "100%",
     marginTop: 2,
     color: "#f0fdf4",
-    fontSize: 8,
+    fontSize: 6,
     textAlign: "center",
   },
   itemPrice: { marginTop: 3, color: "#fef3c7", fontSize: 8 },
