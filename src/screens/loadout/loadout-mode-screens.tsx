@@ -375,7 +375,7 @@ export function LoadoutModeScreens({
                       </Pressable>
                     </View>
                     <Text style={styles.helperText}>
-                      Hosts sharing your public network address appear here.
+                      Hosts connected through your Wi-Fi network appear here.
                     </Text>
                     <ScrollView
                       style={styles.nearbyRoomList}

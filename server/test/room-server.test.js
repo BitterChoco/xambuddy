@@ -365,3 +365,66 @@ test("room discovery lists only available hosts on the same network", async () =
     await new Promise((resolve) => io.close(resolve));
   }
 });
+
+test("room discovery matches different private IPv4 addresses on the same Wi-Fi subnet", async () => {
+  const { httpServer, io } = createMultiplayerServer();
+  httpServer.listen(0, "127.0.0.1");
+  await once(httpServer, "listening");
+  const address = httpServer.address();
+  assert.ok(address && typeof address === "object");
+  const url = `http://127.0.0.1:${address.port}`;
+  const clients = [];
+
+  const connectClient = async (networkAddress) => {
+    const socket = createClient(url, {
+      transports: ["websocket"],
+      reconnection: false,
+      extraHeaders: { "x-forwarded-for": networkAddress },
+    });
+    clients.push(socket);
+    await once(socket, "connect");
+    return socket;
+  };
+
+  try {
+    const host = await connectClient("192.168.1.20");
+    const hostAccepted = waitForMessage(
+      host,
+      (message) => message.type === "host-accepted",
+    );
+    host.send(
+      JSON.stringify({
+        type: "register",
+        role: "host",
+        name: "Wi-Fi Host",
+      }),
+    );
+    const { roomCode } = await hostAccepted;
+
+    const nearbyClient = await connectClient("192.168.1.42");
+    const nearbyRooms = waitForMessage(
+      nearbyClient,
+      (message) => message.type === "discovered-rooms",
+    );
+    nearbyClient.send(JSON.stringify({ type: "discover-rooms" }));
+    assert.deepEqual((await nearbyRooms).rooms, [
+      {
+        roomCode,
+        hostName: "Wi-Fi Host",
+        playerCount: 1,
+        isRunning: false,
+      },
+    ]);
+
+    const otherSubnetClient = await connectClient("192.168.2.42");
+    const otherSubnetRooms = waitForMessage(
+      otherSubnetClient,
+      (message) => message.type === "discovered-rooms",
+    );
+    otherSubnetClient.send(JSON.stringify({ type: "discover-rooms" }));
+    assert.deepEqual((await otherSubnetRooms).rooms, []);
+  } finally {
+    for (const client of clients) client.disconnect();
+    await new Promise((resolve) => io.close(resolve));
+  }
+});

@@ -165,6 +165,26 @@ function getClientNetworkAddress(socket) {
   return address.trim().replace(/^::ffff:/i, "").toLowerCase();
 }
 
+function getDiscoveryNetworkKey(address) {
+  const octets = address.split(".").map(Number);
+  if (
+    octets.length === 4 &&
+    octets.every((octet) => Number.isInteger(octet) && octet >= 0 && octet <= 255)
+  ) {
+    const [first, second, third] = octets;
+    const isPrivateAddress =
+      first === 10 ||
+      (first === 172 && second >= 16 && second <= 31) ||
+      (first === 192 && second === 168) ||
+      (first === 169 && second === 254);
+    if (isPrivateAddress) {
+      // Private IPv4 peers on a typical Wi-Fi LAN have different host addresses within one /24.
+      return `ipv4-subnet:${first}.${second}.${third}`;
+    }
+  }
+  return `address:${address}`;
+}
+
 export function createMultiplayerServer() {
   const rooms = new Map();
   const httpServer = createServer((request, response) => {
@@ -185,7 +205,9 @@ export function createMultiplayerServer() {
   });
 
   io.on("connection", (socket) => {
-    const networkAddress = getClientNetworkAddress(socket);
+    const networkAddress = getDiscoveryNetworkKey(
+      getClientNetworkAddress(socket),
+    );
     const rejectRoomAction = (message) => {
       sendMessage(socket, { type: "room-error", message });
     };
