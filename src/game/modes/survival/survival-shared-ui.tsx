@@ -1,3 +1,4 @@
+import { Text } from "@/components/ui/pixel-font";
 import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import {
   GestureSoundPressable,
@@ -55,7 +56,7 @@ import {
 } from "@/services/assets";
 import { Image } from "expo-image";
 import { memo } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import {
   GestureDetector,
   usePanGesture,

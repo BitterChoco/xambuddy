@@ -1,14 +1,17 @@
 import { BackIcon } from "@/components/ui/back-icon";
-import { PixelArtImage } from "@/components/ui/pixel-ui";
+import { Text } from "@/components/ui/pixel-font";
+import { pixelScreenStyles } from "@/components/ui/pixel-screen-styles";
+import { PixelScreenTitle } from "@/components/ui/pixel-screen-title";
+import { PixelArtImage, PixelTitleBox } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import {
-    DEFAULT_PROFILE_PICTURE,
-    PROFILE_PICTURES,
-    isProfilePictureId,
+  DEFAULT_PROFILE_PICTURE,
+  PROFILE_PICTURES,
+  isProfilePictureId,
 } from "@/constants/game-catalog";
 import {
-    getPlayerLevelProgress,
-    getPlayerXp,
+  getPlayerLevelProgress,
+  getPlayerXp,
 } from "@/constants/player-experience";
 import { getPlayerHighScore } from "@/constants/player-high-score";
 import { getRemoteAssetSource } from "@/services/assets";
@@ -17,11 +20,10 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -111,7 +113,7 @@ export default function RankScreen() {
         pointerEvents="none"
       />
       <View style={styles.scrim} />
-      <View style={styles.page}>
+      <View style={[styles.page, StyleSheet.absoluteFill]}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -121,28 +123,12 @@ export default function RankScreen() {
           >
             <BackIcon />
           </Pressable>
-          <View style={styles.titleGroup}>
-            <PixelArtImage
-              asset="titleBox"
-              style={StyleSheet.absoluteFill}
-            />
-            <Text style={styles.eyebrow}>WILD PAW · COMMUNITY</Text>
-            <Text style={styles.title}>Player Rankings</Text>
-          </View>
-          <Image
-            source={rankIcon}
-            style={styles.headerIcon}
-            contentFit="contain"
-            accessibilityLabel="Rank"
-          />
+          <PixelTitleBox style={styles.titleGroup}>
+            <PixelScreenTitle style={styles.title}>RANKINGS</PixelScreenTitle>
+          </PixelTitleBox>
         </View>
 
-        <View style={styles.card}>
-          <PixelArtImage
-            asset="panelBorder"
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.tabs}>
+        <View style={styles.tabs}>
             <Pressable
               accessibilityRole="tab"
               accessibilityState={{ selected: isScoreTab }}
@@ -175,8 +161,13 @@ export default function RankScreen() {
                 PLAYER LEVEL
               </Text>
             </Pressable>
-          </View>
+        </View>
 
+        <View style={styles.card}>
+          <PixelArtImage
+            asset="panelBorder"
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.listHeader}>
             <View>
               <Text style={styles.listTitle}>
@@ -261,99 +252,20 @@ export default function RankScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#070e24" },
-  scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 7, 24, 0.68)",
-  },
-  page: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 1000,
-    alignSelf: "center",
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 4,
-  },
-  header: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 5,
-  },
-  backButton: {
-    width: 58,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backButtonText: {
-    color: "#d9f99d",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  titleGroup: {
-    flex: 1,
-    position: "relative",
-    minHeight: 46,
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  eyebrow: {
-    color: "#c5b5ff",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
-  title: {
-    color: "#f5f7ff",
-    fontSize: 19,
-    fontWeight: "900",
-    textShadowColor: "rgba(0,0,0,0.75)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 5,
-  },
-  headerIcon: { width: 34, height: 34 },
-  card: {
-    flex: 1,
-    overflow: "hidden",
-    borderRadius: 14,
-    borderWidth: 0,
-    borderColor: "transparent",
-    backgroundColor: "rgba(7, 14, 36, 0.96)",
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 10,
-  },
-  tabs: {
-    flexDirection: "row",
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(126, 151, 220, 0.25)",
-  },
-  tab: {
-    minWidth: 120,
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    minHeight: 42,
-    position: "relative",
-    borderBottomWidth: 0,
-    borderBottomColor: "transparent",
-  },
-  activeTab: { borderBottomColor: "transparent" },
-  tabText: {
-    color: "#c0c9e2",
-    fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  activeTabText: { color: "#fff2ad" },
+  safeArea: pixelScreenStyles.safeArea,
+  scrim: pixelScreenStyles.scrim,
+  page: pixelScreenStyles.page,
+  header: pixelScreenStyles.header,
+  backButton: pixelScreenStyles.backButton,
+  titleGroup: pixelScreenStyles.titleGroup,
+  title: pixelScreenStyles.title,
+  card: pixelScreenStyles.card,
+  tabs: pixelScreenStyles.tabs,
+  tab: pixelScreenStyles.tab,
+  activeTab: pixelScreenStyles.activeTab,
+  tabText: pixelScreenStyles.tabText,
+  activeTabText: pixelScreenStyles.selectedTabText,
+  content: pixelScreenStyles.content,
   listHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -366,15 +278,11 @@ const styles = StyleSheet.create({
   listTitle: {
     color: "#f0fdf4",
     fontSize: 14,
-    fontWeight: "900",
-    letterSpacing: 0.7,
   },
   listSubtitle: {
     marginTop: 2,
     color: "#94a3b8",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 1,
   },
   localBadge: {
     paddingHorizontal: 9,
@@ -387,10 +295,11 @@ const styles = StyleSheet.create({
   localBadgeText: {
     color: "#bef264",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.8,
   },
-  listContent: { flexGrow: 1, paddingHorizontal: 12, paddingBottom: 14 },
+  listContent: {
+    ...pixelScreenStyles.content,
+    paddingBottom: 14,
+  },
   playerRow: {
     minHeight: 66,
     flexDirection: "row",
@@ -404,7 +313,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 35, 25, 0.94)",
   },
   rankPosition: { width: 28, alignItems: "center" },
-  rankNumber: { color: "#bef264", fontSize: 15, fontWeight: "900" },
+  rankNumber: { color: "#bef264", fontSize: 15 },
   avatarFrame: {
     width: 40,
     height: 40,
@@ -423,7 +332,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     color: "#f0fdf4",
     fontSize: 12,
-    fontWeight: "900",
   },
   youBadge: {
     paddingHorizontal: 5,
@@ -431,19 +339,16 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: "rgba(163, 230, 53, 0.18)",
   },
-  youBadgeText: { color: "#bef264", fontSize: 7, fontWeight: "900" },
+  youBadgeText: { color: "#bef264", fontSize: 7 },
   playerDetail: {
     marginTop: 3,
     color: "#94a3b8",
     fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 0.4,
   },
   playerValue: {
     marginLeft: 4,
     color: "#d9f99d",
     fontSize: 14,
-    fontWeight: "900",
     textAlign: "right",
   },
   loadingState: {
@@ -453,7 +358,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  loadingText: { color: "#cbd5e1", fontSize: 11, fontWeight: "700" },
+  loadingText: { color: "#cbd5e1", fontSize: 11 },
   futureNotice: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -465,8 +370,8 @@ const styles = StyleSheet.create({
     borderColor: "rgba(148, 163, 184, 0.2)",
     backgroundColor: "rgba(15, 23, 42, 0.3)",
   },
-  futureIcon: { color: "#bef264", fontSize: 16, fontWeight: "900" },
+  futureIcon: { color: "#bef264", fontSize: 16 },
   futureTextGroup: { flex: 1, gap: 3 },
-  futureTitle: { color: "#d9f99d", fontSize: 10, fontWeight: "900" },
+  futureTitle: { color: "#d9f99d", fontSize: 10 },
   futureDescription: { color: "#a8b4c3", fontSize: 9, lineHeight: 13 },
 });

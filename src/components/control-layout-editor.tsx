@@ -1,7 +1,8 @@
 import Slider from "@react-native-community/slider";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Text } from "@/components/ui/pixel-font";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import {
     GestureDetector,
     GestureHandlerRootView,
@@ -551,13 +552,11 @@ const styles = StyleSheet.create({
     borderColor: "#a3e635",
     backgroundColor: "#1c3226",
   },
-  hudAvatarText: { color: "#f0fdf4", fontSize: 9, fontWeight: "900" },
+  hudAvatarText: { color: "#f0fdf4", fontSize: 9 },
   hudDetails: { flex: 1, gap: 4 },
   hudName: {
     color: "#ecfccb",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.5,
   },
   healthTrack: {
     height: 6,
@@ -579,8 +578,8 @@ const styles = StyleSheet.create({
     borderColor: "rgba(125, 211, 252, 0.8)",
     backgroundColor: "rgba(5, 18, 14, 0.72)",
   },
-  scoreText: { color: "#f0fdf4", fontSize: 10, fontWeight: "900" },
-  enemyText: { color: "#cbd5e1", fontSize: 7, fontWeight: "700" },
+  scoreText: { color: "#f0fdf4", fontSize: 10 },
+  enemyText: { color: "#cbd5e1", fontSize: 7 },
   pauseHudBox: {
     position: "absolute",
     top: 10,
@@ -602,7 +601,6 @@ const styles = StyleSheet.create({
   pauseGlyph: {
     color: "#fff",
     fontSize: 19,
-    fontWeight: "900",
     textAlign: "center",
     textAlignVertical: "center",
   },
@@ -623,14 +621,11 @@ const styles = StyleSheet.create({
   countdownText: {
     color: "#fff",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.5,
   },
   countdownSubtext: {
     marginTop: 3,
     color: "#fde68a",
     fontSize: 7,
-    fontWeight: "800",
   },
   statusHudBox: {
     position: "absolute",
@@ -660,8 +655,6 @@ const styles = StyleSheet.create({
   zoneLabel: {
     color: "#e2e8f0",
     fontSize: 7,
-    fontWeight: "900",
-    letterSpacing: 0.4,
   },
   battleControl: {
     position: "absolute",
@@ -681,7 +674,6 @@ const styles = StyleSheet.create({
   actionControlLabel: {
     color: "#f8fafc",
     fontSize: 8,
-    fontWeight: "900",
     textAlign: "center",
   },
   settingsPanel: {
@@ -721,14 +713,10 @@ const styles = StyleSheet.create({
   panelEyebrow: {
     color: "#a3e635",
     fontSize: 7,
-    fontWeight: "900",
-    letterSpacing: 1.1,
   },
   panelTitle: {
     color: "#f0fdf4",
     fontSize: 13,
-    fontWeight: "900",
-    letterSpacing: 0.4,
   },
   editorActions: {
     flexDirection: "row",
@@ -750,7 +738,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(190, 242, 100, 0.8)",
     backgroundColor: "rgba(54, 83, 20, 0.85)",
   },
-  editorActionText: { color: "#ecfccb", fontSize: 9, fontWeight: "900" },
+  editorActionText: { color: "#ecfccb", fontSize: 9 },
   panelHint: { marginBottom: 5, color: "#a9bcb0", fontSize: 8, lineHeight: 11 },
   controlPicker: {
     flexDirection: "row",
@@ -772,7 +760,7 @@ const styles = StyleSheet.create({
     borderColor: "#84cc16",
     backgroundColor: "rgba(54, 83, 20, 0.85)",
   },
-  pickerButtonText: { color: "#cbd5e1", fontSize: 8, fontWeight: "800" },
+  pickerButtonText: { color: "#cbd5e1", fontSize: 8 },
   pickerButtonTextSelected: { color: "#f0fdf4" },
   sliderHeading: {
     flexDirection: "row",
@@ -782,9 +770,7 @@ const styles = StyleSheet.create({
   sliderLabel: {
     color: "#f0fdf4",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.5,
   },
-  sliderValue: { color: "#bef264", fontSize: 9, fontWeight: "900" },
+  sliderValue: { color: "#bef264", fontSize: 9 },
   slider: { width: "100%", height: 25, marginTop: -4 },
 });

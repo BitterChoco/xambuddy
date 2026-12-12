@@ -1,6 +1,7 @@
 import EntityShadow from "@/components/ui/entity-shadow";
 import { NewBadge } from "@/components/ui/new-badge";
 import { PixelArtImage } from "@/components/ui/pixel-ui";
+import { Text } from "@/components/ui/pixel-font";
 import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { getWeaponAssets, type WeaponId } from "@/game/character/weapon/weapon-catalog";
@@ -9,7 +10,6 @@ import { useEffect, useState } from "react";
 import {
   Animated,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -437,8 +437,6 @@ const styles = StyleSheet.create({
   heroButtonText: {
     color: "#edf2ff",
     fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.7,
   },
   playControls: {
     position: "absolute",
@@ -485,11 +483,10 @@ const styles = StyleSheet.create({
   modeOptionText: {
     color: "#cbd5e1",
     fontSize: 11,
-    fontWeight: "800",
   },
   modeOptionSelectedText: { color: "#241b05" },
   lockIcon: { fontSize: 11 },
-  selectedCheck: { color: "#bef264", fontSize: 13, fontWeight: "900" },
+  selectedCheck: { color: "#bef264", fontSize: 13 },
   modeButton: {
     position: "relative",
     overflow: "hidden",
@@ -505,8 +502,6 @@ const styles = StyleSheet.create({
   modeButtonText: {
     color: "#edf2ff",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.8,
   },
   playButton: {
     position: "relative",
@@ -521,8 +516,6 @@ const styles = StyleSheet.create({
   playButtonText: {
     color: "#241b05",
     fontSize: 16,
-    fontWeight: "900",
-    letterSpacing: 1,
   },
   buttonPressed: { transform: [{ scale: 0.96 }] },
 });

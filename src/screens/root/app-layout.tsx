@@ -23,7 +23,10 @@ import {
     type AssetLoadingState
 } from "@/services/assets";
 import { configureAppAudio, createAppAudioPlayer } from "@/services/audio";
+import { Text } from "@/components/ui/pixel-font";
 import * as Application from "expo-application";
+import { PressStart2P_400Regular } from "@expo-google-fonts/press-start-2p";
+import { useFonts } from "expo-font";
 import { Image } from "expo-image";
 import { useNetworkState } from "expo-network";
 import { DarkTheme, Stack, ThemeProvider, usePathname } from "expo-router";
@@ -31,7 +34,7 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
-import { BackHandler, Platform, Text, View } from "react-native";
+import { BackHandler, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 const loadingScreenImage = require("@/assets/images/loading_screen.jpg");
@@ -87,6 +90,9 @@ function formatBytes(bytes: number) {
  * audio, splash handling, navigation theming, and global network feedback.
  */
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    PressStart2P_400Regular,
+  });
   const pathname = usePathname();
   const networkState = useNetworkState();
   const musicPlayerRef = useRef<ReturnType<typeof createAppAudioPlayer> | null>(
@@ -373,11 +379,13 @@ export default function RootLayout() {
     ? appUpdateState.totalBytes
     : assetLoadingState.totalDownloadBytes;
 
+  if (fontError) throw fontError;
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <View style={{ flex: 1 }} onLayout={() => setIsAppLayoutReady(true)}>
         <StatusBar hidden />
-        {assetLoadingState.isComplete && (
+        {assetLoadingState.isComplete && fontsLoaded && (
           <ThemeProvider value={DarkTheme}>
             <Stack
               screenOptions={{
@@ -389,7 +397,7 @@ export default function RootLayout() {
             ></Stack>
           </ThemeProvider>
         )}
-        {isLoadingScreenVisible && (
+        {(isLoadingScreenVisible || !fontsLoaded) && (
           <View
             style={{
               position: "absolute",
@@ -428,7 +436,6 @@ export default function RootLayout() {
                 style={{
                   color: "#fff",
                   fontSize: 20,
-                  fontWeight: "800",
                   textShadowColor: "rgba(0,0,0,0.95)",
                   textShadowOffset: { width: 1, height: 1 },
                   textShadowRadius: 3,
@@ -467,7 +474,6 @@ export default function RootLayout() {
                     backgroundColor: "rgba(127, 29, 29, 0.78)",
                     color: "#fff",
                     fontSize: 11,
-                    fontWeight: "800",
                   }}
                 >
                   ⚠ Internet is needed to check app updates and download game
@@ -518,7 +524,6 @@ export default function RootLayout() {
                   style={{
                     color: "#fff",
                     fontSize: 12,
-                    fontWeight: "700",
                     textShadowColor: "rgba(0,0,0,0.95)",
                     textShadowOffset: { width: 1, height: 1 },
                     textShadowRadius: 3,
@@ -594,7 +599,7 @@ export default function RootLayout() {
                     backgroundColor: "#059669",
                   }}
                 >
-                  <Text style={{ color: "white", fontWeight: "700" }}>
+                  <Text style={{ color: "white" }}>
                     {appUpdateState.status === "required"
                       ? "Install update"
                       : "Retry update check"}
@@ -613,7 +618,7 @@ export default function RootLayout() {
                     backgroundColor: "#059669",
                   }}
                 >
-                  <Text style={{ color: "white", fontWeight: "700" }}>
+                  <Text style={{ color: "white" }}>
                     Retry
                   </Text>
                 </Pressable>

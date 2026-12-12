@@ -51,7 +51,7 @@ export function PixelTitleBox({
 }) {
   return (
     <View style={[styles.titleBox, style]}>
-      <PixelArtImage asset="titleBox" style={StyleSheet.absoluteFill} />
+      <PixelArtImage asset="titleBox" style={[StyleSheet.absoluteFill]} />
       {children}
     </View>
   );
@@ -76,8 +76,6 @@ const styles = StyleSheet.create({
   titleBox: {
     position: "relative",
     justifyContent: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
   },
   panelFrame: {
     position: "relative",

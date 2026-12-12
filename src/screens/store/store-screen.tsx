@@ -3,12 +3,17 @@
  */
 
 import { BackIcon } from "@/components/ui/back-icon";
+import { CurrencyBalanceBadge } from "@/components/ui/currency-balance-badge";
+import { ItemCard } from "@/components/ui/item-card";
+import { ItemPreviewCard } from "@/components/ui/item-preview-card";
+import { Text } from "@/components/ui/pixel-font";
+import { pixelScreenStyles } from "@/components/ui/pixel-screen-styles";
+import { PixelScreenTitle } from "@/components/ui/pixel-screen-title";
 import {
   PixelArtImage,
   PixelPanelFrame,
   PixelTitleBox,
 } from "@/components/ui/pixel-ui";
-import PlayerSprite from "@/components/ui/player-sprite";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
@@ -16,7 +21,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -38,7 +42,6 @@ import {
 import {
   DEFAULT_HERO_ID,
   getHeroImage,
-  getRarityCardImage,
   getSkinImage,
   HEROES,
   ITEM_RARITIES,
@@ -74,7 +77,6 @@ import {
 } from "@/game/character/buddy/buddy-catalog";
 import {
   DEFAULT_ORB_SKIN_ID,
-  getOrbRarityColor,
   ORB_SKINS,
 } from "@/game/character/orb/orb-catalog";
 import {
@@ -84,9 +86,6 @@ import {
 import { getRemoteAssetSource } from "@/services/assets";
 
 const backdrop = getRemoteAssetSource("game/functions/background_1.png");
-const storeIcon = getRemoteAssetSource("game/icons/shop_1.png");
-const coinIcon = getRemoteAssetSource("game/icons/coin_1.png");
-const diamondIcon = getRemoteAssetSource("game/icons/diamond_1.png");
 
 type StoreTab =
   | "hero"
@@ -121,13 +120,6 @@ type StoreItem = {
 type RarityFilter = ItemRarity | "all";
 type SortOrder = "featured" | "low-to-high" | "high-to-low";
 
-const currencyLabel = (currency: StoreCurrency) =>
-  currency === "diamond" ? "DIAMONDS" : "COINS";
-const currencyName = (currency: StoreCurrency) =>
-  currency === "diamond" ? "Diamonds" : "Coins";
-const currencyIcon = (currency: StoreCurrency) =>
-  currency === "diamond" ? diamondIcon : coinIcon;
-
 // Coins are sorted before diamonds since the two can't be compared.
 const comparePrices = (a: StoreItem, b: StoreItem) =>
   Number(a.price.currency === "diamond") -
@@ -148,7 +140,6 @@ export default function StoreScreen() {
       : "hero",
   );
   const [rarity, setRarity] = useState<RarityFilter>("all");
-  const [heroFilter, setHeroFilter] = useState("all");
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>("featured");
   const [selectedKey, setSelectedKey] = useState("");
@@ -318,13 +309,6 @@ export default function StoreScreen() {
       if (item.kind !== tab) return false;
       if (rarity !== "all" && item.rarity !== rarity) return false;
       if (ownedOnly && !item.owned) return false;
-      if (
-        tab === "skin" &&
-        heroFilter !== "all" &&
-        !item.id.startsWith(`${heroFilter}:`)
-      ) {
-        return false;
-      }
       return true;
     });
     if (sortOrder === "low-to-high") {
@@ -333,7 +317,7 @@ export default function StoreScreen() {
       visible.sort((a, b) => comparePrices(b, a));
     }
     return visible;
-  }, [allItems, heroFilter, ownedOnly, rarity, sortOrder, tab]);
+  }, [allItems, ownedOnly, rarity, sortOrder, tab]);
 
   const selectedItem =
     items.find((item) => item.key === selectedKey) ?? items[0] ?? null;
@@ -432,13 +416,13 @@ export default function StoreScreen() {
   };
 
   const tabLabels: { id: StoreTab; label: string }[] = [
-    { id: "hero", label: "Heroes" },
-    { id: "skin", label: "Skins" },
-    { id: "orb", label: "Orbs" },
-    { id: "buddy", label: "Buddies" },
-    { id: "weapon", label: "Weapons" },
-    { id: "border", label: "Borders" },
-    { id: "picture", label: "Pictures" },
+    { id: "hero", label: "HERO" },
+    { id: "skin", label: "SKINS" },
+    { id: "orb", label: "ORB" },
+    { id: "buddy", label: "BUDDY" },
+    { id: "weapon", label: "WEAPON" },
+    { id: "border", label: "BORDER" },
+    { id: "picture", label: "PICTURE" },
   ];
 
   return (
@@ -450,7 +434,7 @@ export default function StoreScreen() {
         pointerEvents="none"
       />
       <View style={styles.scrim} />
-      <View style={styles.page}>
+      <View style={[styles.page, StyleSheet.absoluteFill]}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -461,44 +445,16 @@ export default function StoreScreen() {
             <BackIcon />
           </Pressable>
           <PixelTitleBox style={styles.titleGroup}>
-            <Text style={styles.eyebrow}>WILD PAW · MARKET</Text>
-            <Text style={styles.title}>Store</Text>
+            <PixelScreenTitle style={styles.title}>STORE</PixelScreenTitle>
           </PixelTitleBox>
-          <Image
-            source={storeIcon}
-            style={styles.headerIcon}
-            contentFit="contain"
-            accessibilityLabel="Store"
-          />
           <View style={styles.currencyBalances}>
-            <View style={[styles.balanceBadge, styles.diamondBalanceBadge]}>
-              <Image
-                source={diamondIcon}
-                style={styles.coinIcon}
-                contentFit="contain"
-                accessibilityLabel="Diamonds"
-              />
-              <Text style={styles.balanceText}>
-                {diamondBalance.toLocaleString()}
-              </Text>
-            </View>
-            <View style={styles.balanceBadge}>
-              <Image
-                source={coinIcon}
-                style={styles.coinIcon}
-                contentFit="contain"
-                accessibilityLabel="Coins"
-              />
-              <Text style={styles.balanceText}>
-                {coinBalance.toLocaleString()}
-              </Text>
-            </View>
+            <CurrencyBalanceBadge balance={diamondBalance} kind="diamond" />
+            <CurrencyBalanceBadge balance={coinBalance} kind="coin" />
           </View>
         </View>
 
-        <PixelPanelFrame style={styles.card}>
-          <View style={styles.tabs}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={styles.tabs}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {tabLabels.map((entry) => (
                 <Pressable
                   key={entry.id}
@@ -525,9 +481,10 @@ export default function StoreScreen() {
                   </Text>
                 </Pressable>
               ))}
-            </ScrollView>
-          </View>
+          </ScrollView>
+        </View>
 
+        <PixelPanelFrame style={styles.card}>
           <View style={styles.toolbar}>
             <ScrollView
               horizontal
@@ -560,47 +517,6 @@ export default function StoreScreen() {
                   </Pressable>
                 );
               })}
-              {tab === "skin" && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.filterList}
-                >
-                  {[{ id: "all", name: "All heroes" }, ...HEROES].map(
-                    (hero) => (
-                      <Pressable
-                        key={hero.id}
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          selected: heroFilter === hero.id,
-                        }}
-                        onPress={() => setHeroFilter(hero.id)}
-                        style={[
-                          styles.chip,
-                          heroFilter === hero.id && styles.selectedChip,
-                        ]}
-                      >
-                        <PixelArtImage
-                          asset={
-                            heroFilter === hero.id
-                              ? "yellowButton"
-                              : "blueButton"
-                          }
-                          style={StyleSheet.absoluteFill}
-                        />
-                        <Text
-                          style={[
-                            styles.chipText,
-                            heroFilter === hero.id && styles.selectedChipText,
-                          ]}
-                        >
-                          {hero.name.toUpperCase()}
-                        </Text>
-                      </Pressable>
-                    ),
-                  )}
-                </ScrollView>
-              )}
             </ScrollView>
             <Pressable
               accessibilityRole="button"
@@ -618,15 +534,15 @@ export default function StoreScreen() {
               <Text
                 style={[styles.chipText, ownedOnly && styles.selectedChipText]}
               >
-                {ownedOnly ? "OWNED ✓" : "OWNED"}
+                {ownedOnly ? "OWNED" : "OWNED"}
               </Text>
             </Pressable>
-            <Pressable onPress={cycleSort} style={styles.sortButton}>
+            <Pressable onPress={cycleSort} style={styles.chip}>
               <PixelArtImage
                 asset="blueButton"
                 style={StyleSheet.absoluteFill}
               />
-              <Text style={styles.sortText}>
+              <Text style={styles.chipText}>
                 {sortOrder === "featured"
                   ? "FEATURED"
                   : sortOrder === "low-to-high"
@@ -658,264 +574,35 @@ export default function StoreScreen() {
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={styles.catalogGrid}
                   >
-                    {items.map((item) => {
-                      const selected = selectedItem?.key === item.key;
-                      return (
-                        <Pressable
-                          key={item.key}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${item.name}, ${item.price.finalPrice.toLocaleString()} ${currencyName(item.price.currency)}`}
-                          accessibilityState={{ selected }}
-                          onPress={() => {
-                            setSelectedKey(item.key);
-                            setMessage("");
-                          }}
-                          style={[
-                            styles.itemCard,
-                            selected && styles.itemCardSelected,
-                          ]}
-                        >
-                          <Image
-                            source={getRarityCardImage(item.rarity)}
-                            style={styles.itemCardBackground}
-                            contentFit="fill"
-                            pointerEvents="none"
-                          />
-                          <PixelArtImage
-                            asset={selected ? "selectedItemCard" : "itemCard"}
-                            style={StyleSheet.absoluteFill}
-                          />
-                          {!item.owned && item.price.discountPercent > 0 && (
-                            <View pointerEvents="none" style={styles.saleBadge}>
-                              <Text style={styles.saleBadgeText}>SALE</Text>
-                            </View>
-                          )}
-                          <View
-                            pointerEvents="none"
-                            style={styles.itemCardArtwork}
-                          >
-                            {item.kind === "hero" ? (
-                              <PlayerSprite
-                                hero={item.id}
-                                row={4}
-                                displaySize={48}
-                                fallbackScaleX={1}
-                              />
-                            ) : item.image ? (
-                              <Image
-                                source={item.image}
-                                style={styles.itemImage}
-                                contentFit="contain"
-                              />
-                            ) : null}
-                          </View>
-                          <View
-                            pointerEvents="none"
-                            style={styles.itemCardInfoOverlay}
-                          >
-                            <Text numberOfLines={1} style={styles.itemName}>
-                              {item.name}
-                            </Text>
-                            {item.owned ? (
-                              <Text
-                                numberOfLines={1}
-                                style={styles.ownedLabel}
-                              >
-                                OWNED
-                              </Text>
-                            ) : (
-                              <View style={styles.priceRow}>
-                                <Image
-                                  source={currencyIcon(item.price.currency)}
-                                  style={styles.itemPriceIcon}
-                                  contentFit="contain"
-                                  accessibilityLabel={currencyName(
-                                    item.price.currency,
-                                  )}
-                                />
-                                <Text
-                                  numberOfLines={1}
-                                  style={styles.itemPrice}
-                                >
-                                  {item.price.finalPrice.toLocaleString()}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                        </Pressable>
-                      );
-                    })}
+                    {items.map((item) => (
+                      <ItemCard
+                        key={item.key}
+                        item={item}
+                        selected={selectedItem?.key === item.key}
+                        onPress={() => {
+                          setSelectedKey(item.key);
+                          setMessage("");
+                        }}
+                      />
+                    ))}
                   </ScrollView>
                 )}
               </View>
 
-              <PixelPanelFrame
-                style={[
-                  styles.detailPane,
-                  isCompact && styles.detailPaneCompact,
-                ]}
-              >
-                {selectedItem ? (
-                  <View
-                    style={[
-                      styles.detailContent,
-                      isCompact && styles.detailContentCompact,
-                    ]}
-                  >
-                    <View style={styles.detailImageFrame}>
-                      {selectedItem.kind === "hero" ? (
-                        <PlayerSprite
-                          hero={selectedItem.id}
-                          row={4}
-                          displaySize={100}
-                          fallbackScaleX={1}
-                          accessibilityLabel={`${selectedItem.name} preview`}
-                        />
-                      ) : selectedItem.image ? (
-                        <Image
-                          source={selectedItem.image}
-                          style={styles.detailImage}
-                          contentFit="contain"
-                          accessibilityLabel={`${selectedItem.name} preview`}
-                        />
-                      ) : null}
-                    </View>
-                    <View style={styles.detailInfo}>
-                      <Text
-                        style={[
-                          styles.detailRarity,
-                          selectedItem.kind === "orb" && {
-                            color: getOrbRarityColor(
-                              selectedItem.rarity as
-                                | "common"
-                                | "rare"
-                                | "epic"
-                                | "legendary"
-                                | "mythic",
-                            ),
-                          },
-                        ]}
-                      >
-                        {selectedItem.rarity.toUpperCase()}
-                      </Text>
-                      <Text numberOfLines={2} style={styles.detailTitle}>
-                        {selectedItem.name}
-                      </Text>
-                      {(selectedItem.kind === "skin" ||
-                        selectedItem.kind === "weapon") && (
-                        <Text style={styles.detailSubtitle}>
-                          {selectedItem.subtitle}
-                        </Text>
-                      )}
-                      {selectedItem.kind === "hero" &&
-                        selectedItem.profilePicture && (
-                          <View style={styles.detailProfilePictureBonus}>
-                            <Image
-                              source={selectedItem.profilePicture}
-                              style={styles.detailProfilePicturePreview}
-                              contentFit="cover"
-                              accessibilityLabel={`${selectedItem.profilePictureName ?? selectedItem.name} profile picture preview`}
-                            />
-                            <Text style={styles.detailProfilePictureText}>
-                              +{" "}
-                              {selectedItem.profilePictureName ??
-                                selectedItem.name}{" "}
-                              Profile Picture
-                            </Text>
-                          </View>
-                        )}
-                      {!!selectedItem.description && (
-                        <Text
-                          numberOfLines={3}
-                          style={styles.detailDescription}
-                        >
-                          {selectedItem.description}
-                        </Text>
-                      )}
-                      {!selectedItem.owned &&
-                        selectedItem.price.discountPercent > 0 && (
-                          <View style={styles.discountRow}>
-                            <Image
-                              source={currencyIcon(selectedItem.price.currency)}
-                              style={styles.discountIcon}
-                              contentFit="contain"
-                              accessibilityLabel={currencyName(
-                                selectedItem.price.currency,
-                              )}
-                            />
-                            <Text style={styles.discountText}>
-                              {selectedItem.price.price.toLocaleString()} ·{" "}
-                              {selectedItem.price.discountPercent}% off
-                            </Text>
-                          </View>
-                        )}
-                      {selectedItem.owned || selectedItem.locked ? (
-                        <Text style={styles.detailPrice}>
-                          {selectedItem.owned
-                            ? "IN YOUR COLLECTION"
-                            : "UNLOCKS AT LEVEL 10"}
-                        </Text>
-                      ) : (
-                        <View style={styles.priceRow}>
-                          <Image
-                            source={currencyIcon(selectedItem.price.currency)}
-                            style={styles.detailPriceIcon}
-                            contentFit="contain"
-                            accessibilityLabel={currencyName(
-                              selectedItem.price.currency,
-                            )}
-                          />
-                          <Text style={styles.detailPrice}>
-                            {selectedItem.price.finalPrice.toLocaleString()}
-                          </Text>
-                        </View>
-                      )}
-                      {!selectedItem.owned && (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            disabled:
-                              !!purchasingItem ||
-                              selectedItem.locked ||
-                              cannotAffordSelected,
-                          }}
-                          disabled={
-                            !!purchasingItem ||
-                            selectedItem.locked ||
-                            cannotAffordSelected
-                          }
-                          onPress={() => void purchaseItem(selectedItem)}
-                          style={[
-                            styles.buyButton,
-                            (!!purchasingItem ||
-                              selectedItem.locked ||
-                              cannotAffordSelected) &&
-                              styles.disabledButton,
-                          ]}
-                        >
-                          <PixelArtImage
-                            asset="yellowButton"
-                            style={StyleSheet.absoluteFill}
-                          />
-                          <Text style={styles.buyButtonText}>
-                            {purchasingItem === selectedItem.id
-                              ? "BUYING…"
-                              : selectedItem.locked
-                                ? "LEVEL 10 REQUIRED"
-                                : cannotAffordSelected
-                                  ? `NOT ENOUGH ${currencyLabel(selectedItem.price.currency)}`
-                                  : "BUY ITEM"}
-                          </Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  </View>
-                ) : (
-                  <Text style={styles.emptyText}>
-                    No items in this category.
-                  </Text>
-                )}
-              </PixelPanelFrame>
+              <ItemPreviewCard
+                item={selectedItem}
+                compact={isCompact}
+                canAfford={!cannotAffordSelected}
+                isBusy={!!purchasingItem}
+                isPurchasing={purchasingItem === selectedItem?.id}
+                onPurchase={
+                  selectedItem
+                    ? () => void purchaseItem(selectedItem)
+                    : undefined
+                }
+                lockedLabel="UNLOCKS AT LEVEL 10"
+                lockedActionLabel="LEVEL 10 REQUIRED"
+              />
             </View>
           )}
         </PixelPanelFrame>
@@ -925,152 +612,50 @@ export default function StoreScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#070e24" },
-  scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 7, 24, 0.68)",
-  },
-  page: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 1200,
-    alignSelf: "center",
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 4,
-  },
-  header: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 5,
-  },
-  backButton: {
-    width: 58,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backButtonText: {
-    color: "#d9f99d",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  titleGroup: { flex: 1 },
-  eyebrow: {
-    color: "#d8ccff",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.6,
-  },
-  title: {
-    color: "#f5f7ff",
-    fontSize: 19,
-    fontWeight: "900",
-    textShadowColor: "rgba(0,0,0,0.75)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 5,
-  },
-  headerIcon: { width: 34, height: 34 },
-  balanceBadge: {
-    minHeight: 34,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(126, 151, 220, 0.42)",
-    backgroundColor: "rgba(8, 15, 39, 0.94)",
-  },
-  currencyBalances: { flexDirection: "row", alignItems: "center", gap: 6 },
-  diamondBalanceBadge: { borderColor: "rgba(103, 232, 249, 0.55)" },
-  coinIcon: { width: 22, height: 22 },
-  balanceText: { color: "#f0fdf4", fontSize: 13, fontWeight: "900" },
-  card: {
-    flex: 1,
-    overflow: "hidden",
-    borderRadius: 14,
-    borderWidth: 0,
-    borderColor: "transparent",
-    backgroundColor: "rgba(7, 14, 36, 0.96)",
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 10,
-  },
-  tabs: {
-    flexDirection: "row",
-    paddingHorizontal: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(126, 151, 220, 0.25)",
-  },
-  tab: {
-    minWidth: 72,
-    minHeight: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-    overflow: "hidden",
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderBottomWidth: 0,
-    borderBottomColor: "transparent",
-  },
-  activeTab: { borderBottomColor: "transparent" },
-  tabText: {
-    color: "#c0c9e2",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.6,
-  },
-  activeTabText: { color: "#fff2ad" },
+  safeArea: pixelScreenStyles.safeArea,
+  scrim: pixelScreenStyles.scrim,
+  page: pixelScreenStyles.page,
+  header: pixelScreenStyles.header,
+  backButton: pixelScreenStyles.backButton,
+  titleGroup: pixelScreenStyles.titleGroup,
+  title: pixelScreenStyles.title,
+  card: pixelScreenStyles.card,
+  tabs: pixelScreenStyles.tabs,
+  tab: pixelScreenStyles.tab,
+  activeTab: pixelScreenStyles.activeTab,
+  tabText: pixelScreenStyles.tabText,
+  activeTabText: pixelScreenStyles.selectedTabText,
+  content: pixelScreenStyles.content,
+  currencyBalances: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 'auto', },
   toolbar: {
     minHeight: 42,
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
     paddingHorizontal: 10,
     borderBottomWidth: 1,
     borderBottomColor: "rgba(217, 249, 157, 0.12)",
+    marginBottom: -10,
   },
-  filterList: { alignItems: "center", gap: 5, paddingRight: 4 },
+  filterList: { alignItems: "center"},
   chip: {
     position: "relative",
     overflow: "hidden",
-    minHeight: 26,
+    minHeight: 25,
+    paddingTop: 2,
+    paddingHorizontal: 10,
     justifyContent: "center",
-    paddingHorizontal: 9,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "transparent",
-    backgroundColor: "rgba(8, 15, 39, 0.94)",
   },
   selectedChip: {
     borderColor: "transparent",
     backgroundColor: "transparent",
   },
-  chipText: { color: "#d0d8ed", fontSize: 8, fontWeight: "900" },
+  chipText: { color: "#d0d8ed", fontSize: 7},
   selectedChipText: { color: "#1a1b28" },
-  sortButton: {
-    position: "relative",
-    overflow: "hidden",
-    minHeight: 26,
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: "transparent",
-  },
-  sortText: { color: "#eaf0ff", fontSize: 8, fontWeight: "900" },
   message: {
     paddingHorizontal: 12,
     paddingVertical: 5,
     color: "#f8dc65",
     fontSize: 10,
-    fontWeight: "700",
   },
   storeBody: { flex: 1, flexDirection: "row", gap: 10, padding: 14 },
   storeBodyCompact: { flexDirection: "column-reverse" },
@@ -1085,217 +670,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     paddingBottom: 8,
-  },
-  itemCard: {
-    position: "relative",
-    width: "22%",
-    maxWidth: 100,
-    height: 98,
-    alignItems: "center",
-    overflow: "hidden",
-    padding: 0,
-    borderRadius: 12,
-    borderWidth: 0,
-    borderColor: "transparent",
-    backgroundColor: "rgba(8, 15, 39, 0.94)",
-  },
-  itemCardSelected: {
-    borderColor: "transparent",
-  },
-  itemCardBackground: { ...StyleSheet.absoluteFill, opacity: 0.55 },
-  itemCardArtwork: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    bottom: 6,
-    left: 6,
-    zIndex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  itemCardInfoOverlay: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 3,
-    alignItems: "center",
-    paddingHorizontal: 5,
-    paddingVertical: 4,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
-  },
-  saleBadge: {
-    position: "absolute",
-    top: 7,
-    right: -14,
-    zIndex: 2,
-    minWidth: 54,
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    backgroundColor: "#dc2626",
-    transform: [{ rotate: "12deg" }],
-  },
-  saleBadgeText: {
-    color: "#fff",
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.7,
-  },
-  itemImage: { ...StyleSheet.absoluteFill },
-  itemName: {
-    width: "100%",
-    marginTop: 2,
-    color: "#f0fdf4",
-    fontSize: 10,
-    fontWeight: "900",
-    textAlign: "center",
-  },
-  itemPrice: { marginTop: 3, color: "#fef3c7", fontSize: 8, fontWeight: "800" },
-  ownedLabel: {
-    marginTop: 3,
-    color: "#86efac",
-    fontSize: 8,
-    fontWeight: "900",
-  },
-  detailPane: {
-    flex: 0.5,
-    minWidth: 220,
-    minHeight: 0,
-    alignItems: "stretch",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 8,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "transparent",
-    backgroundColor: "rgba(13, 19, 53, 0.9)",
-  },
-  detailPaneCompact: {
-    width: "100%",
-    minHeight: 210,
-  },
-  detailContent: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "stretch",
-    gap: 8,
-  },
-  detailContentCompact: {
-    width: "100%",
-  },
-  detailImageFrame: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  detailImage: { width: "100%", height: "100%" },
-  detailInfo: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  detailRarity: {
-    marginTop: 3,
-    color: "#bef264",
-    fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 1,
-  },
-  detailTitle: {
-    marginTop: 4,
-    color: "#f0fdf4",
-    fontSize: 16,
-    fontWeight: "900",
-    textAlign: "center",
-  },
-  detailSubtitle: {
-    marginTop: 3,
-    color: "#9bb7aa",
-    fontSize: 10,
-    textAlign: "center",
-  },
-  detailProfilePictureBonus: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(103, 232, 249, 0.35)",
-    backgroundColor: "rgba(8, 47, 73, 0.3)",
-  },
-  detailProfilePicturePreview: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: "rgba(103, 232, 249, 0.8)",
-  },
-  detailProfilePictureText: {
-    color: "#a5f3fc",
-    fontSize: 9,
-    fontWeight: "800",
-  },
-  detailDescription: {
-    marginTop: 7,
-    color: "#cbd5e1",
-    fontSize: 10,
-    lineHeight: 14,
-    textAlign: "center",
-  },
-  discountText: {
-    color: "#fcd34d",
-    fontSize: 9,
-    fontWeight: "800",
-  },
-  discountRow: {
-    marginTop: 7,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  discountIcon: { width: 11, height: 11 },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-  },
-  itemPriceIcon: { width: 12, height: 12 },
-  detailPriceIcon: { width: 16, height: 16 },
-  detailPrice: {
-    marginTop: 8,
-    color: "#ffda54",
-    fontSize: 11,
-    fontWeight: "900",
-  },
-  buyButton: {
-    position: "relative",
-    overflow: "hidden",
-    minHeight: 40,
-    minWidth: 140,
-    maxWidth: "100%",
-    alignSelf: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 9,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: "transparent",
-  },
-  disabledButton: { opacity: 0.5 },
-  buyButtonText: {
-    color: "#231b05",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.5,
-    textAlign: "center",
   },
   emptyArea: { flex: 1, alignItems: "center", justifyContent: "center" },
   loadingArea: { flex: 1, alignItems: "center", justifyContent: "center" },

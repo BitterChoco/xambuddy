@@ -177,6 +177,7 @@ import type {
   TowerAction,
   TowerSlotState,
 } from "@/game/modes/survival/survival-types";
+import { Text } from "@/components/ui/pixel-font";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
 import { useSurvivalLoop } from "@/game/modes/survival/use-survival-loop";
 import { useSurvivalMultiplayer } from "@/game/modes/survival/use-survival-multiplayer";
@@ -193,7 +194,6 @@ import {
   BackHandler,
   Platform,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -524,6 +524,7 @@ function PlayerAfterimages({ player }: { player: PlayerState }) {
         >
           <PlayerSprite
             hero={player.hero}
+            skinId={player.skinId}
             row={getPlayerSpriteRow(player)}
             displaySize={player.radius * 2.6}
             fallbackScaleX={player.visualFacing > 0 ? -1 : 1}
@@ -7279,6 +7280,7 @@ export function SurvivalGame({
             )}
             <PlayerSprite
               hero={game.player.hero}
+              skinId={game.player.skinId}
               row={getPlayerSpriteRow(game.player)}
               displaySize={game.player.radius * 2.6}
               fallbackScaleX={game.player.visualFacing > 0 ? -1 : 1}
@@ -7470,6 +7472,7 @@ export function SurvivalGame({
                 )}
                 <PlayerSprite
                   hero={game.joinPlayer.hero}
+                  skinId={game.joinPlayer.skinId}
                   row={getPlayerSpriteRow(game.joinPlayer)}
                   displaySize={game.joinPlayer.radius * 2.6}
                   fallbackScaleX={
@@ -7971,21 +7974,17 @@ const styles = StyleSheet.create({
   lobbyTitle: {
     color: "#f0fdf4",
     fontSize: 30,
-    fontWeight: "900",
-    letterSpacing: 1.5,
     textTransform: "uppercase",
   },
   lobbySubtitle: {
     color: "#bbf7d0",
     fontSize: 13,
-    fontWeight: "600",
     marginTop: 4,
     textAlign: "center",
   },
   lobbyConnectionStatus: {
     color: "#bbf7d0",
     fontSize: 13,
-    fontWeight: "700",
     textAlign: "center",
   },
   lobbyConnectionLostText: {
@@ -7998,15 +7997,12 @@ const styles = StyleSheet.create({
   lobbyAddressText: {
     color: "#fff",
     fontSize: 18,
-    fontWeight: "900",
-    letterSpacing: 0.5,
     marginTop: 4,
     textAlign: "center",
   },
   lobbyAddressHint: {
     color: "#bbf7d0",
     fontSize: 11,
-    fontWeight: "600",
     marginTop: 2,
   },
   lobbyPlayerList: {
@@ -8023,8 +8019,6 @@ const styles = StyleSheet.create({
   lobbySectionTitle: {
     color: "#a7f3d0",
     fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 1.2,
     marginBottom: 2,
   },
   lobbyPlayerRow: {
@@ -8056,20 +8050,16 @@ const styles = StyleSheet.create({
   lobbyPlayerName: {
     color: "#f8fafc",
     fontSize: 15,
-    fontWeight: "800",
   },
   lobbyPlayerRole: {
     color: "#86efac",
     fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1,
     marginTop: 2,
     textTransform: "uppercase",
   },
   lobbyPlayerStatus: {
     color: "#86efac",
     fontSize: 10,
-    fontWeight: "800",
   },
   lobbyStartButton: {
     minWidth: 220,
@@ -8092,8 +8082,6 @@ const styles = StyleSheet.create({
   lobbyStartButtonText: {
     color: "#f7fee7",
     fontSize: 16,
-    fontWeight: "900",
-    letterSpacing: 1.3,
   },
   lobbyLeaveButton: {
     marginTop: 10,
@@ -8110,8 +8098,6 @@ const styles = StyleSheet.create({
   lobbyLeaveButtonText: {
     color: "#fecaca",
     fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 1,
   },
   arenaBackground: {
     position: "absolute",
@@ -8220,8 +8206,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(127, 29, 29, 0.95)",
     color: "#fff",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.6,
     textTransform: "uppercase",
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
@@ -8235,7 +8219,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(22, 101, 52, 0.95)",
     color: "#fff",
     fontSize: 11,
-    fontWeight: "900",
     textAlign: "center",
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
@@ -8306,7 +8289,6 @@ const styles = StyleSheet.create({
     maxWidth: 74,
     color: "#d9f5dc",
     fontSize: 8,
-    fontWeight: "800",
   },
   playerStatsPopup: {
     position: "absolute",
@@ -8327,8 +8309,6 @@ const styles = StyleSheet.create({
     marginBottom: 3,
     color: "#bbf7d0",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.4,
   },
   playerStatsPopupRow: {
     minHeight: 15,
@@ -8340,12 +8320,10 @@ const styles = StyleSheet.create({
   playerStatsPopupLabel: {
     color: "#d8e3dc",
     fontSize: 8,
-    fontWeight: "600",
   },
   playerStatsPopupValue: {
     color: "#fff",
     fontSize: 8,
-    fontWeight: "800",
   },
   playerStatsPopupValues: {
     flexDirection: "row",
@@ -8355,7 +8333,6 @@ const styles = StyleSheet.create({
   playerStatsPopupBonus: {
     color: "#facc15",
     fontSize: 8,
-    fontWeight: "900",
   },
   playerAvatarWrap: {
     position: "relative",
@@ -8387,7 +8364,6 @@ const styles = StyleSheet.create({
   playerAvatarBadgeText: {
     color: "#0b120d",
     fontSize: 8,
-    fontWeight: "900",
   },
   playerAvatarImage: {
     width: 34,
@@ -8417,7 +8393,6 @@ const styles = StyleSheet.create({
     width: 22,
     color: "#7dd3fc",
     fontSize: 7,
-    fontWeight: "900",
   },
   playerExperienceTrack: {
     flex: 1,
@@ -8537,7 +8512,6 @@ const styles = StyleSheet.create({
     top: -3,
     color: "#fff",
     fontSize: 8,
-    fontWeight: "900",
     lineHeight: 12,
     textAlign: "center",
     textShadowColor: "rgba(0, 0, 0, 0.9)",
@@ -8558,8 +8532,6 @@ const styles = StyleSheet.create({
   playerHostBadgeText: {
     color: "#fff",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.3,
   },
   playerHostCrown: {
     color: "#fde68a",
@@ -8576,7 +8548,6 @@ const styles = StyleSheet.create({
   hudWaveText: {
     color: "#ffffff",
     fontSize: 36,
-    fontWeight: "900",
     lineHeight: 38,
     textAlign: "center",
     textShadowColor: "rgba(27, 79, 170, 0.95)",
@@ -8611,7 +8582,6 @@ const styles = StyleSheet.create({
   hudActiveBuffPlayerLabel: {
     color: "#d9f5dc",
     fontSize: 9,
-    fontWeight: "900",
     textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
@@ -8690,7 +8660,6 @@ const styles = StyleSheet.create({
   hudText: {
     color: "#ffffff",
     fontSize: 13,
-    fontWeight: "900",
     textShadowColor: "rgba(0, 0, 0, 0.8)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
@@ -8710,8 +8679,6 @@ const styles = StyleSheet.create({
   hostInfoFooterText: {
     color: "#d9f5dc",
     fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.4,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
@@ -8734,8 +8701,6 @@ const styles = StyleSheet.create({
   multiplayerDisconnectedBannerText: {
     color: "#fee2e2",
     fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.6,
   },
   topRow: {
     position: "absolute",
@@ -8771,9 +8736,7 @@ const styles = StyleSheet.create({
   bossLabel: {
     color: "#ef4444",
     fontSize: 11,
-    fontWeight: "900",
     marginBottom: 4,
-    letterSpacing: 1.2,
     textTransform: "uppercase",
     textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowOffset: { width: 0, height: 2 },
@@ -8796,7 +8759,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     color: "#ffe4e6",
     fontSize: 8,
-    fontWeight: "900",
     textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowRadius: 3,
   },
@@ -8827,7 +8789,6 @@ const styles = StyleSheet.create({
   bossEntryMarkerText: {
     color: "#fca5a5",
     fontSize: 28,
-    fontWeight: "900",
     lineHeight: 32,
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
@@ -8867,7 +8828,6 @@ const styles = StyleSheet.create({
   bossAddsWarningMark: {
     color: "#fca5a5",
     fontSize: 26,
-    fontWeight: "900",
     lineHeight: 30,
     textShadowColor: "#ef4444",
     textShadowRadius: 8,
@@ -8876,23 +8836,17 @@ const styles = StyleSheet.create({
   bossAddsWarningLabel: {
     color: "#fee2e2",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.8,
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossWarningEyebrow: {
     color: "#fecdd3",
     fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 2,
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossWarningTitle: {
     marginTop: 4,
     color: "#fff",
     fontSize: 30,
-    fontWeight: "900",
-    letterSpacing: 1.5,
     textAlign: "center",
     textShadowColor: "#dc2626",
     textShadowOffset: { width: 0, height: 2 },
@@ -8903,8 +8857,6 @@ const styles = StyleSheet.create({
     marginTop: 3,
     color: "#ef4444",
     fontSize: 18,
-    fontWeight: "900",
-    letterSpacing: 1,
     textAlign: "center",
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
@@ -8912,7 +8864,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     color: "#fff",
     fontSize: 42,
-    fontWeight: "900",
     textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
@@ -8921,8 +8872,6 @@ const styles = StyleSheet.create({
   bossWarningHint: {
     color: "#ffe4e6",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 2,
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
   },
   bossTelegraphLayer: {
@@ -8950,8 +8899,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     color: "#fff",
     fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 1.2,
     textShadowColor: "#dc2626",
     textShadowRadius: 6,
     transform: [{ scale: ENTITY_VISUAL_SCALE }],
@@ -9048,8 +8995,6 @@ const styles = StyleSheet.create({
     inset: 0,
     color: "#fef2f2",
     fontSize: 6,
-    fontWeight: "900",
-    letterSpacing: 0.2,
     textAlign: "center",
     lineHeight: 6,
     zIndex: 5,
@@ -9085,7 +9030,6 @@ const styles = StyleSheet.create({
   enemyLevelText: {
     color: "#fff",
     fontSize: 8,
-    fontWeight: "900",
     lineHeight: 10,
     textAlign: "center",
   },
@@ -9114,7 +9058,6 @@ const styles = StyleSheet.create({
     width: 72,
     textAlign: "center",
     fontSize: 20,
-    fontWeight: "500",
     textShadowColor: "rgba(0, 0, 0, 0.9)",
     textShadowOffset: { width: 1, height: 2 },
     textShadowRadius: 4,
@@ -9132,7 +9075,6 @@ const styles = StyleSheet.create({
   },
   criticalDamageNumber: {
     color: "#facc15",
-    fontWeight: "900",
   },
   consumableDrop: {
     position: "absolute",
@@ -9208,15 +9150,12 @@ const styles = StyleSheet.create({
   powerUpEyebrow: {
     color: "#86efac",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.8,
     textAlign: "center",
   },
   powerUpTitle: {
     marginTop: 2,
     color: "#fff",
     fontSize: 20,
-    fontWeight: "900",
     textAlign: "center",
   },
   powerUpCards: {
@@ -9249,20 +9188,17 @@ const styles = StyleSheet.create({
   powerUpCardIndex: {
     color: "#9db6a5",
     fontSize: 7,
-    fontWeight: "900",
     textAlign: "center",
   },
   powerUpCardTitle: {
     marginTop: 1,
     color: "#fff",
     fontSize: 12,
-    fontWeight: "900",
   },
   powerUpCardBonus: {
     marginTop: 1,
     color: "#86efac",
     fontSize: 9,
-    fontWeight: "900",
   },
   powerUpPreviewLabel: {
     position: "absolute",
@@ -9270,8 +9206,6 @@ const styles = StyleSheet.create({
     right: 6,
     color: "#bbf7d0",
     fontSize: 6,
-    fontWeight: "900",
-    letterSpacing: 0.7,
   },
   powerUpCardStats: {
     marginTop: 5,
@@ -9290,7 +9224,6 @@ const styles = StyleSheet.create({
     width: 91,
     color: "#82948a",
     fontSize: 6,
-    fontWeight: "900",
     textAlign: "right",
   },
   powerUpCardStatName: {
@@ -9306,7 +9239,6 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
     color: "#87988e",
     fontSize: 6,
-    fontWeight: "800",
   },
   powerUpCardStatRow: {
     minHeight: 14,
@@ -9320,25 +9252,21 @@ const styles = StyleSheet.create({
   powerUpStatLabel: {
     color: "#f1f5f9",
     fontSize: 7,
-    fontWeight: "700",
   },
   powerUpCardStatCurrent: {
     width: 91,
     color: "#e2e8f0",
     fontSize: 7,
-    fontWeight: "700",
     textAlign: "right",
   },
   powerUpStatBonus: {
     width: 34,
     color: "#84cc16",
     fontSize: 7,
-    fontWeight: "900",
     textAlign: "right",
   },
   powerUpStatBonusEmpty: {
     color: "#64746a",
-    fontWeight: "500",
   },
   powerUpTeamNote: {
     marginTop: 4,
@@ -9363,8 +9291,6 @@ const styles = StyleSheet.create({
   powerUpConfirmText: {
     color: "#052e16",
     fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.8,
     textAlign: "center",
   },
   warpTransitionOverlay: {
@@ -9382,8 +9308,6 @@ const styles = StyleSheet.create({
   warpTransitionTitle: {
     color: "#e0f2fe",
     fontSize: 28,
-    fontWeight: "900",
-    letterSpacing: 2,
     textAlign: "center",
     textShadowColor: "rgba(0, 0, 0, 0.95)",
     textShadowOffset: { width: 0, height: 2 },
@@ -9393,7 +9317,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     color: "#ffffff",
     fontSize: 48,
-    fontWeight: "900",
     textShadowColor: "rgba(0, 0, 0, 0.95)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
@@ -9458,8 +9381,6 @@ const styles = StyleSheet.create({
   grenadeCancelText: {
     color: "#fff",
     fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.5,
     textAlign: "center",
   },
   bossChestConversation: {
@@ -9490,7 +9411,6 @@ const styles = StyleSheet.create({
     flex: 1,
     color: "#fff",
     fontSize: 13,
-    fontWeight: "800",
     lineHeight: 18,
     textShadowColor: "rgba(0, 0, 0, 0.95)",
     textShadowOffset: { width: 0, height: 1 },
@@ -9521,8 +9441,6 @@ const styles = StyleSheet.create({
   reviveButtonText: {
     color: "#fff",
     fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.7,
   },
   reviveHelpText: {
     paddingHorizontal: 14,
@@ -9531,8 +9449,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(127, 29, 29, 0.95)",
     color: "#fff",
     fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.6,
   },
   towerRangePreview: {
     position: "absolute",
@@ -9616,7 +9532,6 @@ const styles = StyleSheet.create({
   overlayTitle: {
     color: "#fefce8",
     fontSize: 28,
-    fontWeight: "800",
     marginBottom: 8,
   },
   overlayText: {
@@ -9659,12 +9574,10 @@ const styles = StyleSheet.create({
   doubleRewardsButtonText: {
     color: "#fff",
     fontSize: 14,
-    fontWeight: "800",
   },
   doubleRewardsMessage: {
     marginTop: 8,
     fontSize: 13,
-    fontWeight: "700",
     textAlign: "center",
   },
   doubleRewardsMessageSuccess: {
@@ -9700,17 +9613,14 @@ const styles = StyleSheet.create({
   },
   giveUpButtonText: {
     color: "#fff",
-    fontWeight: "800",
     fontSize: 16,
   },
   menuButtonText: {
     color: "#dbeafe",
-    fontWeight: "800",
     fontSize: 16,
   },
   restartText: {
     color: "#052e16",
-    fontWeight: "800",
     fontSize: 16,
   },
   controls: {
@@ -9806,9 +9716,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "#fff",
-    fontWeight: "800",
     fontSize: 14,
-    letterSpacing: 0.5,
     textAlign: "center",
   },
   grenadeFireButtonText: {
@@ -9833,7 +9741,6 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     color: "#dcfce7",
     fontSize: 11,
-    fontWeight: "700",
     textTransform: "uppercase",
     textAlign: "center",
   },
@@ -9890,7 +9797,6 @@ const styles = StyleSheet.create({
   towerSlotNumberText: {
     color: "#fef9c3",
     fontSize: 8,
-    fontWeight: "900",
   },
   towerSlotStatus: {
     position: "absolute",
@@ -9939,7 +9845,6 @@ const styles = StyleSheet.create({
     width: "100%",
     color: "#ffffff",
     fontSize: 8,
-    fontWeight: "900",
     textAlign: "center",
     includeFontPadding: false,
   },
@@ -9966,7 +9871,6 @@ const styles = StyleSheet.create({
   towerSlotMetricLabelText: {
     color: "#ffffff",
     fontSize: 8,
-    fontWeight: "900",
     textAlign: "center",
     includeFontPadding: false,
     lineHeight: 9,
@@ -9993,7 +9897,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     color: "#e2e8f0",
     fontSize: 12,
-    fontWeight: "900",
     zIndex: 1,
   },
   healButtonIcon: {
@@ -10021,7 +9924,6 @@ const styles = StyleSheet.create({
   itemCountBadgeText: {
     color: "#fff",
     fontSize: 9,
-    fontWeight: "900",
   },
   weaponButtonSelected: {
     backgroundColor: "rgba(5, 5, 5, 0.62)",
@@ -10053,7 +9955,6 @@ const styles = StyleSheet.create({
     top: 5,
     color: "#ecfccb",
     fontSize: 24,
-    fontWeight: "900",
     lineHeight: 26,
     textAlign: "center",
     zIndex: 2,
@@ -10063,8 +9964,6 @@ const styles = StyleSheet.create({
     bottom: 7,
     color: "#fff",
     fontSize: 7,
-    fontWeight: "900",
-    letterSpacing: 0.5,
     textAlign: "center",
     zIndex: 2,
   },
@@ -10074,7 +9973,6 @@ const styles = StyleSheet.create({
   dashCooldownText: {
     color: "#fff",
     fontSize: 18,
-    fontWeight: "900",
     textAlign: "center",
     textShadowColor: "#000",
     textShadowOffset: {

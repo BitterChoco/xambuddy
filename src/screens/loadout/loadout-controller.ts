@@ -17,20 +17,7 @@ import { getMultiplayerServerUrl } from "@/services/multiplayer-config";
 
 import type { Href } from "expo-router";
 
-export async function equipOrb(
-  inventory: PlayerInventory,
-  inventoryLoaded: boolean,
-  playerLevel: number,
-): Promise<{ inventory: PlayerInventory; ok: boolean }> {
-  if (playerLevel < 5 || !inventoryLoaded) {
-    return { inventory, ok: false };
-  }
-  const nextInventory = { ...inventory, equippedOrb: !inventory.equippedOrb };
-  await savePlayerInventory(nextInventory);
-  return { inventory: nextInventory, ok: true };
-}
-
-export async function equipOrbSkin(
+export async function toggleOrbSkin(
   inventory: PlayerInventory,
   inventoryLoaded: boolean,
   playerLevel: number,
@@ -43,7 +30,13 @@ export async function equipOrbSkin(
   ) {
     return { inventory, ok: false };
   }
-  const nextInventory = { ...inventory, equippedOrbSkin: orbSkinId };
+  const isEquipped =
+    inventory.equippedOrb && inventory.equippedOrbSkin === orbSkinId;
+  const nextInventory = {
+    ...inventory,
+    equippedOrb: !isEquipped,
+    equippedOrbSkin: orbSkinId,
+  };
   await savePlayerInventory(nextInventory);
   return { inventory: nextInventory, ok: true };
 }
@@ -132,6 +125,12 @@ export function selectSkin(
   selectedSkins: Record<string, string>,
   skinId: string,
 ): Record<string, string> | null {
+  if (skinId === "") {
+    if (!inventory.heroes.includes(heroId)) return null;
+    const next = { ...selectedSkins };
+    delete next[heroId];
+    return next;
+  }
   if (!inventory.skins.includes(`${heroId}:${skinId}`)) return null;
   const next = { ...selectedSkins };
   if (next[heroId] === skinId) delete next[heroId];

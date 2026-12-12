@@ -1,5 +1,8 @@
 import { BackIcon } from "@/components/ui/back-icon";
-import { PixelArtImage } from "@/components/ui/pixel-ui";
+import { Text, TextInput } from "@/components/ui/pixel-font";
+import { pixelScreenStyles } from "@/components/ui/pixel-screen-styles";
+import { PixelScreenTitle } from "@/components/ui/pixel-screen-title";
+import { PixelArtImage, PixelTitleBox, } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -8,8 +11,6 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -36,7 +37,6 @@ import {
 } from "@/services/weekly-login";
 
 const eventBackdrop = getRemoteAssetSource("game/functions/background_1.png");
-const eventIcon = getRemoteAssetSource("game/icons/calendar_1.png");
 const watchAdsIcon = getRemoteAssetSource("game/icons/watch_ads_1.png");
 const weeklyRewardIcons = {
   coin: getRemoteAssetSource("game/icons/coin_1.png"),
@@ -222,7 +222,7 @@ export default function EventScreen() {
         pointerEvents="none"
       />
       <View style={styles.scrim} />
-      <View style={styles.page}>
+      <View style={[styles.page, StyleSheet.absoluteFill]}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -232,27 +232,11 @@ export default function EventScreen() {
           >
             <BackIcon />
           </Pressable>
-          <View style={styles.titleGroup}>
-            <PixelArtImage
-              asset="titleBox"
-              style={StyleSheet.absoluteFill}
-            />
-            <Text style={styles.eyebrow}>WILD PAW · COMMUNITY</Text>
-            <Text style={styles.title}>Events & Rewards</Text>
-          </View>
-          <Image
-            source={eventIcon}
-            style={styles.headerIcon}
-            contentFit="contain"
-            accessibilityLabel="Events"
-          />
+          <PixelTitleBox style={styles.titleGroup}>
+            <PixelScreenTitle style={styles.title}>EVENTS</PixelScreenTitle>
+          </PixelTitleBox>
         </View>
 
-        <View style={styles.card}>
-          <PixelArtImage
-            asset="panelBorder"
-            style={StyleSheet.absoluteFill}
-          />
           <View style={styles.tabs}>
             <Pressable
               accessibilityRole="tab"
@@ -299,7 +283,11 @@ export default function EventScreen() {
               </Text>
             </Pressable>
           </View>
-
+        <View style={styles.card}>
+          <PixelArtImage
+            asset="panelBorder"
+            style={StyleSheet.absoluteFill}
+          />
           <ScrollView
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
@@ -623,117 +611,22 @@ export default function EventScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#070e24",
-  },
-  scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 7, 24, 0.68)",
-  },
-  page: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 1000,
-    alignSelf: "center",
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 4,
-  },
-  header: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 5,
-  },
-  backButton: {
-    width: 58,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backButtonText: {
-    color: "#d9f99d",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  titleGroup: {
-    flex: 1,
-    position: "relative",
-    minHeight: 46,
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  eyebrow: {
-    color: "#c5b5ff",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
-  title: {
-    color: "#f5f7ff",
-    fontSize: 19,
-    fontWeight: "900",
-    textShadowColor: "rgba(0,0,0,0.75)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 5,
-  },
-  headerIcon: {
-    width: 34,
-    height: 34,
-  },
-  card: {
-    flex: 1,
-    overflow: "hidden",
-    borderRadius: 14,
-    borderWidth: 0,
-    borderColor: "transparent",
-    backgroundColor: "rgba(7, 14, 36, 0.96)",
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 10,
-  },
-  tabs: {
-    flexDirection: "row",
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(126, 151, 220, 0.25)",
-  },
-  tab: {
-    minWidth: 100,
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    minHeight: 42,
-    position: "relative",
-    borderBottomWidth: 0,
-    borderBottomColor: "transparent",
-  },
-  activeTab: {
-    borderBottomColor: "transparent",
-  },
-  tabText: {
-    color: "#c0c9e2",
-    fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  activeTabText: {
-    color: "#fff2ad",
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 12,
-  },
+  safeArea: pixelScreenStyles.safeArea,
+  scrim: pixelScreenStyles.scrim,
+  page: pixelScreenStyles.page,
+  header: pixelScreenStyles.header,
+  backButton: pixelScreenStyles.backButton,
+  titleGroup: pixelScreenStyles.titleGroup,
+  title: pixelScreenStyles.title,
+  card: pixelScreenStyles.card,
+  tabs: pixelScreenStyles.tabs,
+  tab: pixelScreenStyles.tab,
+  activeTab: pixelScreenStyles.activeTab,
+  tabText: pixelScreenStyles.tabText,
+  activeTabText: pixelScreenStyles.selectedTabText,
+  content: pixelScreenStyles.content,
   eventsColumn: {
-    width: "100%",
-    maxWidth: 620,
+    width: "90%",
     alignSelf: "center",
     gap: 10,
   },
@@ -754,7 +647,6 @@ const styles = StyleSheet.create({
   panelLoadingText: {
     color: "#cbd5e1",
     fontSize: 11,
-    fontWeight: "700",
   },
   panelEmptyText: {
     marginTop: 12,
@@ -796,15 +688,13 @@ const styles = StyleSheet.create({
     borderColor: "#facc15",
     backgroundColor: "rgba(250, 204, 21, 0.2)",
   },
-  roadmapNodeText: { color: "#94a3b8", fontSize: 13, fontWeight: "900" },
+  roadmapNodeText: { color: "#94a3b8", fontSize: 13 },
   roadmapNodeTextDone: { color: "#14220b" },
   watchAdsIcon: { width: 24, height: 24 },
   roadmapDay: {
     marginTop: 4,
     color: "#cbd5e1",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.6,
   },
   roadmapReward: {
     marginTop: 3,
@@ -813,10 +703,9 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   roadmapRewardIcon: { width: 14, height: 14 },
-  roadmapAmount: { color: "#f0fdf4", fontSize: 10, fontWeight: "900" },
+  roadmapAmount: { color: "#f0fdf4", fontSize: 10 },
   featuredEvent: {
     width: "100%",
-    maxWidth: 620,
     alignSelf: "center",
     padding: 16,
     borderRadius: 16,
@@ -834,14 +723,11 @@ const styles = StyleSheet.create({
   eventBadgeText: {
     color: "#bef264",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.2,
   },
   eventTitle: {
     marginTop: 9,
     color: "#f0fdf4",
     fontSize: 20,
-    fontWeight: "900",
   },
   eventDescription: {
     maxWidth: 540,
@@ -860,20 +746,17 @@ const styles = StyleSheet.create({
   primaryButton: {
     position: "relative",
     overflow: "hidden",
-    minHeight: 38,
-    minWidth: 120,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: 10,
     backgroundColor: "transparent",
   },
   primaryButtonText: {
     color: "#14220b",
     fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.7,
+    paddingTop: 5,
   },
   redeemPanel: {
     width: "100%",
@@ -883,7 +766,6 @@ const styles = StyleSheet.create({
   panelTitle: {
     color: "#f0fdf4",
     fontSize: 21,
-    fontWeight: "900",
   },
   panelDescription: {
     marginTop: 3,
@@ -901,11 +783,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(2, 12, 9, 0.95)",
     color: "#f0fdf4",
     fontSize: 14,
-    fontWeight: "800",
-    letterSpacing: 1.2,
   },
   redeemButton: {
     marginTop: 8,
+    width: "40%",
   },
   disabledButton: {
     opacity: 0.55,
@@ -913,7 +794,6 @@ const styles = StyleSheet.create({
   feedback: {
     marginTop: 8,
     fontSize: 11,
-    fontWeight: "700",
     lineHeight: 15,
   },
   successMessage: {
@@ -933,7 +813,5 @@ const styles = StyleSheet.create({
   retryText: {
     color: "#bef264",
     fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.7,
   },
 });

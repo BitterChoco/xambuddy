@@ -1,5 +1,5 @@
-import { Image } from "expo-image";
 import { getRemoteAssetSource } from "@/services/assets";
+import { Image } from "expo-image";
 
 const backIcon = getRemoteAssetSource("game/icons/button_back_1.png");
 
@@ -8,7 +8,7 @@ export function BackIcon() {
   return (
     <Image
       source={backIcon}
-      style={{ width: 54, height: 50, alignSelf: "center" }}
+      style={{ width: 60, height: 65, alignSelf: "center" }}
       contentFit="contain"
       pointerEvents="none"
     />

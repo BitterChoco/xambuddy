@@ -14,14 +14,13 @@ import {
     getEquippedBuddyName,
     getEquippedOrbSkinName,
     equipBuddy as persistBuddyEquipment,
-    equipOrb as persistOrbEquipment,
-    equipOrbSkin as persistOrbSkinEquipment,
     equipTower as persistTowerEquipment,
     selectSkin as toggleSkinSelection,
+    toggleOrbSkin as persistOrbSkinEquipment,
     unequipTower as persistTowerUnequipment,
 } from "@/screens/loadout/loadout-controller";
 import { getWeaponAssets, type WeaponId } from "@/game/character/weapon/weapon-catalog";
-import { MAX_EQUIPPED_TOWERS, type TowerId } from "@/game/character/tower/tower-catalog";
+import type { TowerId } from "@/game/character/tower/tower-catalog";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useLoadoutEquipment() {
@@ -37,7 +36,6 @@ export function useLoadoutEquipment() {
   const [orbMessage, setOrbMessage] = useState("");
   const [buddyMessage, setBuddyMessage] = useState("");
   const [weaponMessage, setWeaponMessage] = useState("");
-  const [towerMessage, setTowerMessage] = useState("");
   const selectedHeroRef = useRef(DEFAULT_HERO_ID);
   const selectedHeroSaveQueue = useRef(Promise.resolve());
   const mountedRef = useRef(false);
@@ -113,29 +111,7 @@ export function useLoadoutEquipment() {
     [inventory.heroes, inventoryLoaded],
   );
 
-  const toggleOrbEquipment = useCallback(
-    async (playerLevel: number) => {
-      try {
-        const result = await persistOrbEquipment(
-          inventory,
-          inventoryLoaded,
-          playerLevel,
-        );
-        if (!result.ok) return;
-        setInventory(result.inventory);
-        setOrbMessage(
-          result.inventory.equippedOrb
-            ? "Orb equipped. It will protect you in your next game."
-            : "Orb unequipped.",
-        );
-      } catch {
-        setOrbMessage("Could not save your orb equipment. Please try again.");
-      }
-    },
-    [inventory, inventoryLoaded],
-  );
-
-  const equipOrbSkin = useCallback(
+  const toggleOrbSkin = useCallback(
     async (orbSkinId: string, playerLevel: number) => {
       try {
         const result = await persistOrbSkinEquipment(
@@ -146,9 +122,13 @@ export function useLoadoutEquipment() {
         );
         if (!result.ok) return;
         setInventory(result.inventory);
-        setOrbMessage(`${getEquippedOrbSkinName(orbSkinId)} equipped.`);
+        setOrbMessage(
+          result.inventory.equippedOrb
+            ? `${getEquippedOrbSkinName(orbSkinId)} equipped.`
+            : "Orb unequipped.",
+        );
       } catch {
-        setOrbMessage("Could not save your orb skin. Please try again.");
+        setOrbMessage("Could not save your orb selection. Please try again.");
       }
     },
     [inventory, inventoryLoaded],
@@ -207,22 +187,10 @@ export function useLoadoutEquipment() {
           inventoryLoaded,
           towerId,
         );
-        if (!result.ok) {
-          if (inventory.equippedTowers.length >= MAX_EQUIPPED_TOWERS) {
-            setTowerMessage(
-              `You can equip up to ${MAX_EQUIPPED_TOWERS} towers.`,
-            );
-          }
-          return;
-        }
+        if (!result.ok) return;
         setInventory(result.inventory);
-        setTowerMessage(
-          `Tower equipped (${result.inventory.equippedTowers.length}/${MAX_EQUIPPED_TOWERS}).`,
-        );
-      } catch {
-        setTowerMessage(
-          "Could not save your tower selection. Please try again.",
-        );
+      } catch (error) {
+        console.error("Could not save tower equipment.", error);
       }
     },
     [inventory, inventoryLoaded],
@@ -238,13 +206,8 @@ export function useLoadoutEquipment() {
         );
         if (!result.ok) return;
         setInventory(result.inventory);
-        setTowerMessage(
-          `Tower removed (${result.inventory.equippedTowers.length}/${MAX_EQUIPPED_TOWERS}).`,
-        );
-      } catch {
-        setTowerMessage(
-          "Could not save your tower selection. Please try again.",
-        );
+      } catch (error) {
+        console.error("Could not remove tower equipment.", error);
       }
     },
     [inventory, inventoryLoaded],
@@ -273,9 +236,7 @@ export function useLoadoutEquipment() {
     orbMessage,
     buddyMessage,
     weaponMessage,
-    towerMessage,
-    toggleOrbEquipment,
-    equipOrbSkin,
+    toggleOrbSkin,
     equipBuddy,
     equipWeapon,
     equipTower,

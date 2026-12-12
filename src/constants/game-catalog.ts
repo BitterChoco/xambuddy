@@ -1,7 +1,7 @@
 import {
-    getRemoteAssetSource,
-    hasRemoteAsset,
-    readRemoteAssetJson
+  getRemoteAssetSource,
+  hasRemoteAsset,
+  readRemoteAssetJson
 } from "@/services/assets";
 
 /**

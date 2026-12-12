@@ -1,13 +1,16 @@
 import { ControlLayoutEditor } from "@/components/control-layout-editor";
 import { BackIcon } from "@/components/ui/back-icon";
-import { PixelArtImage } from "@/components/ui/pixel-ui";
+import { Text } from "@/components/ui/pixel-font";
+import { pixelScreenStyles } from "@/components/ui/pixel-screen-styles";
+import { PixelScreenTitle } from "@/components/ui/pixel-screen-title";
+import { PixelArtImage, PixelTitleBox } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import Slider from "@react-native-community/slider";
 import * as Application from "expo-application";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -29,12 +32,6 @@ import { getRemoteAssetSource } from "@/services/assets";
 const settingsBackdrop = getRemoteAssetSource("game/functions/background_1.png");
 const settingsIcon = getRemoteAssetSource("game/icons/settings_1.png");
 const vibrationIcon = getRemoteAssetSource("game/icons/vibrate_1.png");
-const generalTabIcon = getRemoteAssetSource(
-  "game/icons/general_settings_1.png",
-);
-const audioTabIcon = getRemoteAssetSource("game/icons/audio_1.png");
-const controlsTabIcon = getRemoteAssetSource("game/icons/controller_1.png");
-
 /**
  * Application settings screen composed of persisted audio, control, and general preferences.
  */
@@ -104,7 +101,7 @@ export default function SettingsScreen() {
         pointerEvents="none"
       />
       <View style={styles.scrim} />
-      <View style={styles.page}>
+      <View style={[styles.page, StyleSheet.absoluteFill]}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -114,92 +111,79 @@ export default function SettingsScreen() {
           >
             <BackIcon />
           </Pressable>
-          <View style={styles.titleGroup}>
-            <PixelArtImage
-              asset="titleBox"
-              style={StyleSheet.absoluteFill}
-            />
-            <Text style={styles.eyebrow}>WILD PAW · PREFERENCES</Text>
-            <Text style={styles.title}>Settings</Text>
-          </View>
-          <Image
-            source={settingsIcon}
-            style={styles.headerIcon}
-            contentFit="contain"
-            accessibilityLabel="Settings"
-          />
+          <PixelTitleBox style={styles.titleGroup}>
+            <PixelScreenTitle style={styles.title}>SETTINGS</PixelScreenTitle>
+          </PixelTitleBox>
         </View>
 
-        <View style={styles.card}>
-          <PixelArtImage
-            asset="panelBorder"
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.tabs}>
+        <View style={styles.tabs}>
             <Pressable
               accessibilityRole="tab"
               accessibilityLabel="General"
               accessibilityState={{ selected: activeTab === "general" }}
               onPress={() => setActiveTab("general")}
-              style={[
-                styles.tabButton,
-                activeTab === "general" && styles.tabButtonSelected,
-              ]}
+              style={styles.tabButton}
             >
               <PixelArtImage
                 asset={activeTab === "general" ? "selectedTab" : "tab"}
                 style={StyleSheet.absoluteFill}
               />
-              <Image
-                source={generalTabIcon}
-                style={styles.tabIcon}
-                contentFit="contain"
-                pointerEvents="none"
-              />
+              <Text
+                style={[
+                  pixelScreenStyles.tabText,
+                  activeTab === "general" && pixelScreenStyles.selectedTabText,
+                ]}
+              >
+                GENERAL
+              </Text>
             </Pressable>
             <Pressable
               accessibilityRole="tab"
               accessibilityLabel="Audio"
               accessibilityState={{ selected: activeTab === "audio" }}
               onPress={() => setActiveTab("audio")}
-              style={[
-                styles.tabButton,
-                activeTab === "audio" && styles.tabButtonSelected,
-              ]}
+              style={styles.tabButton}
             >
               <PixelArtImage
                 asset={activeTab === "audio" ? "selectedTab" : "tab"}
                 style={StyleSheet.absoluteFill}
               />
-              <Image
-                source={audioTabIcon}
-                style={styles.tabIcon}
-                contentFit="contain"
-                pointerEvents="none"
-              />
+              <Text
+                style={[
+                  pixelScreenStyles.tabText,
+                  activeTab === "audio" && pixelScreenStyles.selectedTabText,
+                ]}
+              >
+                AUDIO
+              </Text>
             </Pressable>
             <Pressable
               accessibilityRole="tab"
               accessibilityLabel="Control"
               accessibilityState={{ selected: activeTab === "controls" }}
               onPress={() => setActiveTab("controls")}
-              style={[
-                styles.tabButton,
-                activeTab === "controls" && styles.tabButtonSelected,
-              ]}
+              style={styles.tabButton}
             >
               <PixelArtImage
                 asset={activeTab === "controls" ? "selectedTab" : "tab"}
                 style={StyleSheet.absoluteFill}
               />
-              <Image
-                source={controlsTabIcon}
-                style={styles.tabIcon}
-                contentFit="contain"
-                pointerEvents="none"
-              />
+              <Text
+                style={[
+                  pixelScreenStyles.tabText,
+                  activeTab === "controls" &&
+                    pixelScreenStyles.selectedTabText,
+                ]}
+              >
+                CONTROL
+              </Text>
             </Pressable>
-          </View>
+        </View>
+        <View style={styles.card}>
+          <PixelArtImage
+            asset="panelBorder"
+            style={StyleSheet.absoluteFill}
+          />
           <ScrollView
             style={styles.settingsScroll}
             contentContainerStyle={styles.settingsScrollContent}
@@ -393,83 +377,20 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#070e24",
-  },
-  scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 7, 24, 0.68)",
-  },
-  page: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 1000,
-    alignSelf: "center",
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 4,
-  },
-  header: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 5,
-  },
-  backButton: {
-    width: 58,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backButtonText: {
-    color: "#d9f99d",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  titleGroup: {
-    flex: 1,
-    position: "relative",
-    minHeight: 46,
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  eyebrow: {
-    color: "#c5b5ff",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.6,
-  },
-  title: {
-    color: "#f5f7ff",
-    fontSize: 19,
-    fontWeight: "900",
-    textShadowColor: "rgba(0,0,0,0.75)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 5,
-  },
-  headerIcon: {
-    width: 34,
-    height: 34,
-  },
-  card: {
-    flex: 1,
-    overflow: "hidden",
-    paddingHorizontal: 12,
-    paddingBottom: 12,
-    borderRadius: 14,
-    borderWidth: 0,
-    borderColor: "transparent",
-    backgroundColor: "rgba(7, 14, 36, 0.96)",
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 10,
-  },
+  safeArea: pixelScreenStyles.safeArea,
+  scrim: pixelScreenStyles.scrim,
+  page: pixelScreenStyles.page,
+  header: pixelScreenStyles.header,
+  backButton: pixelScreenStyles.backButton,
+  titleGroup: pixelScreenStyles.titleGroup,
+  title: pixelScreenStyles.title,
+  card: pixelScreenStyles.card,
+  tabs: pixelScreenStyles.tabs,
+  tab: pixelScreenStyles.tab,
+  activeTab: pixelScreenStyles.activeTab,
+  tabText: pixelScreenStyles.tabText,
+  activeTabText: pixelScreenStyles.selectedTabText,
+  content: pixelScreenStyles.content,
   settingsPanel: {
     width: "100%",
     maxWidth: 620,
@@ -481,37 +402,14 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 35, 25, 0.94)",
     gap: 5,
   },
-  tabs: {
-    width: "100%",
-    maxWidth: 620,
-    alignSelf: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    marginBottom: 8,
-  },
   tabButton: {
-    flex: 1,
-    maxWidth: 190,
-    minHeight: 34,
-    justifyContent: "center",
-    alignItems: "center",
-    position: "relative",
-    borderRadius: 0,
-    borderWidth: 0,
-    borderColor: "transparent",
-    backgroundColor: "transparent",
+    ...pixelScreenStyles.tab,
   },
-  tabButtonSelected: {
-    borderColor: "transparent",
-    backgroundColor: "rgba(54, 83, 20, 0.72)",
-  },
-  tabIcon: { width: 26, height: 26 },
   settingsScroll: { flex: 1 },
   settingsScrollContent: {
     flexGrow: 1,
     justifyContent: "center",
-    paddingBottom: 2,
+    padding: 12,
   },
   layoutOptions: {
     flexDirection: "row",
@@ -534,9 +432,9 @@ const styles = StyleSheet.create({
     borderColor: "#84cc16",
     backgroundColor: "rgba(54, 83, 20, 0.72)",
   },
-  layoutOptionTitle: { color: "#cbd5e1", fontSize: 11, fontWeight: "900" },
+  layoutOptionTitle: { color: "#cbd5e1", fontSize: 11 },
   layoutOptionTitleSelected: { color: "#f0fdf4" },
-  layoutOptionDetail: { color: "#9bb7aa", fontSize: 8, fontWeight: "700" },
+  layoutOptionDetail: { color: "#9bb7aa", fontSize: 8 },
   layoutHint: { color: "#9bb7aa", fontSize: 10, lineHeight: 15, marginTop: 4 },
   vibrationRow: {
     minHeight: 40,
@@ -557,7 +455,6 @@ const styles = StyleSheet.create({
   versionValue: {
     color: "#bef264",
     fontSize: 12,
-    fontWeight: "900",
   },
   vibrationIcon: { width: 32, height: 32 },
   optionCopy: {
@@ -567,12 +464,10 @@ const styles = StyleSheet.create({
   optionDescription: {
     color: "#9bb7aa",
     fontSize: 10,
-    fontWeight: "600",
   },
   optionTitle: {
     color: "#f0fdf4",
     fontSize: 13,
-    fontWeight: "900",
   },
   divider: {
     height: 1,
@@ -588,7 +483,6 @@ const styles = StyleSheet.create({
     minWidth: 42,
     color: "#bef264",
     fontSize: 12,
-    fontWeight: "900",
     textAlign: "right",
   },
   slider: {

@@ -1,14 +1,13 @@
 import { BackIcon } from "@/components/ui/back-icon";
-import { PixelArtImage } from "@/components/ui/pixel-ui";
+import { Text, TextInput } from "@/components/ui/pixel-font";
+import { pixelScreenStyles } from "@/components/ui/pixel-screen-styles";
+import { PixelScreenTitle } from "@/components/ui/pixel-screen-title";
+import { PixelArtImage, PixelTitleBox } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
-import { getRemoteAssetSource } from "@/services/assets";
-import { Image } from "expo-image";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 export type LoadoutModeScreen = "play" | "multiplayer";
 export type MultiplayerView = "choice" | "host" | "join";
-const playIcon = getRemoteAssetSource("game/icons/play_1.png");
-const localMatchIcon = getRemoteAssetSource("game/icons/friends_1.png");
 
 type LoadoutModeScreensProps = {
   screen: LoadoutModeScreen;
@@ -157,24 +156,9 @@ export function LoadoutModeScreens({
           >
             <BackIcon />
           </Pressable>
-          <View style={styles.titleGroup}>
-            <PixelArtImage
-              asset="titleBox"
-              style={StyleSheet.absoluteFill}
-            />
-            <Text style={styles.playEyebrow}>WILD PAW · PLAY</Text>
-            <Text style={styles.pageTitle}>
-              {screen === "play" ? "Select Mode" : "Online Match"}
-            </Text>
-          </View>
-          {(screen === "play" || screen === "multiplayer") && (
-            <Image
-              source={screen === "play" ? playIcon : localMatchIcon}
-              style={styles.headerIcon}
-              contentFit="contain"
-              accessibilityLabel={screen === "play" ? "Play" : "Online multiplayer"}
-            />
-          )}
+          <PixelTitleBox style={styles.titleGroup}>
+            <PixelScreenTitle style={styles.title}>{screen === "play" ? "Select Mode" : "Online Match"}</PixelScreenTitle>
+          </PixelTitleBox>
         </View>
         <View style={[styles.playSelectionCard, styles.contentCardExpanded]}>
           <PixelArtImage
@@ -382,6 +366,20 @@ export function LoadoutModeScreens({
 }
 
 const styles = StyleSheet.create({
+  safeArea: pixelScreenStyles.safeArea,
+  scrim: pixelScreenStyles.scrim,
+  page: pixelScreenStyles.page,
+  header: pixelScreenStyles.header,
+  backButton: pixelScreenStyles.backButton,
+  titleGroup: pixelScreenStyles.titleGroup,
+  title: pixelScreenStyles.title,
+  card: pixelScreenStyles.card,
+  tabs: pixelScreenStyles.tabs,
+  tab: pixelScreenStyles.tab,
+  activeTab: pixelScreenStyles.activeTab,
+  tabText: pixelScreenStyles.tabText,
+  activeTabText: pixelScreenStyles.selectedTabText,
+  content: pixelScreenStyles.content,
   menuPage: { flex: 1, position: "relative" },
   subScreenShell: {
     flex: 1,
@@ -394,38 +392,13 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     justifyContent: "flex-start",
   },
-  header: {
-    width: "100%",
-    maxWidth: 1000,
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 5,
-  },
-  backButton: {
-    width: 58,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  titleGroup: {
-    flex: 1,
-    position: "relative",
-    minHeight: 46,
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
   pageTitle: {
     color: "#f5f7ff",
     fontSize: 19,
-    fontWeight: "900",
     textShadowColor: "rgba(0,0,0,0.75)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 5,
   },
-  headerIcon: { width: 34, height: 34 },
   playSelectionCard: {
     width: "100%",
     padding: 12,
@@ -441,12 +414,6 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   contentCardExpanded: { flex: 1 },
-  playEyebrow: {
-    color: "#c5b5ff",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
   modeSectionHeading: {
     alignSelf: "flex-start",
     marginBottom: 10,
@@ -458,8 +425,6 @@ const styles = StyleSheet.create({
   modeSectionTitle: {
     color: "#ffdc62",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.2,
   },
   playSubtitle: {
     marginBottom: 10,
@@ -517,22 +482,18 @@ const styles = StyleSheet.create({
   modeOptionIndexText: {
     color: "#9bb7aa",
     fontSize: 9,
-    fontWeight: "900",
   },
   modeOptionIndexTextFeatured: { color: "#d9f99d" },
   modeOptionStatus: {
     flexShrink: 1,
     color: "#bef264",
     fontSize: 7,
-    fontWeight: "900",
-    letterSpacing: 0.45,
     textAlign: "right",
   },
   modeOptionCopy: { flex: 1, justifyContent: "center", paddingVertical: 8 },
   modeOptionTitle: {
     color: "#f5f7ff",
     fontSize: 14,
-    fontWeight: "900",
   },
   modeOptionDescription: {
     marginTop: 4,
@@ -561,8 +522,6 @@ const styles = StyleSheet.create({
   modeOptionActionText: {
     color: "#eaf0ff",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.8,
   },
   modeOptionActionTextFeatured: { color: "#241b05" },
   multiplayerPanel: {
@@ -587,9 +546,7 @@ const styles = StyleSheet.create({
   multiplayerBackButtonText: {
     color: "#edf2ff",
     fontSize: 9,
-    fontWeight: "900",
     textTransform: "uppercase",
-    letterSpacing: 0.8,
   },
   multiplayerFormCard: {
     position: "relative",
@@ -612,15 +569,11 @@ const styles = StyleSheet.create({
   formBadgeText: {
     color: "#bef264",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 1.1,
   },
-  formTitle: { color: "#f0fdf4", fontSize: 17, fontWeight: "900" },
+  formTitle: { color: "#f0fdf4", fontSize: 17 },
   inputLabel: {
     color: "#bef264",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.1,
     textTransform: "uppercase",
   },
   formField: { gap: 5, marginTop: 2 },
@@ -634,11 +587,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 14,
-    fontWeight: "800",
-    letterSpacing: 0.5,
   },
   helperText: { color: "#cbd5e1", fontSize: 11, lineHeight: 16 },
-  feedbackText: { color: "#bef264", fontSize: 10, fontWeight: "700" },
+  feedbackText: { color: "#bef264", fontSize: 10 },
   formPrimaryButton: {
     position: "relative",
     overflow: "hidden",
@@ -655,7 +606,5 @@ const styles = StyleSheet.create({
   formPrimaryButtonText: {
     color: "#241b05",
     fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.7,
   },
 });

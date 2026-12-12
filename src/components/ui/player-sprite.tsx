@@ -7,6 +7,7 @@ import { ImageStyle, StyleProp } from "react-native";
 
 type PlayerSpriteProps = {
   hero: string;
+  skinId?: string;
   row: number;
   displaySize: number;
   fallbackScaleX: number;
@@ -16,13 +17,24 @@ type PlayerSpriteProps = {
 
 export default function PlayerSprite({
   hero,
+  skinId,
   row,
   displaySize,
   fallbackScaleX,
   accessibilityLabel,
   style,
 }: PlayerSpriteProps) {
-  const spritePath = `game/sprite/sprite_${hero}_1.png`;
+  const baseSpritePath = `game/sprite/sprite_${hero}_1.png`;
+  const skinSpritePath = skinId
+    ? `game/sprite/sprite_${hero}_${skinId}_1.png`
+    : undefined;
+  const [failedSpritePath, setFailedSpritePath] = useState<string | null>(null);
+  const spritePath =
+    skinSpritePath &&
+    hasRemoteAsset(skinSpritePath) &&
+    failedSpritePath !== skinSpritePath
+      ? skinSpritePath
+      : baseSpritePath;
   const spriteSource = useMemo(
     () => getRemoteAssetSource(spritePath),
     [spritePath],
@@ -33,7 +45,6 @@ export default function PlayerSprite({
       getRemoteAssetSource(`game/heroes/type/${hero}.png`),
     [hero],
   );
-  const [failedSpritePath, setFailedSpritePath] = useState<string | null>(null);
 
   if (!hasRemoteAsset(spritePath) || failedSpritePath === spritePath) {
     return (

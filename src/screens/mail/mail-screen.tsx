@@ -1,10 +1,13 @@
 import { BackIcon } from "@/components/ui/back-icon";
-import { PixelArtImage } from "@/components/ui/pixel-ui";
+import { Text } from "@/components/ui/pixel-font";
+import { pixelScreenStyles } from "@/components/ui/pixel-screen-styles";
+import { PixelScreenTitle } from "@/components/ui/pixel-screen-title";
+import { PixelArtImage, PixelTitleBox } from "@/components/ui/pixel-ui";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Modal, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getRemoteAssetSource } from "@/services/assets";
@@ -136,7 +139,7 @@ export default function MailScreen() {
         pointerEvents="none"
       />
       <View style={styles.scrim} />
-      <View style={styles.page}>
+      <View style={[styles.page, StyleSheet.absoluteFill]}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -146,28 +149,12 @@ export default function MailScreen() {
           >
             <BackIcon />
           </Pressable>
-          <View style={styles.titleGroup}>
-            <PixelArtImage
-              asset="titleBox"
-              style={StyleSheet.absoluteFill}
-            />
-            <Text style={styles.eyebrow}>WILD PAW · MESSAGES</Text>
-            <Text style={styles.title}>Mailbox</Text>
-          </View>
-          <Image
-            source={mailIcon}
-            style={styles.headerIcon}
-            contentFit="contain"
-            accessibilityLabel="Mailbox"
-          />
+          <PixelTitleBox style={styles.titleGroup}>
+            <PixelScreenTitle style={styles.title}>MAILBOX</PixelScreenTitle>
+          </PixelTitleBox>
         </View>
 
-        <View style={styles.card}>
-          <PixelArtImage
-            asset="panelBorder"
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.tabs}>
+        <View style={styles.tabs}>
             <View style={[styles.tab, styles.activeTab]}>
               <PixelArtImage
                 asset="selectedTab"
@@ -214,7 +201,12 @@ export default function MailScreen() {
                 <Text style={styles.inboxCountText}>{unreadCount} NEW</Text>
               </View>
             </View>
-          </View>
+        </View>
+        <View style={styles.card}>
+          <PixelArtImage
+            asset="panelBorder"
+            style={StyleSheet.absoluteFill}
+          />
           <ScrollView
             contentContainerStyle={[
               styles.content,
@@ -430,111 +422,20 @@ export default function MailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#070e24",
-  },
-  scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(2, 7, 24, 0.68)",
-  },
-  page: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 1000,
-    alignSelf: "center",
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 4,
-  },
-  header: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 5,
-  },
-  backButton: {
-    width: 58,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backButtonText: {
-    color: "#d9f99d",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  titleGroup: {
-    flex: 1,
-    position: "relative",
-    minHeight: 46,
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  eyebrow: {
-    color: "#c5b5ff",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
-  title: {
-    color: "#f5f7ff",
-    fontSize: 19,
-    fontWeight: "900",
-    textShadowColor: "rgba(0,0,0,0.75)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 5,
-  },
-  headerIcon: {
-    width: 34,
-    height: 34,
-  },
-  card: {
-    flex: 1,
-    overflow: "hidden",
-    borderRadius: 14,
-    borderWidth: 0,
-    borderColor: "transparent",
-    backgroundColor: "rgba(7, 14, 36, 0.96)",
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 10,
-  },
-  tabs: {
-    minHeight: 39,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(126, 151, 220, 0.25)",
-  },
-  tab: {
-    minWidth: 100,
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "stretch",
-    paddingHorizontal: 10,
-    minHeight: 42,
-    position: "relative",
-    borderBottomWidth: 0,
-    borderBottomColor: "transparent",
-  },
-  activeTab: { borderBottomColor: "transparent" },
-  tabText: {
-    color: "#c0c9e2",
-    fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  activeTabText: {
-    color: "#fff2ad",
-  },
+  safeArea: pixelScreenStyles.safeArea,
+  scrim: pixelScreenStyles.scrim,
+  page: pixelScreenStyles.page,
+  header: pixelScreenStyles.header,
+  backButton: pixelScreenStyles.backButton,
+  titleGroup: pixelScreenStyles.titleGroup,
+  title: pixelScreenStyles.title,
+  card: pixelScreenStyles.card,
+  tabs: pixelScreenStyles.tabs,
+  tab: pixelScreenStyles.tab,
+  activeTab: pixelScreenStyles.activeTab,
+  tabText: pixelScreenStyles.tabText,
+  activeTabText: pixelScreenStyles.selectedTabText,
+  content: pixelScreenStyles.content,
   inboxCount: {
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -544,14 +445,6 @@ const styles = StyleSheet.create({
   inboxCountText: {
     color: "#bef264",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 12,
-    gap: 10,
   },
   contentTopLeft: { justifyContent: "flex-start", alignItems: "flex-start" },
   modalOverlay: {
@@ -585,8 +478,6 @@ const styles = StyleSheet.create({
   mailTitle: {
     color: "#d9f99d",
     fontSize: 13,
-    fontWeight: "900",
-    letterSpacing: 0.8,
   },
   mailMessage: {
     marginTop: 4,
@@ -601,7 +492,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "space-between",
   },
-  mailDate: { color: "#94a3b8", fontSize: 10, fontWeight: "700" },
+  mailDate: { color: "#94a3b8", fontSize: 10 },
   popupCloseButton: {
     position: "absolute",
     top: 8,
@@ -629,16 +520,12 @@ const styles = StyleSheet.create({
   actionButtonText: {
     color: "#d9f99d",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.6,
   },
   trashButton: { padding: 4 },
   trashIcon: { width: 20, height: 20 },
   inboxBackText: {
     color: "#bef264",
     fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.8,
   },
   mailRow: {
     width: "100%",
@@ -666,12 +553,10 @@ const styles = StyleSheet.create({
   newPillText: {
     color: "#fff",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.8,
   },
   rewardRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   rewardIcon: { width: 26, height: 26 },
-  rewardAmount: { color: "#fff", fontSize: 15, fontWeight: "900" },
+  rewardAmount: { color: "#fff", fontSize: 15 },
   claimButton: {
     position: "relative",
     overflow: "hidden",
@@ -685,8 +570,6 @@ const styles = StyleSheet.create({
   claimButtonText: {
     color: "#10220d",
     fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.8,
   },
   emptyMailbox: {
     width: "100%",
@@ -724,14 +607,11 @@ const styles = StyleSheet.create({
   mailBadgeText: {
     color: "#bef264",
     fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.2,
   },
   emptyTitle: {
     marginTop: 10,
     color: "#f0fdf4",
     fontSize: 20,
-    fontWeight: "900",
     textAlign: "center",
   },
   emptyDescription: {

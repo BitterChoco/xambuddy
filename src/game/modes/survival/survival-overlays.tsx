@@ -1,3 +1,4 @@
+import { Text } from "@/components/ui/pixel-font";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import {
     getPowerUpBonusText,
@@ -11,7 +12,7 @@ import type {
     PowerUpId,
 } from "@/game/modes/survival/survival-types";
 import type { SurvivalUiStyles } from "@/game/modes/survival/survival-ui.types";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 export function SurvivalPowerUpOverlay({
   styles,

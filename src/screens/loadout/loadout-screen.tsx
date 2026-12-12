@@ -1,3 +1,5 @@
+import { Text } from "@/components/ui/pixel-font";
+import { CurrencyBalanceBadge } from "@/components/ui/currency-balance-badge";
 import { NewBadge } from "@/components/ui/new-badge";
 import { ProfileBorderOverlay } from "@/components/ui/profile-border-overlay";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
@@ -28,7 +30,7 @@ import { getRemoteAssetSource } from "@/services/assets";
 import { useHasClaimableLoginReward } from "@/services/weekly-login";
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export type LoadoutScreenName = "main" | "hero" | LoadoutModeScreen;
@@ -52,9 +54,7 @@ type LoadoutScreenProps = {
   orbMessage: string;
   buddyMessage: string;
   weaponMessage: string;
-  towerMessage: string;
-  onToggleOrbEquipment: () => void;
-  onEquipOrbSkin: (skinId: string) => void;
+  onToggleOrbSkin: (skinId: string) => void;
   onEquipBuddy: (buddyId: string) => void;
   onEquipWeapon: (weaponId: WeaponId) => void;
   onEquipTower: (towerId: TowerId) => void;
@@ -83,8 +83,6 @@ type LoadoutScreenProps = {
 };
 
 const menuBackground = getRemoteAssetSource("game/functions/background_1.png");
-const coinImage = getRemoteAssetSource("game/icons/coin_1.png");
-const diamondImage = getRemoteAssetSource("game/icons/diamond_1.png");
 const shopImage = getRemoteAssetSource("game/icons/shop_1.png");
 const calendarImage = getRemoteAssetSource("game/icons/calendar_1.png");
 const taskImage = getRemoteAssetSource("game/icons/task_1.png");
@@ -92,29 +90,6 @@ const settingsImage = getRemoteAssetSource("game/icons/settings_1.png");
 const emailImage = getRemoteAssetSource("game/icons/email_1.png");
 const rankImage = getRemoteAssetSource("game/icons/rank_1.png");
 const friendsImage = getRemoteAssetSource("game/icons/friends_1.png");
-
-function CurrencyBadge({
-  balance,
-  kind,
-}: {
-  balance: number;
-  kind: "coin" | "diamond";
-}) {
-  const image = kind === "coin" ? coinImage : diamondImage;
-  return (
-    <View
-      style={[styles.currencyBadge, kind === "diamond" && styles.diamondBadge]}
-    >
-      <Image
-        source={image}
-        style={styles.currencyIcon}
-        contentFit="contain"
-        accessibilityLabel={kind === "coin" ? "Coins" : "Diamonds"}
-      />
-      <Text style={styles.currencyText}>{balance.toLocaleString()}</Text>
-    </View>
-  );
-}
 
 function ProfileRail({
   name,
@@ -217,9 +192,7 @@ export function LoadoutScreen({
   orbMessage,
   buddyMessage,
   weaponMessage,
-  towerMessage,
-  onToggleOrbEquipment,
-  onEquipOrbSkin,
+  onToggleOrbSkin,
   onEquipBuddy,
   onEquipWeapon,
   onEquipTower,
@@ -302,9 +275,7 @@ export function LoadoutScreen({
           orbMessage={orbMessage}
           buddyMessage={buddyMessage}
           weaponMessage={weaponMessage}
-          towerMessage={towerMessage}
-          onToggleOrbEquipment={onToggleOrbEquipment}
-          onEquipOrbSkin={onEquipOrbSkin}
+          onToggleOrbSkin={onToggleOrbSkin}
           onEquipBuddy={onEquipBuddy}
           onEquipWeapon={onEquipWeapon}
           onEquipTower={onEquipTower}
@@ -340,8 +311,8 @@ export function LoadoutScreen({
       {screen === "main" && (
         <View pointerEvents="box-none" style={styles.currencyPosition}>
           <View style={styles.currencyGroup}>
-            <CurrencyBadge balance={diamondBalance} kind="diamond" />
-            <CurrencyBadge balance={coinBalance} kind="coin" />
+            <CurrencyBalanceBadge balance={diamondBalance} kind="diamond" />
+            <CurrencyBalanceBadge balance={coinBalance} kind="coin" />
           </View>
           <View style={styles.menuShortcutStack}>
             <View style={styles.menuShortcutGroup}>
@@ -395,22 +366,6 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   currencyGroup: { flexDirection: "row", alignItems: "center", gap: 6 },
-  currencyBadge: {
-    minHeight: 34,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(217, 249, 157, 0.4)",
-    backgroundColor: "rgba(5, 18, 14, 0.9)",
-    zIndex: 30,
-  },
-  diamondBadge: { borderColor: "rgba(103, 232, 249, 0.55)" },
-  currencyIcon: { width: 22, height: 22 },
-  currencyText: { color: "#f0fdf4", fontSize: 13, fontWeight: "900" },
   menuShortcutStack: { alignItems: "flex-end", gap: 8, marginTop: 10 },
   menuShortcutGroup: { alignItems: "flex-end", gap: 8 },
   profilePosition: { position: "absolute", top: 10, left: 12, zIndex: 40 },
@@ -433,8 +388,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(120, 83, 10, 0.72)",
     color: "#fff3c4",
     fontSize: 8,
-    fontWeight: "900",
-    letterSpacing: 0.6,
     textAlign: "center",
   },
   profilePictureFrame: {
@@ -472,7 +425,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(5, 18, 14, 0.9)",
     color: "#fff3c4",
     fontSize: 11,
-    fontWeight: "900",
     textAlign: "left",
   },
   profileMenuIcon: { width: 30, height: 30 },
