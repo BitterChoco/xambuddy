@@ -1,10 +1,11 @@
+import { Text } from "@/components/ui/pixel-font";
 import { SoundPressable as Pressable } from "@/components/ui/sound-pressable";
 import { initializeRemoteGameCatalogs } from "@/constants/game-catalog";
 import { initializeRemoteGameConfiguration } from "@/constants/game-configuration";
 import { initializeDefaultPlayerInventory } from "@/constants/player-inventory";
 import {
-    getMusicVolume,
-    subscribeToMusicVolume,
+  getMusicVolume,
+  subscribeToMusicVolume,
 } from "@/constants/player-settings";
 import { initializeRemoteStorePricing } from "@/constants/store-pricing";
 import { initializeRemoteBuddyCatalog } from "@/game/character/buddy/buddy-catalog";
@@ -12,20 +13,19 @@ import { initializeRemoteTowerCatalog } from "@/game/character/tower/tower-catal
 import { initializeRemoteWeaponCatalog } from "@/game/character/weapon/weapon-catalog";
 import "@/global.css";
 import {
-    checkAndInstallAndroidUpdate,
-    launchAndroidUpdateInstaller,
-    type AppUpdateProgress,
+  checkAndInstallAndroidUpdate,
+  launchAndroidUpdateInstaller,
+  type AppUpdateProgress,
 } from "@/services/app-update";
 import {
-    createInitialAssetLoadingState,
-    getRemoteAssetSource,
-    loadRemoteAssets,
-    type AssetLoadingState
+  createInitialAssetLoadingState,
+  getRemoteAssetSource,
+  loadRemoteAssets,
+  type AssetLoadingState
 } from "@/services/assets";
 import { configureAppAudio, createAppAudioPlayer } from "@/services/audio";
-import { Text } from "@/components/ui/pixel-font";
-import * as Application from "expo-application";
 import { PressStart2P_400Regular } from "@expo-google-fonts/press-start-2p";
+import * as Application from "expo-application";
 import { useFonts } from "expo-font";
 import { Image } from "expo-image";
 import { useNetworkState } from "expo-network";
@@ -37,10 +37,13 @@ import { useEffect, useRef, useState } from "react";
 import { BackHandler, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-const loadingScreenImage = require("@/assets/images/loading_screen.jpg");
+const loadingScreenImage = require("@/assets/images/loading_screen.png");
+const loadingProgressIcon = require("@/assets/images/loading_icon.png");
 const loadingMusic = require("@/assets/sound/turning_pages-lantern-in-the-glade-600973.mp3");
 const menuMusic = getRemoteAssetSource("game/music/menu_1.mp3");
 const battleMusic = getRemoteAssetSource("game/music/battle_1.mp3");
+const LOADING_ICON_WIDTH = 48;
+const LOADING_ICON_HEIGHT = 16;
 type AppUpdateState = AppUpdateProgress & {
   status:
     | "checking"
@@ -378,6 +381,14 @@ export default function RootLayout() {
   const visibleTotalDownloadBytes = isAppUpdateBlocking
     ? appUpdateState.totalBytes
     : assetLoadingState.totalDownloadBytes;
+  const [loadingTrackWidth, setLoadingTrackWidth] = useState(0);
+  const loadingIconLeft = Math.min(
+    Math.max(
+      0,
+      (loadingTrackWidth * visibleProgress) / 100 - LOADING_ICON_WIDTH / 2,
+    ),
+    Math.max(0, loadingTrackWidth - LOADING_ICON_WIDTH),
+  );
 
   if (fontError) throw fontError;
 
@@ -481,22 +492,48 @@ export default function RootLayout() {
                 </Text>
               )}
               <View
+                onLayout={(event) =>
+                  setLoadingTrackWidth(event.nativeEvent.layout.width)
+                }
                 style={{
-                  height: 9,
-                  overflow: "hidden",
+                  position: "relative",
+                  height: 27,
                   marginTop: 13,
-                  borderRadius: 8,
-                  backgroundColor: "rgba(255,255,255,0.18)",
                 }}
               >
+                <Image
+                  source={loadingProgressIcon}
+                  contentFit="contain"
+                  style={{
+                    position: "absolute",
+                    left: loadingIconLeft,
+                    bottom: 10,
+                    width: LOADING_ICON_WIDTH,
+                    height: LOADING_ICON_HEIGHT,
+                  }}
+                  accessibilityLabel="Loading progress"
+                />
                 <View
                   style={{
-                    width: `${visibleProgress}%`,
-                    height: "100%",
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 9,
+                    overflow: "hidden",
                     borderRadius: 8,
-                    backgroundColor: "#34d399",
+                    backgroundColor: "rgba(255,255,255,0.18)",
                   }}
-                />
+                >
+                  <View
+                    style={{
+                      width: `${visibleProgress}%`,
+                      height: "100%",
+                      borderRadius: 8,
+                      backgroundColor: "#34d399",
+                    }}
+                  />
+                </View>
               </View>
               <View
                 style={{
